@@ -4661,15 +4661,15 @@ function drawLaneRhy(guideNotes=RHY.notes){
     tapHint:beating?rhyBattleTapHint(false):"",
     score:rhythmPhraseScore(),
     laneLabel:noteTutorial?noteTutorialPrompt():st.battle?._firstRat&&!RHY.tutStep&&RHY.phase.startsWith("enemy_")?"A로 막기":undefined,
-    judgeLabelX:192,
-    judgeLabelY:200,
+    judgeInHeader:true,
+    cheerPop:RHY._cheerPop||null,
     comboX:LANE.judgeX*2-16,
     comboY:LANE.y*2+6,
     comboAlign:"right",
     textFn:function(s,x,y,col,sz,al){ text(s, x/2, y/2, col, sz, al||"left"); }
   });
   ctx.restore();
-  if(breath) drawBattleBadge(breath,96,100,"#c0e8ff");
+  if(breath) drawBattleBadge(breath,96,LANE.y+3,"#c0e8ff");
   if(st.battle?.phase==="command"&&!st.battle.sub){
     const warning=enemyRhythmWarning(battleAliveE()[0]);
     if(warning) text(warning,LANE.x+6,LANE.y+3,"#ffe9a8",9);
@@ -6133,6 +6133,7 @@ window.__drawLanternLane = function(ctx, opt){
     return col;
   }
   const noteMarks=[];
+  const cheerTags=[];
   if(beating){
     const MID0=mid;
     for(const n of notes){
@@ -6183,13 +6184,19 @@ window.__drawLanternLane = function(ctx, opt){
       ctx.fillStyle=g;
       ctx.beginPath(); ctx.arc(x, mid, r*2.4, 0, Math.PI*2); ctx.fill();
       ctx.restore();
-      if(n.cheer&&!judged){ // 응원 구슬: 마을 사람 손이 함께 닿는 점선 고리
-        ctx.save(); ctx.globalAlpha=Math.min(1,fade*noteAlpha); ctx.strokeStyle="#2a1a10"; ctx.lineWidth=3.6;
-        ctx.beginPath(); ctx.arc(x, mid, r+5, 0, Math.PI*2); ctx.stroke();
-        ctx.strokeStyle=n.cheerCol||"#ffd9a0"; ctx.lineWidth=2; ctx.setLineDash([3,2]); ctx.lineDashOffset=-(t*14)%5;
-        ctx.beginPath(); ctx.arc(x, mid, r+5, 0, Math.PI*2); ctx.stroke();
-        ctx.setLineDash([]); ctx.fillStyle="#fff4d8"; // 손 모양 점 둘: 마을 사람이 함께 친다
-        ctx.beginPath(); ctx.arc(x-4, mid-r-7, 1.8, 0, Math.PI*2); ctx.arc(x+4, mid-r-7, 1.8, 0, Math.PI*2); ctx.fill(); ctx.restore();
+      if(n.cheer&&!judged){ // v21 응원 구슬: 마을 사람 색의 이름표(알약 모양)로 그려 둥근 구슬과 한눈에 갈린다
+        const tw=textFn&&window.__RPG&&window.__RPG.measurePx?Math.ceil(window.__RPG.measurePx(n.cheer,8))*2:n.cheer.length*16;
+        const pw=tw+14, ph=26, px=Math.round(x-pw/2), py=Math.round(mid-ph/2), a=Math.min(1,fade*noteAlpha);
+        ctx.globalAlpha=a;
+        ctx.beginPath(); ctx.rect(L.x+3,L.y,L.w-6,L.h); ctx.clip(); // 길 밖으로 삐져나오지 않게
+        ctx.fillStyle="#1a0f1e"; ctx.beginPath();
+        if(ctx.roundRect) ctx.roundRect(px-2,py-2,pw+4,ph+4,9); else ctx.rect(px-2,py-2,pw+4,ph+4); ctx.fill();
+        ctx.fillStyle=n.cheerCol||"#ffd9a0"; ctx.beginPath();
+        if(ctx.roundRect) ctx.roundRect(px,py,pw,ph,7); else ctx.rect(px,py,pw,ph); ctx.fill();
+        ctx.fillStyle="rgba(255,255,255,0.45)"; ctx.fillRect(px+5,py+3,pw-10,2);
+        if(px>=L.x+4&&px+pw<=L.x+L.w-4) cheerTags.push({s:n.cheer,x,y:py+1,a}); // 이름은 이름표가 길 안에 다 들어왔을 때만
+        ctx.restore();
+        continue;
       }
       if(rest||!judged&&n.typ){
         const alpha=fade*noteAlpha*(n.veil&&easy&&rhyVeilHidden()?0.32:1);
@@ -6385,6 +6392,8 @@ window.__drawLanternLane = function(ctx, opt){
 
   // labels
   if(textFn){
+    cheerTags.forEach(function(c){ textFn(c.s,c.x,c.y,"#1a0f1e",8,"center"); });
+    const pop=opt.cheerPop, popOn=!!(pop&&(!pop.notes||pop.notes===opt.notes)&&t-pop.t>=0&&t-pop.t<0.8);
     let laneLab=opt.laneLabel;
     if(!laneLab && beating){
       const typ=next?.typ, restHint=rhyRestHint(next);
@@ -6398,7 +6407,19 @@ window.__drawLanternLane = function(ctx, opt){
       else laneLab=opt.tapHint||(enemyTurn?"A 받아치기":"A 두드리기");
     }
     if(release&&!beating) laneLab="A 놓기";
-    if(beating||release) textFn(laneLab||(enemyTurn?"A 받아치기":"A 두드리기"), L.x+12, L.y+6, enemyTurn?"#d8b0ff":"#ffe9a8", 9, "left");
+    // v21: 판정 글씨는 그림(우두머리·일행) 위가 아니라 길 머리줄에 잠깐 띄운다.
+    const headJudge=opt.judgeInHeader&&!progressHint&&!release&&(popOn||lastJudge&&(t-lastJudgeT)<0.7);
+    if(headJudge){
+      let lab=popOn?pop.s:rhyJudgeLabel(lastJudge,opt.lastJudgeDetail,true);
+      const hint=fieldTrial()&&opt.showNow&&next&&!rhyRestNote(next)?"":offbeatTimingHint()||liveTimingHint();
+      const room=(L.w-24)/2-34, mp=function(s){ return window.__RPG.measurePx(s,9); };
+      if(hint&&!popOn&&mp(lab+" · "+hint)<=room) lab+=" · "+hint;
+      const col=popOn?(pop.col||"#ffe0a0"):lastJudge==="perfect"?"#ffe56a":lastJudge==="good"||lastJudge==="rest"?"#b8e8ff":"#f0a0a8";
+      const w=Math.ceil(mp(lab))*2+12;
+      ctx.fillStyle="#141120"; ctx.fillRect(L.x+6,L.y+3,w,22);
+      ctx.fillStyle=col; ctx.fillRect(L.x+6,L.y+24,w,2);
+      textFn(lab, L.x+12, L.y+6, col, 9, "left");
+    } else if(beating||release) textFn(laneLab||(enemyTurn?"A 받아치기":"A 두드리기"), L.x+12, L.y+6, enemyTurn?"#d8b0ff":"#ffe9a8", 9, "left");
     if(opt.score) textFn(opt.score,L.x+12,L.y+(release||combo>=2?46:6),"#ffe9a8",9,"left");
     const showNow=opt.showNow&&next&&!rhyRestNote(next)&&!progressHint&&!release;
     const nowX=L.x+L.w-12;
@@ -6411,7 +6432,7 @@ window.__drawLanternLane = function(ctx, opt){
       const al=replyCue?"left":opt.comboAlign||"right";
       textFn("연속 "+combo,cx,cy,"#ffe56a",11,al);
     }
-    if(lastJudge && !progressHint && (t-lastJudgeT)<0.7){
+    if(!opt.judgeInHeader && lastJudge && !progressHint && (t-lastJudgeT)<0.7){
       const lab=rhyJudgeLabel(lastJudge,opt.lastJudgeDetail,true);
       const col=lastJudge==="perfect"?"#ffe56a":lastJudge==="good"||lastJudge==="rest"?"#b8e8ff":"#f0a0a8";
       const jx=opt.judgeLabelX!=null?opt.judgeLabelX:lx;
@@ -7614,8 +7635,9 @@ window.__MAPHD={
         const x=Math.round((FIRST_RAT.x*TW-cx)/2), y=Math.round((FIRST_RAT.y*TW-cy)/2);
         ctx.save(); ctx.scale(2,2);
         blit("mons","rat",x-6,y-14-Math.round(bob),28,28);
-        text("그늘쥐",x+8,y-19,"#261d30",8,"center");
-        text("그늘쥐",x+8,y-20,COL.gold,8,"center");
+        const rx=Math.max(18,Math.min(W-18,x+8)); // v21: 화면 가장자리에서도 이름이 잘리지 않게
+        text("그늘쥐",rx,y-19,"#261d30",8,"center");
+        text("그늘쥐",rx,y-20,COL.gold,8,"center");
         ctx.restore();
       }});
     }
@@ -13927,7 +13949,28 @@ function trackedSideStory(){
       }
       ctx.fill();
     }
-    if(b.phase==="command" && !b._practice){
+    // v21: 길이 비어 있는 명령 차례에는 적의 다음 행동을 길 머리줄에 적는다(우두머리·일행 그림을 가리지 않는다).
+    let intentInLane=false;
+    if(b.phase==="command" && !b._practice && !st._laneLock && !b._cmdUsesLane && typeof LANE==="object"){
+      const alive=battleAliveE(), mp=function(s){ return Math.ceil(window.__RPG.measurePx(s,9)); };
+      const items=alive.map(function(e,i){ const it=intentTxt(e,false); return it?{e,it,nm:alive.length>1?enemyLabel(e):""}:null; }).filter(Boolean);
+      if(items.length){
+        const warning=enemyRhythmWarning(alive[0]);
+        const left=LANE.x+6+(warning?mp(warning)+8:0), right=LANE.judgeX-10, room=right-left;
+        const opts=[
+          items.map(function(o,i){ return (i===0?"다음 · ":"")+(o.nm?o.nm+" ":"")+o.it; }).join("  /  "),
+          items.map(function(o,i){ return (i===0?"다음 · ":"")+o.it; }).join(" / "),
+          "다음 · "+items[0].it, items[0].it];
+        let lab=opts.find(function(s){ return mp(s)<=room; }), ly=LANE.y+2;
+        if(!lab){ ly=LANE.y+15; const full=right-LANE.x-6; lab=opts.find(function(s){ return mp(s)<=full; })||items[0].it; } // 머리줄이 차면 길 아랫줄(명령 차례에는 비어 있음)
+        const e0=items[0].e, col=e0.stun>0?"#d8c8f0":e0.intent==="charge"?"#ffd080":e0.intent==="shield"?"#a8e0ff":e0.intent==="summon"?"#e0c8ff":"#d8c8f0";
+        const w=mp(lab)+8;
+        pill(right-w,ly,w,12,"rgba(10,12,28,0.9)");
+        if(typeof text==="function") text(lab,right-4,ly+1,col,9,"right");
+        intentInLane=true;
+      }
+    }
+    if(b.phase==="command" && !b._practice && !intentInLane){
       const margin=6, bh=12, stageH=118, stageW=(typeof W==="number"?W:192);
       const boxes=[];
       const alive=battleAliveE();
@@ -14047,6 +14090,8 @@ function trackedSideStory(){
       const timingHint=fieldHint.endsWith(" · 지금 A")?"":(beating&&liveTimingHint())||offbeatTimingHint();
       if(timingHint) parts.push(timingHint);
     } else if(b.phase!=="win"&&b.phase!=="lose"&&RHY.combo>=2){ parts.push("연속 "+RHY.combo); }
+    const cheerPop=RHY._cheerPop; // v21: 응원 구슬을 받은 마을 사람 이름도 읽어 준다
+    if(cheerPop&&cheerPop.notes===RHY.notes&&RHY.t-cheerPop.t>=0&&RHY.t-cheerPop.t<1.2) parts.push(cheerPop.s);
     if((b.syncG||0)>=80 && syncReady()) parts.push("맞소리 준비");
     if(b._srPhase) parts.push(b._srPhase);
     if(ens.some(function(e){ return e.phase2; })) parts.push("소리가 달라졌다");
@@ -16315,7 +16360,7 @@ window.__MON_SIZE=window.__MON_SIZE||{};
       if(n&&n.cheer&&!was&&(n.judged==="perfect"||n.judged==="good")){
         const b=st.battle;
         if(b&&!n._cheerBy) b.syncG=Math.min(100,(b.syncG||0)+5);
-        try{ spawnDmg(n._cheerBy?44:150,n._cheerBy?58:62,n.cheer,n.cheerCol||"#ffe0a0"); }catch(e){}
+        RHY._cheerPop={s:n.cheer+(n._cheerBy?" 대신 받음":" 함께!"),col:n.cheerCol||"#ffe0a0",t:RHY.t,notes:RHY.notes}; // v21: 이름은 그림 위가 아니라 길 안 등불 옆에 띄운다
       }
     };
     const _res8=rhyResolveParty;
@@ -23982,6 +24027,7 @@ return id?npcsHere().find(n=>n.id===id):null;
 }
 let fieldHintTop=H;
 function drawPlaceLabel(label,px,py,color,symbol){
+{ const lim=Math.min(fieldHintTop,H-2); if(py+12>lim&&py<H) py=lim-13; } // v21: 화면 아래 출구도 안내 띠 바로 위에 이름표를 띄운다
 if(px<0||px>=W||py<=42||py>=H-14||py+12>fieldHintTop)return;
 const symbolWidth=symbol?15:0;
 const width=Math.ceil(window.__RPG.measurePx(label,8))+10+symbolWidth;
@@ -24799,8 +24845,12 @@ const y0=H-62;
 rr(14,y0,164,old?50:36,"rgba(12,16,32,0.84)");
 rr(14,y0,2,old?50:36,"#e8c86a");
 text(st.hasSave?"기록 한 칸 · 맡기면 덮인다":"첫 기록",22,y0+5,GOLD(),8);
-text("지금  "+now.ch+" · "+now.place+" · 수준 "+now.lv,22,y0+19,TX(),8);
-if(old)text("전에  "+old.ch+" · "+old.place+" · 수준 "+old.lv,22,y0+33,DIM(),8);
+const fitLine=function(pre,o){
+const c=[pre+"  "+o.ch+" · "+o.place+" · 수준 "+o.lv,pre+" "+o.ch+" · "+o.place+" · 수준 "+o.lv,pre+"  "+o.ch+" · "+o.place,pre+"  "+o.ch+" · 수준 "+o.lv];
+return c.find(function(s){return window.__RPG.measurePx(s,8)<=152;})||c[c.length-1];
+};
+text(fitLine("지금",now),22,y0+19,TX(),8);
+if(old)text(fitLine("전에",old),22,y0+33,DIM(),8);
 };
 const _acs=accessibleStatus;
 accessibleStatus=function(){
