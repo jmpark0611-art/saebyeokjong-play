@@ -160,10 +160,10 @@ canvas#g{display:block;width:384px;height:576px;background:#0a0c18;image-renderi
 /* ===== BOOT START: 그림·글꼴 파일을 모두 받은 뒤 게임을 시작한다. tools/assets.py가 목록을 갱신한다. ===== */
 /* ===== ASSETS START ===== */
 const SBJ_ASSET_LIST=[
-["font_galmuri11","fonts/Galmuri11.woff2",17272,"365d0e7bb9"],
-["font_galmuri11bold","fonts/Galmuri11Bold.woff2",15160,"39af67f452"],
-["font_galmuri14","fonts/Galmuri14.woff2",20072,"b974398ed7"],
-["font_galmuri9","fonts/Galmuri9.woff2",16252,"1195dfcb0a"],
+["font_galmuri11","fonts/Galmuri11.woff2",17744,"2e265d5da1"],
+["font_galmuri11bold","fonts/Galmuri11Bold.woff2",15660,"3b5f7fd699"],
+["font_galmuri14","fonts/Galmuri14.woff2",20732,"1cb7ace77a"],
+["font_galmuri9","fonts/Galmuri9.woff2",16868,"6fdb04fc34"],
 ["ascent_ground","img/ascent_ground.webp",44078,"4521c840e5"],
 ["ascent_over","img/ascent_over.webp",4708,"faafb95316"],
 ["castle_ground","img/castle_ground.webp",50732,"450b86779e"],
@@ -186,8 +186,10 @@ const SBJ_ASSET_LIST=[
 ["hd_bg_cave","img/hd_bg_cave.webp",14318,"8cbe0b148f"],
 ["hd_bg_field","img/hd_bg_field.webp",17066,"1225380c25"],
 ["hd_bg_hall","img/hd_bg_hall.webp",15340,"3e7c2bc7e4"],
+["hd_bg_marsh","img/hd_bg_marsh.webp",17402,"f4f8855e78"],
 ["hd_bg_peak","img/hd_bg_peak.webp",12790,"45be0d3e59"],
 ["hd_bg_spire","img/hd_bg_spire.webp",12960,"6a4690d7d8"],
+["hd_bg_sunken","img/hd_bg_sunken.webp",18670,"6c45056961"],
 ["hd_title","img/hd_title.webp",32532,"cb0ebaa082"],
 ["hd_vista","img/hd_vista.webp",31976,"f0acd0a6b6"],
 ["inn_ground","img/inn_ground.webp",14936,"cb9309a135"],
@@ -199,15 +201,21 @@ const SBJ_ASSET_LIST=[
 ["keeper_ground","img/keeper_ground.webp",8526,"59bdc721f1"],
 ["keeper_over","img/keeper_over.webp",8910,"df90caf230"],
 ["lastfare","img/lastfare.webp",7760,"4893a6803e"],
+["marsh_ground","img/marsh_ground.webp",116138,"26f074ece9"],
+["marsh_over","img/marsh_over.webp",58,"4a06857dec"],
 ["mist_ground","img/mist_ground.webp",80888,"f1599eacfe"],
 ["mist_over","img/mist_over.webp",24454,"828a4d1d5b"],
 ["mistinn_ground","img/mistinn_ground.webp",12092,"d916b46e61"],
 ["mistinn_over","img/mistinn_over.webp",11186,"e5d17cb39d"],
+["mon_drownlamp","img/mon_drownlamp.webp",13114,"dba5867ecf"],
 ["mon_falseecho","img/mon_falseecho.webp",7000,"dfba6cf30f"],
 ["mon_hushbell","img/mon_hushbell.webp",19466,"8929bc8a81"],
 ["mon_longshade","img/mon_longshade.webp",4464,"fe9e40886d"],
 ["mon_plaque","img/mon_plaque.webp",5612,"270cb25f8d"],
+["mon_reedcry","img/mon_reedcry.webp",19008,"0bca00632d"],
 ["mon_shade","img/mon_shade.webp",5012,"5bdb337946"],
+["mon_silthand","img/mon_silthand.webp",14274,"e8a6d3575d"],
+["mon_sunkpeal","img/mon_sunkpeal.webp",26924,"e8496adef6"],
 ["mon_unname","img/mon_unname.webp",20534,"5a5938401a"],
 ["nameinn_ground","img/nameinn_ground.webp",6458,"4cc462803a"],
 ["nameinn_over","img/nameinn_over.webp",664,"537b19bea7"],
@@ -218,6 +226,8 @@ const SBJ_ASSET_LIST=[
 ["pass_over","img/pass_over.webp",10416,"a82a554334"],
 ["peak_ground","img/peak_ground.webp",49106,"b88a3f2cbf"],
 ["peak_over","img/peak_over.webp",32356,"b54f7ec4f1"],
+["reedferry_ground","img/reedferry_ground.webp",130686,"a2a637906c"],
+["reedferry_over","img/reedferry_over.webp",58,"d78a620b53"],
 ["scribe_ground","img/scribe_ground.webp",10042,"bda39c9001"],
 ["scribe_over","img/scribe_over.webp",1776,"06ce2df42c"],
 ["sheet","img/sheet.webp",18144,"ff85f72e06"],
@@ -226,6 +236,10 @@ const SBJ_ASSET_LIST=[
 ["spire_ground","img/spire_ground.webp",41308,"4e7b349550"],
 ["spire_over","img/spire_over.webp",12728,"0f933b96ed"],
 ["spr32","img/spr32.webp",78936,"c6016bb623"],
+["sunkbell_ground","img/sunkbell_ground.webp",110872,"c940704154"],
+["sunkbell_over","img/sunkbell_over.webp",58,"c26eb8e9ee"],
+["sunken_ground","img/sunken_ground.webp",139842,"5d5ffec844"],
+["sunken_over","img/sunken_over.webp",58,"4a06857dec"],
 ["swallowed","img/swallowed.webp",18480,"99a6e9d81b"],
 ["tile32_src","img/tile32_src.webp",20240,"398719eb2c"],
 ["title","img/title.webp",48584,"d065b28bd7"],
@@ -1095,8 +1109,9 @@ function validSavedFlags(flags){
     "sideRiver","sideRiverWatch","sideRiverLamp","sideRiverDone",
     "wallTrial","wallTrialCourt","wallTrialClimb","wallTrialDone","sideWalk","sideWalkYard","sideWalkRoom","sideWalkDone",
     "sideTrail","sideTrailMist","sideTrailField","sideTrailDone","sideLamps","sideLampNorth","sideLampEast","sideLampsDone",
-    "sideFerry","sideFerryHerbs","sideFerryDone","sideArchive","sideArchiveWater","sideArchiveStone","sideArchiveDone","sideWellEcho","sideWellWater","sideWellStone","sideWellEchoDone","sidePassEcho","sidePassEchoDone","tutHold","tutDouble","tutSync"];
-  const keys=bools.concat(["chests","lamps","ch2bells","ch3names","ch4bells","ch5tabs","ch5choice"]);
+    "sideFerry","sideFerryHerbs","sideFerryDone","sideArchive","sideArchiveWater","sideArchiveStone","sideArchiveDone","sideWellEcho","sideWellWater","sideWellStone","sideWellEchoDone","sidePassEcho","sidePassEchoDone","tutHold","tutDouble","tutSync",
+    "ch6","ch6end","ch6intro","ch6gate","ch6story","ch6deep","ch6boss","_ch6bell","_ch6card","ch6after","tutWave"];
+  const keys=bools.concat(["chests","lamps","ch2bells","ch3names","ch4bells","ch5tabs","ch5choice","ch6bells","ch6stones"]);
   if(Object.keys(flags).some(k=>!keys.includes(k))) return false;
   if(bools.some(k=>Object.prototype.hasOwnProperty.call(flags,k) && typeof flags[k]!=="boolean")) return false;
   const flagSet=(value,ids,max)=>value==null || (!!value && typeof value==="object" && !Array.isArray(value) &&
@@ -1109,6 +1124,9 @@ function validSavedFlags(flags){
     sequence(flags.ch3names,["dew","star","river"]) &&
     sequence(flags.ch4bells,["cry","tone","clapper"]) &&
     sequence(flags.ch5tabs,["weep","name","fare"]) &&
+    sequence(flags.ch6bells,["shallow","deep","between"]) &&
+    (flags.ch6stones==null || (Array.isArray(flags.ch6stones) && flags.ch6stones.length<=3 &&
+      flags.ch6stones.every((id,i)=>["oar","lamp","reed"].includes(id) && flags.ch6stones.indexOf(id)===i))) &&
     (flags.ch5choice==null || flags.ch5choice==="" || flags.ch5choice==="dawn" || flags.ch5choice==="dusk");
 }
 function pendingBellChoice(f,mapId){ return mapId==="peak"&&f.ch5&&f.ch5boss&&!f.ch5end; }
@@ -1123,6 +1141,8 @@ function validSavedProgress(d){
   if(!f.ch5end && f.ch5choice) return false;
   if(d.ch5victoryPending!==undefined && (d.ch5victoryPending!==true || !pendingBellChoice(f,d.mapId))) return false;
   if(d.ch5arrivalPending!==undefined && (d.ch5arrivalPending!==true || d.mapId!=="town" || !f.ch5epilogue)) return false;
+  if((f.ch6||f.ch6end) && !f.ch5end) return false;
+  if(f.ch6end && !(f.ch6 && f.ch6boss)) return false;
   return !f.ch5epilogue || !!f.ch5end;
 }
 function isValidSaveData(d){
@@ -2222,11 +2242,12 @@ const DEFEAT_RETURNS={
   2:{mapId:"mist",x:10,y:16,label:"이슬잠",where:"이슬잠 앞에서",next:"다시 길을 이어 가자."},
   3:{mapId:"welltown",x:12,y:16,label:"위패집",where:"위패집 앞에서",next:"다시 우물로 내려가자."},
   4:{mapId:"inner",x:8,y:12,label:"노을성 내정",where:"내정에서",next:"다시 종루 길로 오르자."},
-  5:{mapId:"yard",x:8,y:12,label:"종루 마당",where:"종루 마당에서",next:"다시, 큰 종 앞으로 가자."}
+  5:{mapId:"yard",x:8,y:12,label:"종루 마당",where:"종루 마당에서",next:"다시, 큰 종 앞으로 가자."},
+  6:{mapId:"reedferry",x:10,y:10,label:"갈숲나루",where:"갈숲나루에서",next:"다시 물길을 따라가자."}
 };
 function defeatReturn(){
   const flags=st.flags;
-  const chapter=[5,4,3,2].find(n=>flags["ch"+n]&&!flags["ch"+n+"end"]);
+  const chapter=[6,5,4,3,2].find(n=>flags["ch"+n]&&!flags["ch"+n+"end"]);
   return DEFEAT_RETURNS[chapter||1];
 }
 function goldAfterDefeat(){ return Math.floor(st.gold*0.8); }
@@ -3261,7 +3282,8 @@ function accessibleMenuStatus(){
   const names={
     root:"메뉴",items:"도구",magicWho:"마법 사용자",magicList:"마법",itemTarget:"도구 대상",magicTarget:"마법 대상",
     innAsk:"여관 선택",mistInnAsk:"여관 선택",nameInnAsk:"여관 선택",saveAsk:"저장 선택",
-    keeperAsk:"준비 선택",scribeAsk:"준비 선택",ch5choice:"마지막 선택",ch5return:"후일담 선택"
+    keeperAsk:"준비 선택",scribeAsk:"준비 선택",ch5choice:"마지막 선택",ch5return:"후일담 선택",
+    reedAsk:"나루지기 선택",ch6sail:"뱃길 선택",ch6home:"뱃길 선택"
   };
   const label=names[m.kind]||"선택";
   const selection=label+", "+current+(opts.length?", "+(m.idx+1)+" / "+opts.length:"");
@@ -4707,7 +4729,15 @@ drawBattle=function(){
       const slotW=Math.floor(118/multiN);
       x=Math.max(4, Math.min(4+i*slotW+Math.max(0,Math.floor((slotW-dw)/2)), 122-dw));
     }
-    const noLunge=isEcho||isUnname||isHush||isLong||isFare||isMist||isSwallow;
+    const extraSize=window.__MON_SIZE&&window.__MON_SIZE[name];
+    if(extraSize){
+      dw=extraSize[0]; dh=extraSize[1];
+      x=multiN>=2?(4+i*66):(dw>=70?8:10);
+      const bob=e.hp<=0?0:Math.sin(st.tick*0.08+i)*1.6;
+      y=(e.hp<=0?115:113+bob)-dh;
+      if(multiN>=2&&dw>56){ const r=54/dw; dw=54; dh=Math.round(dh*r); y=113-dh; const slotW=Math.floor(118/multiN); x=Math.max(4,Math.min(4+i*slotW+Math.max(0,Math.floor((slotW-dw)/2)),122-dw)); }
+    }
+    const noLunge=isEcho||isUnname||isHush||isLong||isFare||isMist||isSwallow||!!extraSize;
     if(hdReady) hdBlit("mons", name==="boss"?"boss":name, x+(pose==="attack"&&!noLunge?6:0), y, {w:dw, h:dh, alpha:e.hp<=0?0.3:1});
     else blit("mons", name, x, y, isEcho?100:isUnname?100:isHush?82:isSwallow?90:isMist?62:isFare?62:isLong?62:40, isEcho?147:isUnname?152:isHush?118:isSwallow?120:isMist?108:isFare?108:isLong?100:40);
     e._rhyX=x+dw/2; e._rhyY=y+dh/2; e._rhyTop=y; e._rhyW=dw; e._rhyH=dh;
@@ -7772,7 +7802,17 @@ function pendingChapter(f){
   return 0;
 }
 
+function chapterSixObjective(f,mapId){
+  if(f.ch6end) return f.ch6after?"강 위아래 마을의 종소리를 들어 보자":"빨래터 할머니에게 건진 이름을 전하자";
+  if(f.ch6deep) return mapId==="sunkbell"?"잠긴울림과 마주하자":"잠김골 북쪽 계단으로 오르자";
+  if(f.ch6gate) return mapId==="sunken"?"잠긴 이름 돌을 읽자 ("+objectiveCount(f.ch6stones,3)+"/3)":"늪길 북쪽 잠김골로 가자";
+  if(mapId==="marsh") return "늪의 종을 차례대로 울리자 ("+objectiveCount(f.ch6bells,3)+"/3)";
+  if(mapId==="reedferry") return "북쪽 물안개 늪길로 가자";
+  return "물결목 나루의 여울에게 배를 청하자";
+}
 function goalText(f=st.flags||{}, mapId=st.mapId, elderHint="북쪽 위 촌장의 집으로 가자",heard=st.x8?.wellOrderHeard){
+  if((f.ch6||f.ch6end)&&!(f.ch5boss&&f.ch5epilogue&&mapId==="peak")) return chapterSixObjective(f,mapId);
+  if(f.ch5end&&f.ch5epilogue&&!f.ch6&&mapId!=="peak") return "마을 이야기를 듣고, 나루의 여울도 만나자";
   if(f.ch5end) return f.ch5boss&&f.ch5epilogue&&mapId==="peak"?"큰 종 앞에서 다시 고르자":"마을의 이야기를 들어 보자";
   if(f.ch5) return chapterFiveObjective(f.ch5gate,objectiveCount(f.ch5tabs,3),mapId,f.ch5boss);
   if(f.ch4) return chapterFourObjective(f.ch4gate,objectiveCount(f.ch4bells,3),mapId);
@@ -8514,7 +8554,8 @@ function chapterFiveObjective(gateOpen, found, mapId, bossDefeated){
 
 function updateChapterBrand(){
   const f=st.flags;
-  const title=f.ch5||f.ch5end?"5장 새벽이냐, 이슬이냐":
+  const title=f.ch6||f.ch6end?"6장 물 아래의 종소리":
+    f.ch5||f.ch5end?"5장 새벽이냐, 이슬이냐":
     f.ch4||f.ch4end?"4장 우리가 끈 종":
     f.ch3||f.ch3end?"3장 메아리 우물":
     f.ch2||f.ch2end?"2장 노을성":"1장 끝나지 않는 하루";
@@ -13053,8 +13094,12 @@ function trackedSideStory(){
   rhyPattern=function(ch, action){
     if(action==="echo") return st.easy?[0,1,2,3]:[0,1,2,2.75];
     if(action!=="defend" && ch){
-      const f=st.flags||{}, r=(f.ch5||f.ch5end||f.ch4end)?5:(f.ch4||f.ch3end)?4:(f.ch3||f.ch2end)?3:(f.ch2||f.ch1end)?2:1;
-      if(r>=5){
+      const f=st.flags||{}, r=(f.ch6||f.ch6end)?6:(f.ch5||f.ch5end||f.ch4end)?5:(f.ch4||f.ch3end)?4:(f.ch3||f.ch2end)?3:(f.ch2||f.ch1end)?2:1;
+      if(r>=6){
+        if(ch.id==="haneui") return st.easy?[0,0.85,1.7,2.55,3.4]:[0,0.6,1.2,1.8,2.4,3.0];
+        if(ch.id==="soli") return st.easy?[0,0.75,1.5,2.25,3.0]:[0,0.45,0.9,1.4,1.85,2.3,2.9];
+        if(ch.id==="dalgae") return st.easy?[0,1.2,2.4]:[0,0.8,1.6,2.4,3.0];
+      }else if(r>=5){
         if(ch.id==="haneui") return st.easy?[0,0.9,1.8,2.7]:[0,0.65,1.3,2.0,2.75];
         if(ch.id==="soli") return st.easy?[0,0.75,1.5,2.25,3.0]:[0,0.5,1.0,1.5,2.0,2.75];
         if(ch.id==="dalgae") return st.easy?[0,1.25,2.5]:[0,0.9,1.8,2.7];
@@ -13280,6 +13325,7 @@ function trackedSideStory(){
   }
   function chRank(){
     const f=st.flags||{};
+    if(f.ch6||f.ch6end) return 6;
     if(f.ch5||f.ch5end||f.ch4end) return 5;
     if(f.ch4||f.ch3end) return 4;
     if(f.ch3||f.ch2end) return 3;
@@ -13291,9 +13337,9 @@ function trackedSideStory(){
   ENEMIES.echospawn={id:"echospawn",name:"남은여음",mon:"wisp",hp:10,atk:6,def:1,spd:9,xp:0,gold:0};
   if(ENEMIES.wight) ENEMIES.wight.mon="longshade";
 
-  const CHARGE=["moss","beetle","plaque","longshade","lastfare","hushbell","boss","swallowed"];
-  const SHIELD=["moth","wisp","namemist","falseecho"];
-  const SUMMON=["echo","wight","shade","unname","swallowed"];
+  const CHARGE=["moss","beetle","plaque","longshade","lastfare","hushbell","boss","swallowed","silthand","sunkpeal"];
+  const SHIELD=["moth","wisp","namemist","falseecho","drownlamp"];
+  const SUMMON=["echo","wight","shade","unname","swallowed","reedcry","sunkpeal"];
 
   function rollIntent(e){
     if(!e||e.id==="echospawn"||e.id==="rat"){ if(e) e.intent="strike"; return; }
@@ -13401,6 +13447,7 @@ function trackedSideStory(){
     if(id==="echo") return "닫혀 있던 여음이, 다시 열린다.";
     if(id==="unname") return "이름이 안에서 한 번 더 운다.";
     if(id==="hushbell") return "잠들어 있던 종이, 한쪽만 깨어난다.";
+    if(id==="sunkpeal") return "물 밑의 종이, 두 번째 울림을 토한다.";
     return "삼킨 소리가 두 줄로 밀려온다.";
   }
   function checkPhase(e){
@@ -14214,6 +14261,621 @@ function trackedSideStory(){
     window.__RPG.beginWin=function(){ if(typeof beginWin==="function") beginWin(); };
   }
 })();
+/* ===== Ch6 START: 물 아래의 종소리 (2부 첫 장). 원본은 tools/ch6/ch6_section.js, tools/ch6/inject_ch6.py로 넣는다. ===== */
+window.__MAPHD=window.__MAPHD||{};
+Object.assign(window.__MAPHD,{
+  reedferry:{tw:20,th:20,ts:32,padX:0,padY:0,ground:SBJ_ASSET("reedferry_ground"),over:SBJ_ASSET("reedferry_over")},
+  marsh:{tw:18,th:24,ts:32,padX:0,padY:0,ground:SBJ_ASSET("marsh_ground"),over:SBJ_ASSET("marsh_over")},
+  sunken:{tw:18,th:24,ts:32,padX:0,padY:0,ground:SBJ_ASSET("sunken_ground"),over:SBJ_ASSET("sunken_over")},
+  sunkbell:{tw:18,th:18,ts:32,padX:0,padY:0,ground:SBJ_ASSET("sunkbell_ground"),over:SBJ_ASSET("sunkbell_over")}
+});
+window.__MON_EXTRA=window.__MON_EXTRA||{};
+window.__MON_SIZE=window.__MON_SIZE||{};
+(function(){
+  const CH6MON={reedcry:[62,97],drownlamp:[46,106],silthand:[70,92],sunkpeal:[64,106]};
+  Object.assign(window.__MON_SIZE,CH6MON);
+  const MONSRC={reedcry:SBJ_ASSET("mon_reedcry"),drownlamp:SBJ_ASSET("mon_drownlamp"),silthand:SBJ_ASSET("mon_silthand"),sunkpeal:SBJ_ASSET("mon_sunkpeal")};
+  Object.keys(MONSRC).forEach(function(id){
+    const im=new Image(); im.onload=function(){ window.__MON_EXTRA[id]=im; }; im.src=MONSRC[id];
+  });
+
+  const TILES={"REED": ["TT..............TTTT", "TT..................", "....HHHHH....HHHHH..", ".~~~HHHHHF..FHHHHH..", "~~~~HHHHH....HHHHH..", "~~~~HHHHH....HHHHHTT", "~~~~HHHHH....HHHHHTT", "~~~~F..FF....FF.FF..", "~~~~F...............", "~F~~F.........HHHH~~", "~............FHHHH~~", "~~~~FFF......FHHHH~~", "~~~~F.........HHHH~~", "~~~~F.FFF....FF.FF~~", "~~~~FFFFF.........~~", "~~~~FFFFF.........~~", "~~~~FFFFF..FFFFFFF~~", "~~~~~~~~~..~~~~~~~TT", "~~~~~~~~~..~~~~~~~TT", "~~~~~~~~~..~~~~~~~TT"], "MARSH": ["~~~~~~~~..~~~~~~~~", "~~~~~~~~..~~~~~~~~", "~~~~~~~~..~~~~~~~~", "~~~~~~~~..~~~~~~~~", "~~~~~~~~..~~~~~~~~", "~~~~~~~~..~~~~~~~~", "~~~~~~~~..~~~~~~~~", "..F.~~~~..~~~~~~~~", "....~~~~..~~~~~~~~", "~....~~....~~~~~~~", "~~~~..F..F.F.~~~~~", "~~~~~.F..F.F.~~~~~", "~~~~~.F..F.F.~~~~~", "~~~~~........~~~~~", "~~~~~~......~~~~~~", "~~~~~~~~..~~~~~~~~", "~~~~~~~~..~~~~~~~~", "~~~~~~~~..~~~~~~~~", "~~~~~~~~..~~~~~~~~", "~~~~~~~~..~~~~~~~~", "~~~~~~~~..~~~~~~~~", "~~~~~~~~..~~~~~~~~", "~~~~~~~~..~~~~~~~~", "~~~~~~~~..~~~~~~~~"], "SUNKEN": ["~~~~~~~#..#~~~~~~~", "~~~~~~~#..#~~~~~~~", "~~~~~~~#..#~~~~~~~", "~~~~~~~#..#~~~~~~~", "~~~~~~~~..~~~~~~~~", "~~~~~~~~..~~~~~~~~", "~~~~~~~~..~~~~~~~~", "~~~~~~~~..~~~~~~~~", "~~~~~~~~..~~~~~~~~", "~~~~~~~~..~~~~~~~~", "~~H~~~~~..~~~~.FF.", "~~H~F~~~..~~~~....", "~...F.......FF....", "~.................", "~~~~~~~~..~~~~~~~~", "~~~~~~~~..~~~~~~~~", "~~~~~~~~..~~~~~~~~", "~~~~~~~~..~~~~~~~~", "~~~~~~~~..~~~~~~~~", "~~~~~~~~..~~~~~~~~", "~~~~~~~~..~~~~~~~~", "~~~~~~~~..~~~~~~~~", "~~~~~~~~..~~~~~~~~", "~~~~~~~~..~~~~~~~~"], "SUNKBELL": ["##################", "##################", "##################", "##################", "##################", "##################", "##################", "##################", "#####..##F####...#", "####.............#", "###..............#", "###..F......F..F.#", "####...........###", "########...#######", "########...#######", "########...#######", "########...#######", "########...#######"]};
+  const BELL_ORDER=["shallow","deep","between"];
+  const BELLS={
+    shallow:{name:"얕은물 종",tone:"맑고 가볍게",cells:[[6,10],[6,11],[6,12]]},
+    between:{name:"사이 종",tone:"낮게 길게",cells:[[9,10],[9,11],[9,12]]},
+    deep:{name:"깊은물 종",tone:"묵직하게",cells:[[11,10],[11,11],[11,12]]}
+  };
+  const STONES={
+    oar:{name:"노",cells:[[4,11],[4,12]],line:"「노」. 뱃사람의 이름이 노 자국처럼 새겨져 있다."},
+    lamp:{name:"등불",cells:[[12,12],[13,12]],line:"「등불」. 큰물 밤까지 불을 지킨 사람의 이름이다."},
+    reed:{name:"갈대",cells:[[2,10],[2,11]],line:"「갈대」. 문패에 아이 이름이 반쯤 지워져 남아 있다."}
+  };
+  const STONE_IDS=["oar","lamp","reed"];
+  const F6=["ch6","ch6end","ch6intro","ch6gate","ch6story","ch6deep","ch6boss","_ch6bell","_ch6card","ch6after","tutWave"];
+
+  function ensureCh6(){
+    const f=st.flags||(st.flags={});
+    F6.forEach(function(k){ if(f[k]==null) f[k]=false; });
+    if(!Array.isArray(f.ch6bells)) f.ch6bells=[];
+    if(!Array.isArray(f.ch6stones)) f.ch6stones=[];
+  }
+  window.__ch6flags=F6;
+
+  ENEMIES.reedcry={id:"reedcry",name:"갈대울음",mon:"reedcry",hp:102,atk:14,def:5,spd:9,xp:38,gold:20};
+  ENEMIES.drownlamp={id:"drownlamp",name:"물등롱",mon:"drownlamp",hp:106,atk:15,def:4,spd:10,xp:36,gold:19};
+  ENEMIES.silthand={id:"silthand",name:"앙금손",mon:"silthand",hp:116,atk:15,def:7,spd:7,xp:42,gold:24};
+  ENEMIES.sunkpeal={id:"sunkpeal",name:"잠긴울림",mon:"sunkpeal",hp:162,atk:19,def:10,spd:9,xp:240,gold:200,boss:true};
+  SHOPS.reedferry={title:"갈숲나루",list:["herb","herbL","mana"]};
+
+  MAPS.reedferry=M("town","갈숲나루",TILES.REED,{
+    start:[3,10],
+    warps:[{x:9,y:0,to:"marsh",tx:8,ty:22,dir:"up"},{x:10,y:0,to:"marsh",tx:8,ty:22,dir:"up"},{x:11,y:0,to:"marsh",tx:9,ty:22,dir:"up"}],
+    npcs:[
+      {id:"yeoul",x:1,y:10,dir:"right",spr:"woman",name:"여울",talk:"yeoul"},
+      {id:"reedkeep",x:9,y:13,dir:"down",spr:"shopkeep",name:"나루지기",talk:"reedkeep"},
+      {id:"reedkid",x:11,y:5,dir:"down",spr:"kid",name:"물새 아이",talk:"reedkid"},
+      {id:"washgran",x:16,y:8,dir:"left",spr:"elder",name:"빨래터 할머니",talk:"washgran"}
+    ],
+    signs:[{x:10,y:18,text:"아랫물 길. 물이 불어, 지금은 배로만 오간다."},{x:9,y:18,text:"아랫물 길. 물이 불어, 지금은 배로만 오간다."}],
+    encounters:null,encRate:0
+  });
+  MAPS.marsh=M("field","물안개 늪길",TILES.MARSH,{
+    start:[8,22],
+    warps:[{x:8,y:23,to:"reedferry",tx:10,ty:1,dir:"down"},{x:9,y:23,to:"reedferry",tx:10,ty:1,dir:"down"},
+      {x:8,y:0,to:"sunken",tx:8,ty:22,dir:"up"},{x:9,y:0,to:"sunken",tx:9,ty:22,dir:"up"}],
+    chests:[{x:2,y:7,id:"c6a",item:"herbL",gold:120}],
+    signs:[{x:10,y:21,text:"늪의 종은 물의 깊이로 운다.\n얕은 물, 깊은 물, 그리고 그 사이."}],
+    encounters:["reedcry","drownlamp"],encRate:14
+  });
+  MAPS.sunken=M("cave","잠김골",TILES.SUNKEN,{
+    start:[8,22],
+    warps:[{x:8,y:23,to:"marsh",tx:8,ty:1,dir:"down"},{x:9,y:23,to:"marsh",tx:9,ty:1,dir:"down"},
+      {x:8,y:0,to:"sunkbell",tx:8,ty:16,dir:"up"},{x:9,y:0,to:"sunkbell",tx:9,ty:16,dir:"up"}],
+    chests:[{x:15,y:10,id:"c6b",item:"mana",gold:180}],
+    encounters:["drownlamp","silthand"],encRate:14
+  });
+  MAPS.sunkbell=M("castle","가라앉은 종각",TILES.SUNKBELL,{
+    start:[9,16],
+    warps:[{x:8,y:17,to:"sunken",tx:8,ty:1,dir:"down"},{x:9,y:17,to:"sunken",tx:9,ty:1,dir:"down"},{x:10,y:17,to:"sunken",tx:9,ty:1,dir:"down"}],
+    boss:{x:9,y:8,id:"sunkpeal"},
+    encounters:null,encRate:0
+  });
+  const CH6MAPS=["reedferry","marsh","sunken","sunkbell"];
+  function inCh6Map(id){ return CH6MAPS.indexOf(id||st.mapId)>=0; }
+
+  // 물결목 나루의 여울: 후일담이 열린 뒤에만 선다.
+  function yeoulInTown(){
+    const f=st.flags||{};
+    return !!(f.ch5end&&f.ch5epilogue&&!f.ch5arrivalPending);
+  }
+  const _npcs6=npcsHere;
+  npcsHere=function(){
+    const list=_npcs6();
+    if(st.mapId==="town"&&yeoulInTown()&&!list.some(function(n){ return n&&n.id==="yeoul-town"; }))
+      list.push({id:"yeoul-town",x:6,y:2,dir:"down",spr:"woman",name:"여울",talk:"yeoulTown"});
+    if(st.mapId==="reedferry"&&!st.flags.ch6after){
+      const g=list.find(function(n){ return n&&n.id==="washgran"; });
+      if(g&&!st.flags.ch6end){ g.dir="down"; }
+    }
+    return list;
+  };
+
+  function liftParty(){
+    st.flags.soli=true; st.flags.dalgae=true;
+    if(typeof joinParty==="function"){ joinParty("soli",Math.max(12,leader().lv)); joinParty("dalgae",Math.max(12,leader().lv)); }
+    (st.party||[]).forEach(function(p){
+      if(p.lv<12){
+        const m=makeMember(p.id,12);
+        ["lv","maxHp","maxMp","bAtk","bDef","bSpd","bMag","next"].forEach(function(k){ p[k]=m[k]; });
+        p.xp=0;
+      }
+      p.hp=p.maxHp; p.mp=p.maxMp; p.dead=false;
+    });
+  }
+  function sailToReed(first){
+    fadeTo(function(){
+      enterMap("reedferry",3,10);
+      st.dir="right"; st.mode="play";
+      if(!first) saveChapterCheckpoint();
+    });
+  }
+  function startChapter6(){
+    ensureCh6();
+    st.flags.ch6=true;
+    liftParty();
+    updateChapterBrand();
+    sailToReed(true);
+  }
+  window.startChapter6=startChapter6;
+
+  const _ensure6=ensureFlags;
+  ensureFlags=function(){ _ensure6(); ensureCh6(); };
+  const _snap6=snapshot;
+  snapshot=function(){
+    const d=_snap6();
+    d.flags=d.flags||{};
+    F6.forEach(function(k){ d.flags[k]=!!st.flags[k]; });
+    d.flags.ch6bells=(st.flags.ch6bells||[]).slice();
+    d.flags.ch6stones=(st.flags.ch6stones||[]).slice();
+    return d;
+  };
+  const _apply6=applySnap;
+  applySnap=function(d){
+    _apply6(d);
+    ensureCh6();
+    if(d&&d.flags){
+      F6.forEach(function(k){ st.flags[k]=!!d.flags[k]; });
+      st.flags.ch6bells=(d.flags.ch6bells||[]).slice();
+      st.flags.ch6stones=(d.flags.ch6stones||[]).slice();
+    }
+  };
+  const _new6=newGame;
+  newGame=function(){
+    _new6.apply(this,arguments);
+    ensureCh6();
+    F6.forEach(function(k){ st.flags[k]=false; });
+    st.flags.ch6bells=[]; st.flags.ch6stones=[];
+  };
+
+  /* ---------- 대화와 선택 ---------- */
+  function choice(kind,opts,idx){ st.mode="innAsk"; st.menu={kind:kind,idx:idx||0,opts:opts}; }
+  const _talk6=talkSpecial;
+  talkSpecial=function(kind){
+    const f=st.flags, dawn=f.ch5choice==="dawn";
+    if(kind==="yeoulTown"){
+      if(!f.ch6){
+        startDialog([
+          "여울: 아랫물 갈숲나루에서 배를 몰고 왔어요.",
+          dawn?"여울: 종이 울린 뒤에도, 물 밑에서 이름 몇이 안 올라와요.":"여울: 종이 잠들었는데도, 강바닥이 밤마다 웅웅거려요.",
+          "하늬: …물 아래에도, 불리지 못한 이름이 있다는 거네.",
+          "여울: 큰물에 잠긴 마을이 있어요. 같이 가 볼래요?"
+        ],function(){ choice("ch6sail",["갈숲나루로 간다","나중에 간다"]); });
+      } else {
+        startDialog(["여울: 갈숲나루로 갈까요? 물은 오늘도 조용해요."],function(){ choice("ch6sail",["갈숲나루로 간다","여기 남는다"]); });
+      }
+      return;
+    }
+    if(kind==="yeoul"){
+      startDialog([f.ch6end?"여울: 물소리가 고와졌어요. 물결목으로 모실까요?":"여울: 물결목으로 돌아갈까요? 언제든 다시 태워 드릴게요."],
+        function(){ choice("ch6home",["물결목으로 간다","여기 남는다"]); });
+      return;
+    }
+    if(kind==="reedkeep"){
+      startDialog([
+        f.ch6end?"나루지기: 종각이 울린 뒤로 갈대가 조용하오. 쉬어 가시오.":"나루지기: 늪길은 젖은 소리가 많소. 단단히 채비하시오.",
+        "나루지기: 쉬든, 사든, 길을 맡기든 하시오."
+      ],function(){ choice("reedAsk",["쉬어 간다 (8골드)","물건을 본다","저장만 한다","그만둔다"]); });
+      return;
+    }
+    if(kind==="reedkid"){
+      const got=(f.ch6bells||[]).length;
+      startDialog(f.ch6end?["물새 아이: 오늘은 물 밑이 안 울어요. 이상하게 따뜻해요."]:
+        f.ch6gate?["물새 아이: 늪 위쪽 길이 열렸대요! 잠김골은 할머니 고향이에요."]:
+        ["물새 아이: 늪 종은 왼쪽이 제일 얕은 물에 서 있어요.","물새 아이: 오른쪽은 깊은 물. 가운데는… 그 사이래요."+(got?" ("+got+"/3)":"")]);
+      return;
+    }
+    if(kind==="washgran"){
+      if(f.ch6end&&!f.ch6after){
+        f.ch6after=true;
+        startDialog([
+          "빨래터 할머니: …물 밑에서, 누가 내 이름을 불렀다오.",
+          "하늬: 잠김골 문패에서 「갈대」를 읽었어요.",
+          "빨래터 할머니: 갈대. 내 동생이오. 큰물 날, 문 앞에서 기다리던 아이.",
+          "빨래터 할머니: 오늘부터는 새벽마다 한 번씩 불러 주겠소. 고맙소."
+        ],function(){ saveChapterCheckpoint(true); });
+        return;
+      }
+      startDialog(f.ch6after?["빨래터 할머니: 갈대야. …오늘도 불렀다. 강이 대답하는 것 같구려."]:
+        ["빨래터 할머니: 잠김골은 내 고향이오. 큰물에 다 잠겼지.","빨래터 할머니: 거기 사람들 이름은, 아직 물 밑에 있소."]);
+      return;
+    }
+    return _talk6(kind);
+  };
+
+  const _inn6=updateInnAsk;
+  updateInnAsk=function(){
+    const m=st.menu;
+    if(m&&(m.kind==="ch6sail"||m.kind==="ch6home"||m.kind==="reedAsk")){
+      cycleMenuChoice(m);
+      const cancel=tapped("b");
+      if(!cancel&&!tapped("a")) return;
+      const i=m.idx; st.menu=null; st.mode="play";
+      if(cancel) return;
+      if(m.kind==="ch6sail"&&i===0){ if(!st.flags.ch6) startChapter6(); else sailToReed(false); }
+      else if(m.kind==="ch6home"&&i===0){
+        fadeTo(function(){ enterMap("town",6,4); st.dir="up"; st.mode="play"; saveChapterCheckpoint(); });
+      } else if(m.kind==="reedAsk"){
+        if(i===0) restInn(); else if(i===1) openShop("reedferry"); else if(i===2) doSave();
+      }
+      return;
+    }
+    _inn6();
+  };
+
+  /* ---------- 길 막기, 도착 장면 ---------- */
+  const _cw6=checkWarp;
+  checkWarp=function(){
+    const w=walkingWarpAtPlayer();
+    if(w&&inCh6Map(w.to)){
+      if(w.to==="sunken"&&st.mapId==="marsh"&&!st.flags.ch6gate){
+        stepBackFromWarp();
+        startDialog(["물안개가 길을 덮고 있다. 늪의 종들이 아직 차례를 기다린다."]);
+        return true;
+      }
+      if(w.to==="sunkbell"&&!st.flags.ch6deep){
+        stepBackFromWarp();
+        startDialog(["계단이 물에 잠겨 있다. 잠긴 이름 돌들이 아직 읽히지 않았다. ("+(st.flags.ch6stones||[]).length+"/3)"]);
+        return true;
+      }
+      return walkThroughWarp(w,true);
+    }
+    return _cw6();
+  };
+  const _enter6=enterMap;
+  enterMap=function(id,x,y,noBanner){
+    _enter6(id,x,y,noBanner);
+    if(!inCh6Map(id)) return;
+    updateChapterBrand();
+    if(id==="reedferry"&&st.flags.ch6&&!st.flags.ch6intro){
+      st.flags.ch6intro=true;
+      startDialog([
+        "갈숲나루다. 갈대 사이로, 물에 잠긴 종소리가 낮게 번진다.",
+        "솔이: 소리가 발밑에서 올라와. 물속에서.",
+        "달개: 큰물이 쓸어 간 마을이 이 위쪽 물 밑에 있소. 잠김골이라 했지.",
+        "하늬: 북쪽 늪길부터 가 보자. 물 위의 종들이 길을 알려 줄 거야."
+      ],function(){ saveChapterCheckpoint(true); });
+    }
+    if(id==="sunkbell"&&st.flags.ch6&&!st.flags._ch6bell&&!st.flags.ch6boss){
+      st.flags._ch6bell=true;
+      startDialog([
+        "물에 잠긴 종각이다. 쓰러진 큰 종이, 금 사이로 푸르게 숨 쉰다.",
+        "달개: 큰물 날, 이 종도 울고 있었소. 아무도 듣지 못했을 뿐.",
+        "하늬: 이번엔 끝까지 들을게."
+      ],saveChapterCheckpoint);
+    }
+  };
+
+  /* ---------- 늪의 종, 잠긴 이름 돌, 우두머리 ---------- */
+  function cellHit(cells,fx,fy){ return cells.some(function(c){ return c[0]===fx&&c[1]===fy; }); }
+  function bellTone(){ try{ if(audio&&audio.sfx){ if(typeof audio.sfx.bell==="function") audio.sfx.bell(); else audio.sfx.ok(); } }catch(e){} }
+  function ringBell(id){
+    ensureCh6();
+    const b=BELLS[id];
+    if(st.flags.ch6gate){ startDialog(["「"+b.name+"」. 이미 차례를 마친 종이다. 북쪽 물길은 열려 있다."]); return; }
+    bellTone();
+    const got=st.flags.ch6bells, expect=BELL_ORDER[got.length];
+    if(id===expect){
+      got.push(id);
+      const lines=["「"+b.name+"」"+"이 "+b.tone+" 운다. ("+got.length+"/3)"];
+      if(got.length>=3){
+        st.flags.ch6gate=true;
+        lines.push("세 소리가 물 위에서 하나로 겹친다. 북쪽 물안개가 걷힌다.");
+        lines.push("하늬: 길이 열렸어. 잠김골로 가자.");
+      } else lines.push("물이 다음 소리를 기다린다.");
+      startDialog(lines,function(){ saveChapterCheckpoint(true); });
+    } else {
+      st.flags.ch6bells=[];
+      startDialog(["「"+b.name+"」"+"이 "+b.tone+" 울지만, 물소리가 흐트러진다.","종들이 처음으로 돌아갔다. (0/3)","하늬: 얕은 물부터였지. 다시 들어 보자."],
+        got.length?function(){ saveChapterCheckpoint(true); }:null);
+    }
+  }
+  function readStone(id){
+    ensureCh6();
+    const s=STONES[id], got=st.flags.ch6stones;
+    if(got.indexOf(id)>=0){ startDialog(["이미 읽은 이름 돌이다. "+s.line]); return; }
+    got.push(id);
+    const lines=[s.line,"물 밑에서 대답처럼 거품이 오른다. ("+got.length+"/3)"];
+    let after=function(){ saveChapterCheckpoint(true); };
+    if(got.length>=3){
+      st.flags.ch6deep=true;
+      lines.push("북쪽 계단의 물이 빠진다. 종각으로 오를 수 있다.");
+    } else if(got.length===2&&!st.flags.ch6story){
+      st.flags.ch6story=true;
+      after=function(){
+        startDialog([
+          "달개: …큰물 날, 나는 종혀를 빼러 성에 있었소.",
+          "달개: 아래 마을이 잠기는 소리를, 종루에서 들었지.",
+          "솔이: 그래서 늘 강 쪽을 안 봤구나.",
+          "하늬: 지금은 같이 보고 있어. 마지막 돌을 찾자."
+        ],function(){ saveChapterCheckpoint(true); });
+      };
+    }
+    startDialog(lines,after);
+  }
+  const _inter6=interact;
+  interact=function(){
+    const m=map(), d=DIRS[st.dir]||[0,1], fx=st.x+d[0], fy=st.y+d[1];
+    if(st.mapId==="marsh"){
+      const id=Object.keys(BELLS).find(function(k){ return cellHit(BELLS[k].cells,fx,fy); });
+      if(id){ ringBell(id); return; }
+    }
+    if(st.mapId==="sunken"){
+      const id=STONE_IDS.find(function(k){ return cellHit(STONES[k].cells,fx,fy); });
+      if(id){ readStone(id); return; }
+    }
+    if(st.mapId==="sunkbell"&&m.boss&&!st.flags.ch6boss&&bossInReach(m.boss)){
+      startDialog([
+        "물이 솟는다. 잠긴울림이, 종의 입에서 일어선다.",
+        "솔이: 먼저 울고, 그다음 기다려. 우리 대답을.",
+        "달개: 들은 대로 받아칩시다. 물결이 흔들려도 박은 그대로요.",
+        "하늬: 좋아. 끝까지 들을게."
+      ],function(){ startBattle(["sunkpeal"],true); });
+      st.dialog.startsBattle=true;
+      return;
+    }
+    _inter6();
+  };
+
+  /* ---------- 우두머리 뒤, 6장 끝 ---------- */
+  function ch6Lines(){
+    const dawn=st.flags.ch5choice==="dawn";
+    return [
+      "잠긴울림이 잦아든다. 쓰러진 종이, 물 위로 한 번 운다.",
+      "물 밑에서 이름들이 거품처럼 떠올라, 강을 따라 흩어진다.",
+      dawn?"솔이: 한꺼번에가 아니라… 하나씩 올라오네.":"솔이: 종을 울리지 않아도, 이름은 위로 올라오는구나.",
+      "달개: 큰 종 하나로는 다 품지 못했던 거요.",
+      "하늬: 그럼 나누어 듣자. 마을마다, 조금씩.",
+      "— 6장  끝 —",
+      "강 위아래 마을의 작은 종들이, 같은 소리로 떨리기 시작했다.",
+      "7장 「소리를 나누는 사람들」로 이어진다."
+    ];
+  }
+  function startCh6End(restored){
+    ensureCh6();
+    st.flags.ch6end=true; st.flags.ch6boss=true;
+    st.mode="ending";
+    st.ending={i:0,lines:ch6Lines(),ch6:true};
+    updateChapterBrand();
+    st.ending.checkpointSaved=restored||saveChapterCheckpoint();
+  }
+  function finishCh6Ending(){
+    st.ending=null;
+    st.flags._ch6card=true;
+    fadeTo(function(){
+      enterMap("reedferry",13,9);
+      st.dir="right"; st.mode="play";
+      startDialog(["갈숲나루로 돌아왔다. 물소리가 한결 고르다.","하늬: 빨래터 할머니께 들르자. 물 밑에서 건진 이름이 있어."],function(){ saveChapterCheckpoint(true); });
+    });
+  }
+  window.startCh6End=startCh6End;
+  const _fw6=finishWin;
+  finishWin=function(){
+    const b=st.battle, eid=b&&b.enemies&&b.enemies[0]&&b.enemies[0].id;
+    if(b&&b.isBoss&&eid==="sunkpeal"){
+      st.battle=null; RHY.phase="idle"; RHY.tutStep=0;
+      st.flags.ch6boss=true; st.mode="play";
+      musicForMap();
+      startCh6End();
+      return;
+    }
+    _fw6();
+  };
+  const _upd6=update;
+  update=function(){
+    if(st.mode==="ending"&&st.ending&&st.ending.ch6){
+      const e=st.ending;
+      if(e.i>=e.lines.length-1&&tapped("a")){ finishCh6Ending(); if(typeof clearJust==="function") clearJust(); return; }
+      if(e.i<e.lines.length-1&&(tapped("a")||tapped("b"))){ e.i++; if(typeof clearJust==="function") clearJust(); return; }
+      if(typeof clearJust==="function") clearJust();
+      return;
+    }
+    _upd6();
+  };
+  const _drawEnd6=drawEnding;
+  drawEnding=function(){
+    const e=st.ending;
+    if(!(e&&e.ch6)) return _drawEnd6();
+    rr(0,0,W,H,"#0f1620");
+    win(10,50,172,170);
+    text("새벽종  ·  6장",96,58,COL.gold,14,"center","title");
+    wrapPx(e.lines[e.i]||"",156,11).slice(0,7).forEach(function(ln,i){ text(ln,18,80+i*16,COL.tx,11); });
+    const last=e.i>=e.lines.length-1, saved=endingCheckpointHint(last);
+    if(saved) text(saved,96,201,e.checkpointSaved?COL.gold:"#f0a0a8",9,"center");
+    if(!last&&((st.tick>>4)&1)) text("▼",166,204,COL.gold,11);
+    text(last?"A 갈숲나루로 돌아간다":"A/B 다음 ("+(e.i+1)+"/"+e.lines.length+")",96,230,last?COL.gold:COL.dim,9,"center");
+  };
+  const _ech6=endingContinueHint;
+  endingContinueHint=function(){
+    const e=st.ending;
+    if(st.mode==="ending"&&e&&e.ch6) return e.i>=e.lines.length-1?"A 갈숲나루로 돌아간다":"";
+    return _ech6();
+  };
+  const _eph6=endingPageHint;
+  endingPageHint=function(){
+    const e=st.ending;
+    if(e&&e.ch6) return "A/B 다음 ("+(e.i+1)+"/"+e.lines.length+")";
+    return _eph6();
+  };
+  const _load6=loadGame;
+  loadGame=function(){
+    const ok=_load6();
+    if(ok){
+      ensureCh6();
+      updateChapterBrand();
+      if(st.flags.ch6end&&!st.flags._ch6card) startCh6End(true);
+    }
+    return ok;
+  };
+
+  /* ---------- 음악, 싸움 배경, 박자 ---------- */
+  const _mus6=musicForMap;
+  musicForMap=function(){
+    if(st.mode!=="battle"&&st.mode!=="ending"){
+      if(st.mapId==="reedferry"){ audio.setSong("town"); return; }
+      if(st.mapId==="marsh"){ audio.setSong("mist"); return; }
+      if(st.mapId==="sunken"){ audio.setSong("echo"); return; }
+      if(st.mapId==="sunkbell"){ audio.setSong("spire"); return; }
+    }
+    _mus6();
+  };
+  if(typeof imgBg!=="undefined"){
+    const BGSRC={marsh:SBJ_ASSET("hd_bg_marsh"),sunken:SBJ_ASSET("hd_bg_sunken")};
+    ["marsh","sunken"].forEach(function(k){
+      imgBg[k]=new Image();
+      if(typeof bgReady!=="undefined") bgReady[k]=false;
+      imgBg[k].onload=function(){ if(typeof bgReady!=="undefined") bgReady[k]=true; };
+      imgBg[k].src=BGSRC[k];
+    });
+  }
+  const _bbg6=battleBgKey;
+  battleBgKey=function(){
+    if(st.mapId==="reedferry"||st.mapId==="marsh") return "marsh";
+    if(st.mapId==="sunken"||st.mapId==="sunkbell") return "sunken";
+    return _bbg6();
+  };
+  const _hdSpr6=hdSpr;
+  hdSpr=function(group,name){
+    if(group==="mons"&&CH6MON[name]&&extraMonsterImage(group,name)) return {x:0,y:0,w:CH6MON[name][0],h:CH6MON[name][1]};
+    return _hdSpr6(group,name);
+  };
+  const _hdBlit6=hdBlit;
+  hdBlit=function(group,name,dx,dy,opt){
+    opt=opt||{};
+    const im=extraMonsterImage(group,name);
+    if(!(im&&CH6MON[name])) return _hdBlit6(group,name,dx,dy,opt);
+    const dw=opt.w||CH6MON[name][0], dh=opt.h||CH6MON[name][1], a0=opt.alpha!=null?opt.alpha:1;
+    ctx.save();
+    ctx.globalAlpha=a0*0.5; ctx.fillStyle="#0a1418";
+    ctx.beginPath(); ctx.ellipse(dx+dw/2,dy+dh+1,dw*0.38,5,0,0,Math.PI*2); ctx.fill();
+    ctx.globalAlpha=a0;
+    if(name==="sunkpeal"&&typeof window.__blitSoftAura==="function"){
+      window.__blitSoftAura(ctx,im,dx,dy,dw,dh,1.05+0.18*Math.sin((st.tick||0)*0.08),a0);
+    }
+    blitExtraMonster(im,!!opt.flip,dx,dy,dw,dh);
+    const hit=st.battle&&(st.battle.enemies||[]).some(function(e){ return (e.id===name||e.mon===name)&&e.pose==="hit"&&e.poseT>0; });
+    if(hit){ ctx.globalCompositeOperation="lighter"; ctx.globalAlpha=0.5; blitExtraMonster(im,!!opt.flip,dx,dy,dw,dh); }
+    ctx.restore();
+    return true;
+  };
+
+  rhyEnemyPattern=(function(prev){
+    return function(id){
+      if(id==="reedcry") return st.easy?[0,1.5,3.0]:[0,0.5,1.5,2.0,3.0];
+      if(id==="drownlamp") return st.easy?[0,1.4,2.8]:[0,1.0,2.0,3.0];
+      if(id==="silthand") return st.easy?[0,1.5,3.0]:[0,1.0,1.5,2.5,3.25];
+      if(id==="sunkpeal") return st.easy?[0,1.2,2.4]:[0,0.8,1.6,2.6];
+      return prev(id);
+    };
+  })(rhyEnemyPattern);
+  const WAVE_COL="#7fe3e6";
+  installEnemyRhythmPhrases({
+    reedcry(beat,easy){
+      const pat=easy?[0,1.4,2.8]:[0,0.5,1.5,2.0,3.0,3.5];
+      RHY.notes=makeEnemyRhythmNotes(beat,pat,function(){ return {color:"#b8d07a"}; });
+    },
+    drownlamp(beat,easy){
+      const pat=easy?[0,1.3,2.6]:[0,0.9,1.8,2.7];
+      RHY.notes=makeEnemyRhythmNotes(beat,pat,function(i){ return {color:WAVE_COL,wave:true,waveDir:i%2?-1:1}; });
+    },
+    silthand(beat,easy){
+      const pat=easy?[0,1.5,2.5]:[0,1.0,1.5,1.75,2.75,3.25];
+      RHY.notes=makeEnemyRhythmNotes(beat,pat,function(){ return {color:"#c9a578"}; });
+    },
+    sunkpeal(beat,easy){
+      const pat=easy?[0,1.0,2.0]:[0,0.7,1.5,2.25,3.0];
+      const gap=easy?3.4:4.0;
+      RHY.notes=makeEnemyRhythmNotes(beat,pat.concat(pat.map(function(o){ return o+gap; })),function(i){
+        const listen=i<pat.length;
+        return {kind:listen?"listen":"enemy",color:listen?"#8fb8c0":WAVE_COL,listen:listen,wave:!listen,waveDir:i%2?-1:1,
+          listenProgress:listen?(i+1)+"/"+pat.length:""};
+      });
+      if(st.battle&&!st.battle._peakHint){
+        st.battle._peakHint=true;
+        st.battle.msg="잠긴울림이 먼저 운다. 듣는 박은 누르지 말고, 뒤따르는 물결 구슬을 받아쳐라.";
+      }
+    }
+  });
+
+  // 물결 구슬: 다가오는 빠르기만 출렁이고, 등불에 닿는 때(hitAt)는 그대로다.
+  const _nx6=rhyNoteX;
+  rhyNoteX=function(n){
+    if(!n||!n.wave||n.judged) return _nx6(n);
+    const T=rhyTravel(), dt=n.hitAt-RHY.t;
+    if(!(T>0)||dt<=0||dt>=T) return _nx6(n);
+    const p=dt/T, a=n.waveAmp!=null?n.waveAmp:(st.easy?0.35:0.6), dir=n.waveDir||1;
+    const p2=p+dir*(a/Math.PI)*Math.sin(Math.PI*p);
+    return _nx6({hitAt:RHY.t+p2*T});
+  };
+  const WAVE_TUT="물결 구슬입니다. 빠르기가 출렁여도 등불에 닿는 때는 같습니다. 소리를 믿고 누르세요.";
+  function ch6Rank(){ const f=st.flags||{}; return !!(f.ch6||f.ch6end); }
+  const _sp6=rhyStartPhrase;
+  rhyStartPhrase=function(ch,action,isEnemy){
+    _sp6(ch,action,isEnemy);
+    const b=st.battle;
+    if(!b||b._practice||!RHY.notes||!ch6Rank()) return;
+    if(!isEnemy){
+      const cand=RHY.notes.filter(function(n){ return !n.listen&&!n.hush&&!n.decoy&&!n._rest&&n.typ!=="hold"; });
+      const max=st.easy?1:2;
+      let k=0;
+      for(let i=cand.length-2;i>=1&&k<max;i-=2){ cand[i].wave=true; cand[i].waveDir=k%2?-1:1; if(!cand[i].typ) cand[i].color=WAVE_COL; k++; }
+    }
+    if(!st.flags.tutWave&&b.phase!=="noteTut"&&RHY.notes.some(function(n){ return n.wave; })){
+      st.flags.tutWave=true;
+      b.phase="noteTut"; b._tutTyp="wave"; b._tutBack="beats"; b._tutNext=null;
+      b._tutReturnMsg=b.msg; b.msg=WAVE_TUT;
+    }
+    if(typeof syncAccessibleStatus==="function") syncAccessibleStatus();
+  };
+
+  /* ---------- 빛: 그려진 등불 자리에만 둥근 빛 ---------- */
+  const GLOWS={
+    reedferry:[[9.2,3.4],[12.2,3.4],[12.4,6.8],[6.0,10.2],[5.0,13.8],[13.0,14.6]],
+    marsh:[[7.7,2.0],[11.0,6.3],[10.6,17.2],[7.45,22.0]],
+    sunken:[[7.4,10.3],[10.4,10.3],[7.4,14.4],[10.4,14.4]],
+    sunkbell:[[2.5,11.5],[5.8,10.9],[12.2,10.9],[15.4,11.5],[14.3,6.6]]
+  };
+  const _dw6=drawWorld;
+  drawWorld=function(){
+    _dw6();
+    const list=GLOWS[st.mapId];
+    if(!list||st.mode==="battle") return;
+    const cam=camera(), t=st.tick||0;
+    ctx.save();
+    ctx.beginPath(); ctx.rect(0,0,W,H); ctx.clip();
+    ctx.globalCompositeOperation="lighter";
+    function glow(x,y,r,rgb,a){
+      const g=ctx.createRadialGradient(x,y,1,x,y,r);
+      g.addColorStop(0,"rgba("+rgb+","+a+")"); g.addColorStop(0.45,"rgba("+rgb+","+(a*0.35)+")"); g.addColorStop(1,"rgba("+rgb+",0)");
+      ctx.fillStyle=g; ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.fill();
+    }
+    list.forEach(function(p,i){
+      const pulse=0.85+0.15*Math.sin(t*0.06+i*1.3);
+      glow(p[0]*TS-cam.camX,p[1]*TS-cam.camY,22,"255,196,110",0.30*pulse);
+    });
+    if(st.mapId==="sunkbell"&&!st.flags.ch6boss){
+      glow(9.8*TS-cam.camX,6.5*TS-cam.camY,30,"120,240,240",0.22+0.08*Math.sin(t*0.05));
+    }
+    if(st.mapId==="marsh"){
+      (st.flags.ch6bells||[]).concat(st.flags.ch6gate?BELL_ORDER:[]).forEach(function(id){
+        const c=BELLS[id].cells[1];
+        glow((c[0]+0.5)*TS-cam.camX,(c[1]+0.2)*TS-cam.camY,16,"150,235,230",0.28);
+      });
+    }
+    ctx.restore();
+  };
+
+  if(typeof window.__loadMapHD==="function"){
+    CH6MAPS.forEach(function(id){ if(window.__MAPHD[id]) window.__loadMapHD(id,window.__MAPHD[id]); });
+  }
+  if(window.__RPG){
+    window.__RPG.startChapter6=startChapter6;
+    window.__RPG.startCh6End=startCh6End;
+    window.__RPG.prepareCh6=function(){
+      if(typeof window.__RPG.prepareCh5==="function") window.__RPG.prepareCh5();
+      ensureCh6();
+      Object.assign(st.flags,{ch5:true,ch5boss:true,ch5gate:true,ch5story:true,ch5intro:true,_ch5peak:true,ch5end:true,ch5epilogue:true,ending:false});
+      if(!st.flags.ch5choice) st.flags.ch5choice="dawn";
+      st.flags.ch5tabs=["weep","name","fare"];
+      F6.forEach(function(k){ st.flags[k]=false; });
+      st.flags.ch6bells=[]; st.flags.ch6stones=[];
+      liftParty();
+      updateChapterBrand();
+    };
+  }
+  console.log("[ch6] 물 아래의 종소리 ready");
+})();
+/* ===== Ch6 END ===== */
 /* ===== v8 START: 노리개 · 엉긴 상자 · 여음 자국 · 길잡이 지도 · 설정 · 저장 안내 · 수준 올림 ===== */
 (function(){
 const SET_KEY="saebyeokjong_settings";
@@ -14325,13 +14987,18 @@ cloak3:{id:"cloak3",name:"누빈두루마기",slot:"armor",def:10,who:["haneui",
 staff3:{id:"staff3",name:"새벽등봉",slot:"weapon",atk:13,who:["haneui"],price:260,desc:"등잔이 두 개 달린 긴 봉."},
 bow3:{id:"bow3",name:"별시위활",slot:"weapon",atk:14,who:["soli"],price:280,desc:"별빛처럼 가는 시위를 건 활."},
 ham3:{id:"ham3",name:"종메",slot:"weapon",atk:15,who:["dalgae"],price:300,desc:"종을 고르던 옛 나무메."},
-cloak4:{id:"cloak4",name:"종지기 겉옷",slot:"armor",def:12,who:["haneui","soli","dalgae"],price:280,desc:"종루에서 입던 두꺼운 겉옷."}
+cloak4:{id:"cloak4",name:"종지기 겉옷",slot:"armor",def:12,who:["haneui","soli","dalgae"],price:280,desc:"종루에서 입던 두꺼운 겉옷."},
+staff4:{id:"staff4",name:"물결봉",slot:"weapon",atk:16,who:["haneui"],price:380,desc:"물결무늬를 새긴 나루 등불봉."},
+bow4:{id:"bow4",name:"갈대활",slot:"weapon",atk:17,who:["soli"],price:400,desc:"젖은 갈대를 겹쳐 휜 활."},
+ham4:{id:"ham4",name:"닻망치",slot:"weapon",atk:18,who:["dalgae"],price:420,desc:"낡은 닻을 두드려 만든 망치."},
+cloak5:{id:"cloak5",name:"물비늘 겉옷",slot:"armor",def:14,who:["haneui","soli","dalgae"],price:400,desc:"물비늘처럼 빛나는 나루 사람의 겉옷."}
 });
 function addList(kind,ids){const s=SHOPS[kind];if(!s)return;ids.forEach(function(id){if(s.list.indexOf(id)<0)s.list.push(id);});}
 addList("mistinn",["staff2","bow2","ham2","cloak3"]);
 addList("nameinn",["staff2","bow2","ham2","cloak3"]);
 addList("scribe",["staff3","bow3","ham3","cloak4"]);
 addList("keeper",["staff3","bow3","ham3","cloak4"]);
+addList("reedferry",["staff4","bow4","ham4","cloak5"]);
 addList("ishop",["coin"]);
 const _sp=shopPrice;shopPrice=function(id){return CHARMS[id]?CHARMS[id].price:_sp(id);};
 const _sn=shopName;shopName=function(id){return CHARMS[id]?CHARMS[id].name:_sn(id);};
@@ -14427,6 +15094,8 @@ if(!c)return blit32(name,dx,dy,w,h);
 ctx.imageSmoothingEnabled=false;ctx.drawImage(c,dx|0,dy|0,w,h);return true;
 };
 const ART={
+"marsh:c6a":{ax:0,ay:0.15,sc:2.2,fy:0.58,cells:[[2,7]]},
+"sunken:c6b":{ax:0.4,ay:-0.2,sc:2.0,fy:0.58,cells:[[15,10],[16,10]]},
 "climb:c4":{ax:-1.05,ay:-0.48,sc:3.25,cells:[[4,15],[4,16]]},
 "nave:c5":{ax:0.58,ay:-1.16,sc:3.15,fy:0.50,cells:[[3,8],[3,9],[4,8],[4,9]]},
 "castle:n1":{ax:1.10,ay:1.18,sc:1.58,fy:0.62,cells:[[3,4]]},
@@ -17726,16 +18395,18 @@ castle:{n:"노을성",s:"노을성",x:164,y:150,maps:["castle","tower"]},
 welltown:{n:"메아리터",s:"메아리터",x:76,y:114,maps:["welltown","nameinn"],saveMaps:["nameinn"]},
 well:{n:"메아리 우물과 낮은 회랑",s:"우물·회랑",x:122,y:114,maps:["well","hall"]},
 inner:{n:"노을성 내정",s:"내정",x:122,y:78,maps:["inner","scribe","climb","ascent","spire"],saveMaps:["scribe"]},
-spire:{n:"노을성 종루",s:"종루",x:164,y:78,maps:["yard","keeper","nave","gallery","peak"],saveMaps:["keeper"]}
+spire:{n:"노을성 종루",s:"종루",x:164,y:78,maps:["yard","keeper","nave","gallery","peak"],saveMaps:["keeper"]},
+reed:{n:"갈숲나루",s:"갈숲나루",x:30,y:150,maps:["reedferry","marsh","sunken","sunkbell"],saveMaps:["reedferry"]}
 };
-const EDGES=[["town","world"],["world","cave"],["world","mist"],["mist","pass"],["pass","castle"],["mist","welltown"],["welltown","well"],["well","inner"],["inner","spire"]];
+const EDGES=[["town","world"],["world","cave"],["world","mist"],["mist","pass"],["pass","castle"],["mist","welltown"],["welltown","well"],["well","inner"],["inner","spire"],["town","reed"]];
 const FERRY_COLOR="#a1cfef";
 const TRAVEL={
 town:{name:"물결목",map:"town",x:14,y:15,dir:"down",arrival:"마을 가운데"},
 mist:{name:"안개정",map:"mist",x:10,y:18,dir:"down",arrival:"마을 남쪽 길"},
 welltown:{name:"메아리터",map:"welltown",x:12,y:16,dir:"down",arrival:"마을 남쪽 길"},
 inner:{name:"노을성 내정",map:"inner",x:8,y:12,dir:"up",arrival:"내정 남쪽 길"},
-spire:{name:"종루 마당",map:"yard",x:8,y:13,dir:"up",arrival:"마당 남쪽 계단"}
+spire:{name:"종루 마당",map:"yard",x:8,y:13,dir:"up",arrival:"마당 남쪽 계단"},
+reed:{name:"갈숲나루",map:"reedferry",x:10,y:9,dir:"down",arrival:"나루 한가운데"}
 };
 function regionOf(mid){let r=null;Object.keys(REG).forEach(function(k){if(REG[k].maps.indexOf(mid)>=0)r=k;});return r;}
 function visitedAnotherSettlement(region){
@@ -17751,10 +18422,14 @@ if(k==="welltown"&&canSailToEcho())return true;
 if(k==="welltown"||k==="well")return !!(f.ch3||f.ch3end||f.ch4||f.ch5);
 if(k==="inner")return !!(f.ch4||f.ch4end||f.ch5);
 if(k==="spire")return !!(f.ch5||f.ch5end);
+if(k==="reed")return !!(f.ch6||f.ch6end);
 return false;
 }
 function goalRegion(){
 const f=st.flags||{};
+if(f.ch6&&!f.ch6end)return "reed";
+if(f.ch5end&&f.ch5epilogue&&!f.ch6)return "town";
+if(f.ch6end)return "reed";
 if(f.ch5end)return "town";
 if(f.ch5)return "spire";
 if(f.ch4)return f.ch4gate?"inner":"inner";
@@ -21226,11 +21901,11 @@ return "장비, "+p.name+", "+equipStats(p).join(", ")+", 무기 "+((EQUIPS[p.we
 }
 return _ams.apply(this,arguments);
 };
-const BOSSK={boss:0.88,echo:0.30,unname:0.20,hushbell:0.34,swallowed:0.28};
+const BOSSK={boss:0.88,echo:0.30,unname:0.20,hushbell:0.34,swallowed:0.28,sunkpeal:0.28};
 function gearFrac(){
 const ps=(st.party||[]).filter(function(p){return p;});if(!ps.length)return 0;
 let s=0;
-ps.forEach(function(p){ const w=String(p.weapon||""); if(/[23]$/.test(w)&&EQUIPS[w]) s+=0.5; if(charmOf(p)) s+=0.5; });
+ps.forEach(function(p){ const w=String(p.weapon||""); if(/[234]$/.test(w)&&EQUIPS[w]) s+=0.5; if(charmOf(p)) s+=0.5; });
 return Math.min(1,s/ps.length);
 }
 const _sb=startBattle;
@@ -22119,7 +22794,7 @@ o.beast=ints(d.beast,function(k){return Object.prototype.hasOwnProperty.call(ENE
 o.ach=bools(d.ach,function(k){return typeof ACH!=="undefined"&&ACH.some(function(a){return a[0]===k;});});
 o.ends=bools(d.ends,function(k){return k==="dawn"||k==="dusk";});
 o.cards=bools(d.cards,function(k){ return /^[1-5]$/.test(k); });
-if(!("cards" in d))for(let n=1;n<=5;n++){if(st.flags&&st.flags["ch"+n+"end"])o.cards[n]=true;}
+if(!("cards" in d))for(let n=1;n<=6;n++){if(st.flags&&st.flags["ch"+n+"end"])o.cards[n]=true;}
 ["wins","combo","rushBest"].forEach(function(k){if(Number.isInteger(d[k])&&d[k]>=0&&d[k]<1e6)o[k]=d[k];});
 o.rushBest=Math.min(5,o.rushBest);
 o.rushClear=d.rushClear===true;
@@ -22436,12 +23111,15 @@ const _ng=newGame;
 newGame=function(){st.x8=freshX();resetGoalBanner();const r=_ng.apply(this,arguments);resetTravelNotices();return r;};
 function chapterOf(f){
 f=f||{};
+if(f.ch6end)return "6장 끝";
+if(f.ch6)return "6장";
 if(f.ch5end)return "후일담";
 if(f.ch5)return "5장";if(f.ch4)return "4장";if(f.ch3)return "3장";if(f.ch2)return "2장";
 if(f.ch1end)return "1장 끝";return "1장";
 }
 function savedChapterLabel(f,mapId){
 if(pendingBellChoice(f,mapId))return "마지막 선택";
+if(f.ch6||f.ch6end)return chapterOf(f);
 if(f.ch5epilogue)return EPILOGUE_LABELS[f.ch5choice];
 if(f.ch5end)return f.ch5choice==="dawn"?"새벽 결말":"이슬 결말";
 return chapterOf(f);
@@ -22560,7 +23238,7 @@ if(continued&&st.mode!=="title")goalReminderPending=true;
 function currentSummary(){
 return{ch:chapterOf(st.flags),place:(map()&&map().name)||"",lv:(leader()&&leader().lv)||1,n:(st.party||[]).length,play:fmtPlay(X().play),at:""};
 }
-const SAVE_KINDS=["innAsk","saveAsk","mistInnAsk","nameInnAsk","scribeAsk","keeperAsk"];
+const SAVE_KINDS=["innAsk","saveAsk","mistInnAsk","nameInnAsk","scribeAsk","keeperAsk","reedAsk"];
 const _dia=drawInnAsk;
 drawInnAsk=function(){
 _dia.apply(this,arguments);
@@ -22917,7 +23595,11 @@ const BEAST=[
 ["lastfare","떠나지 못한 작별 인사. 같은 말을 되풀이한다."],
 ["namemist","이름을 감춘 안개. 손끝에 닿으면 글자가 번진다."],
 ["swallowed","종루 꼭대기의 그늘. 그날 새벽의 소리를 모두 품었다."],
-["echospawn","큰 그늘에서 떨어져 나온 작은 여음. 금세 사라진다."]
+["echospawn","큰 그늘에서 떨어져 나온 작은 여음. 금세 사라진다."],
+["reedcry","젖은 갈대가 사람 울음을 흉내 낸다. 바람이 없어도 운다."],
+["drownlamp","큰물 밤에 꺼지지 못한 등롱. 빛이 물결처럼 흔들린다."],
+["silthand","강바닥 앙금이 붙잡지 못한 손을 흉내 낸다."],
+["sunkpeal","잠김골 종각의 종. 물 밑에서 아직 울고 있다."]
 ].filter(function(r){return ENEMIES[r[0]];});
 const ACH=[
 ["first","첫 박자","처음으로 싸움에서 이겼다."],
@@ -22940,7 +23622,8 @@ const CHAP=[
 {n:2,name:"안개 너머의 성",lines:["안개정을 지나 노을성에 닿아","잠든 작은 종들을 깨웠다."],regs:["mist","pass","castle"]},
 {n:3,name:"불리지 못한 이름",lines:["메아리터의 빈 위패 앞에서","지워진 이름들을 다시 불렀다."],regs:["welltown","well"]},
 {n:4,name:"우리가 끈 종",lines:["내정과 종루 길을 오르며","그날 새벽의 일을 들었다."],regs:["inner"]},
-{n:5,name:"새벽이냐, 이슬이냐",lines:["종루 꼭대기에서 그늘과 마주하고,","하늬는 하나의 길을 골랐다."],regs:["spire"]}
+{n:5,name:"새벽이냐, 이슬이냐",lines:["종루 꼭대기에서 그늘과 마주하고,","하늬는 하나의 길을 골랐다."],regs:["spire"]},
+{n:6,name:"물 아래의 종소리",lines:["잠김골의 이름 돌을 읽고,","물 밑의 종을 다시 울렸다."],regs:["reed"]}
 ];
 function x9(){const x=X();if(!x.beast)x.beast={};if(!x.ach)x.ach={};if(!x.ends)x.ends={};if(!x.cards)x.cards={};if(!x.wins)x.wins=0;if(!x.combo)x.combo=0;if(!x.rushBest)x.rushBest=0;return x;}
 function beastCount(){const x=x9();return BEAST.filter(function(r){return x.beast[r[0]]>0;}).length;}
@@ -23021,7 +23704,7 @@ function openCard(n){st.mode="menu";st.menu={kind:"x9card",n:n,t:0,idx:0,opts:["
 function cardCheck(){
 if(st.mode!=="play"||st.dialog||st.battle||achT>0)return;
 const x=x9();
-for(let n=1;n<=5;n++){if(chapDone(n)&&!x.cards[n]){x.cards[n]=true;openCard(n);return;}}
+for(let n=1;n<=CHAP.length;n++){if(chapDone(n)&&!x.cards[n]){x.cards[n]=true;openCard(n);return;}}
 }
 function drawCard(m){
 const c=CHAP[m.n-1];
