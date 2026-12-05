@@ -13275,11 +13275,23 @@ function trackedSideStory(){
         const i=first+offset, y=NOTES_ROW_Y+offset*NOTES_ROW_STEP;
         if(i===m.idx && typeof highlightBar==="function") highlightBar(16,y-2,160,16);
         const item=m.list[i], prefix=i===m.idx?"▶ ":"  ", color=i===m.idx?gold():tx();
-        const label=prefix+o, size=item?.hasDetail?9:11;
-        if(item&&(item.pending||window.__RPG.measurePx(label,size)>156)){
-          text(prefix+item.title,20,y-2,color,9);
-          text(item.state,170,y+7,item.pending?"#9bd6c7":dim(),8,"right");
-        }else text(label,20,y,color,size);
+        // v31: 상태 글은 오른쪽 고정 칸, 제목은 상태 왼쪽과 최소 6px 떨어지게 …로 줄인다(재기 오차 대비 여유 2px).
+        const measure=window.__RPG.measurePx;
+        if(item&&item.state){
+          const GAP=12, TITLE_X=20, STATE_X=170;  // 보이는 틈이 최소 6px 남도록, 재기보다 넉넉히 잡는다
+          let state=String(item.state);
+          while(state.length>1&&measure(state,8)>54) state=state.slice(0,-1);
+          if(state!==String(item.state)) state+="…";
+          const maxW=STATE_X-measure(state,8)-TITLE_X-GAP;
+          let size=item.hasDetail?9:11, title=prefix+item.title;
+          if(size===11&&measure(title,11)>maxW) size=9;
+          if(measure(title,size)>maxW){
+            while(title.length>3&&measure(title+"…",size)>maxW) title=title.slice(0,-1);
+            title+="…";
+          }
+          text(title,TITLE_X,y,color,size);
+          text(state,STATE_X,y+(size===11?2:1),item.pending?"#9bd6c7":dim(),8,"right");
+        }else text(prefix+o,20,y,color,item?.hasDetail?9:11);
         if(tracked&&m.list[i]?.id===tracked) rr(16,y+5,3,3,"#9bd6c7");
       });
       if(hiddenRows>0){
@@ -16607,22 +16619,25 @@ function X(){if(!st.x8||typeof st.x8!=="object")st.x8=freshX();return st.x8;}
 const COIN_CONDITION="맨 동료가 살아 있을 때";
 const CHARMS={
 dew:{id:"dew",name:"이슬 매듭",def:2,desc:"이슬빛 푸른 매듭. 방어가 2 오른다.",c1:"#8fd0ec",c2:"#2c5f88",shape:"knot"},
-wind:{id:"wind",name:"바람 깃",spd:3,atk:1,desc:"고갯길 바람을 품은 깃. 속도 3, 힘 1.",c1:"#dcecc4",c2:"#6f8f58",shape:"feather"},
-water:{id:"water",name:"물소리 구슬",mag:3,widen:true,desc:"우물 소리가 고인 구슬. 마력 3, 박자 여백이 조금 넓다.",c1:"#a6e0d6",c2:"#2f6f78",shape:"bead"},
+wind:{id:"wind",name:"바람 깃",spd:3,atk:1,desc:"고갯길 바람을 품은 깃. 속도+3, 힘+1.",c1:"#dcecc4",c2:"#6f8f58",shape:"feather"},
+water:{id:"water",name:"물소리 구슬",mag:3,widen:true,desc:"우물 소리가 고인 구슬. 마력+3, 박자 여백이 조금 넓다.",c1:"#a6e0d6",c2:"#2f6f78",shape:"bead"},
 star:{id:"star",name:"별빛 방울",atk:3,desc:"종루 층계의 작은 방울. 힘이 3 오른다.",c1:"#f4e4a4",c2:"#a07a30",shape:"bell"},
-dawn:{id:"dawn",name:"새벽 실타래",def:3,regen:6,desc:"새벽빛 실. 방어 3, 싸움 뒤 체력 6 회복.",c1:"#f6bea6",c2:"#a85a50",shape:"spool"},
-coin:{id:"coin",name:"금빛 엽전",gold:25,price:120,desc:COIN_CONDITION+" 추가 골드를 얻는다.",c1:"#f2d474",c2:"#8a6420",shape:"coin"}
+dawn:{id:"dawn",name:"새벽 실타래",def:3,regen:6,desc:"새벽빛 실. 방어+3, 싸움 뒤 체력 6 회복.",c1:"#f6bea6",c2:"#a85a50",shape:"spool"},
+coin:{id:"coin",name:"금빛 엽전",gold:25,price:120,desc:COIN_CONDITION+" 추가 골드를 얻는다.",c1:"#f2d474",c2:"#8a6420",shape:"coin"},
+pail:{id:"pail",name:"두레박 구슬",mag:2,spd:1,desc:"두레박 줄에 달린 맑은 구슬. 마력+2, 속도+1.",c1:"#9ccfe0",c2:"#33627a",shape:"bead"},
+bellstone:{id:"bellstone",name:"종돌 방울",atk:2,def:1,desc:"마당 종돌을 닮은 작은 방울. 힘+2, 방어+1.",c1:"#e6d6b0",c2:"#8a7448",shape:"bell"},
+pedlar:{id:"pedlar",name:"방물 고리",def:2,spd:1,desc:"방물장수의 고운 실 고리. 방어+2, 속도+1.",c1:"#f0c0d8",c2:"#a05a80",shape:"spool"}
 };
-const CHARM_ORDER=["dew","wind","water","star","dawn","coin"];
+const CHARM_ORDER=["dew","wind","water","star","dawn","coin","pail","bellstone","pedlar"];
 function charmOf(p){if(!p)return null;const x=X();const id=x.eq[p.id];return(id&&x.own[id]&&CHARMS[id])||null;}
 function charmEffect(c){
 if(!c)return "";
 const a=[];
-if(c.atk)a.push("힘 +"+c.atk);if(c.def)a.push("방어 +"+c.def);
-if(c.spd)a.push("속도 +"+c.spd);if(c.mag)a.push("마력 +"+c.mag);
-if(c.widen)a.push("박자 여백");if(c.regen)a.push("싸움 뒤 체력 +"+c.regen);
-if(c.gold)a.push("골드 +"+c.gold+"%");
-return a.join(" · ");
+if(c.atk)a.push("힘+"+c.atk);if(c.def)a.push("방어+"+c.def);
+if(c.spd)a.push("속도+"+c.spd);if(c.mag)a.push("마력+"+c.mag);
+if(c.widen)a.push("박자 여백");if(c.regen)a.push("싸움 뒤 체력+"+c.regen);
+if(c.gold)a.push("골드+"+c.gold+"%");
+return a.join(" ");
 }
 function partyWears(key){return(st.party||[]).some(function(p){const c=charmOf(p);return c&&c[key]&&p.hp>0;});}
 function wearer(id){const x=X();let w=null;Object.keys(x.eq).forEach(function(pid){if(x.eq[pid]===id)w=pid;});return w;}
@@ -21134,33 +21149,46 @@ const p=st.party[m.who]||st.party[0],id=m.opts[m.idx];
 const current=charmOf(p),candidate=CHARMS[id];
 const ownerId=wearer(id),owner=ownerId===p.id?null:st.party.find(q=>q.id===ownerId);
 const alreadyWorn=!!candidate&&candidate===current;
-return{p,candidate,alreadyWorn,current:"현재 "+(current?current.name+" · "+charmEffect(current):"없음"),
+return{p,candidate,alreadyWorn,current:"현재: "+(current?charmEffect(current):"없음"),
 change:alreadyWorn?"이미 매고 있다":candidate?"바꾸면 "+charmEffect(candidate):"풀기 · 효과 없음",
 transfer:owner?owner.name+"의 노리개가 풀린다":""};
 }
 function drawCharmMenu(m){
 const{p,candidate,current,change,transfer}=charmComparison(m);
 const n=m.opts.length;
-win(12,30,168,30+n*18);
+const step=Math.max(12,Math.min(18,Math.floor(130/n)));   // v31: 노리개가 많아도 아래 설명 창이 화면 밖으로 나가지 않게 줄 간격을 줄인다
+win(12,30,168,30+n*step);
 text(p.name+"의 노리개",20,36,GOLD(),11);
 m.opts.forEach(function(id,i){
-const y=54+i*18;
-if(i===m.idx){hbar(16,y-2,160,16);drawCursor(14,y);}
+const y=54+i*step;
+if(i===m.idx){hbar(16,y-2,160,step-2);drawCursor(14,y);}
 if(id==="__none"){text("풀기",32,y,i===m.idx?GOLD():TX(),10);return;}
 drawCharmIcon(id,30,y-1,1);
 text(CHARMS[id].name,46,y,i===m.idx?GOLD():TX(),10);
 const w=wearer(id);
 if(w){const mem=st.party.find(function(q){return q.id===w;});if(mem)text(mem.name,172,y+1,DIM(),8,"right");}
 });
+const descLines=candidate?wrapPx(candidate.desc,150,9).slice(0,2):[];
 const currentLines=wrapPx(current,150,8);
-const dy=40+n*18+24,compareY=candidate?32:8;
-const nextY=compareY+currentLines.length*10+2,height=nextY+(transfer?38:26);
-win(12,dy,168,height);
-if(candidate)wrapPx(candidate.desc,150,9).slice(0,2).forEach((line,i)=>text(line,20,dy+7+i*12,TX(),9));
-currentLines.forEach((line,i)=>text(line,20,dy+compareY+i*10,DIM(),8));
-text(change,20,dy+nextY,GOLD(),8);
-if(transfer)text(transfer,20,dy+nextY+11,TX(),8);
-text((candidate?"A 맨다":"A 풀기")+"  ·  B 돌아가기",20,dy+height-16,DIM(),8);
+const changeLines=wrapPx(change,150,8);
+const action=(candidate?"A 맨다":"A 풀기")+"  ·  B 돌아가기";
+const dy=40+n*step+24,maxBottom=286;
+function pack(gDesc,gCur,gCh,pad){
+let y=6,pos={};
+pos.desc=y;y+=descLines.length?descLines.length*12+gDesc:0;
+pos.cur=y;y+=currentLines.length*10+gCur;
+pos.ch=y;y+=changeLines.length*10+(transfer?12:0)+gCh;
+pos.act=y;pos.h=y+10+pad;return pos;
+}
+let pos=pack(6,6,8,8);
+if(dy+pos.h>maxBottom)pos=pack(4,4,6,6);
+if(dy+pos.h>maxBottom)pos=pack(2,3,4,4);
+win(12,dy,168,pos.h);
+descLines.forEach(function(line,i){text(line,20,dy+pos.desc+i*12,TX(),9);});
+currentLines.forEach(function(line,i){text(line,20,dy+pos.cur+i*10,DIM(),8);});
+changeLines.forEach(function(line,i){text(line,20,dy+pos.ch+i*10,GOLD(),8);});
+if(transfer)text(transfer,20,dy+pos.ch+changeLines.length*10+1,TX(),8);
+text(action,20,dy+pos.act,DIM(),8);
 }
 function drawSettings(m){
 const n=m.opts.length,step=16;
@@ -25708,6 +25736,7 @@ else if(m.tab===3){const e=collection()[m.idx];head=e.head;lines=e.lines.slice(0
 else{const c=CHAP[m.idx],done=chapDone(m.idx+1);head=done?c.name:"?";lines=done?chapterRecordLines(c,x):["이야기를 이어 가면 열린다."];}
 if(count)text(count,176,212,DIM(),8,"right");
 text(fitLeft(head,18,9,176,count,8),18,212,GOLD(),9);
+lines=[].concat.apply([],lines.map(function(l){return wrapPx(l,156,9);})).slice(0,m.tab===2?4:3);
 lines.forEach(function(l,i){text(l,18,226+i*12,TX(),9);});
 text("터치/밀기 · B 돌아가기", 96, 263, DIM(), 8, "center");
 }
@@ -26003,6 +26032,7 @@ const out=[];TRACES.forEach(function(t){out.push.apply(out,t.lines);});
 Object.keys(NPC_LINES).forEach(function(k){Object.keys(NPC_LINES[k]).forEach(function(s){out.push.apply(out,NPC_LINES[k][s]);});});
 return out;
 };
+window.__SBJ_STORY_READY=function(id){try{const s=RESIDENT_STORIES[id];return !!(s&&residentStoryReady(id,s,aiMemory()));}catch(e){return false;}};
 window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDENT_AI).forEach(function(id){routines[id]=residentRoutine(id);});return{talk:Object.assign({},a.talk),heard:Object.assign({},a.heard),trust:Object.assign({},a.trust),choice:Object.assign({},a.choice),gift:Object.assign({},a.gift),greet:Object.assign({},a.greet),style:Object.assign({},a.style),links:Object.assign({},a.links),favor:Object.assign({},a.favor),favorDone:Object.assign({},a.favorDone),favorCount:a.favorCount||0,choices:a.choices.slice(),spread:Object.assign({},a.spread),spreadMap:Object.assign({},a.spreadMap),travel:a.travel||0,look:X().look|0,last:a.last,lastName:a.lastName,routines:routines,bark:residentBark?Object.assign({},residentBark):null,positions:JSON.parse(JSON.stringify(residentPos))};};
 }
 })();
@@ -27219,54 +27249,54 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   const REQ=[
     {n:1,title:"떠내려간 노끈",ch:1,who:"sailor",name:"나룻배 아저씨",town:"물결목",type:"find",
       avail:function(f){ return !!(f.elder||f.ch1end); },
-      spot:{map:"world",x:15,y:12,label:"이슬녘 들판 동쪽 풀숲",short:"들판 풀숲"},reward:{gold:40},
+      spot:{map:"world",x:15,y:12,label:"이슬녘 들판 동쪽 풀숲",short:"들판 풀숲"},reward:{gold:40},item:"노끈",
       offer:["나룻배 아저씨: 하늬야, 작은 부탁 하나 들어줄래?","나룻배 아저씨: 바람에 노끈 꾸러미가 들판으로 날아갔어.","나룻배 아저씨: 이슬녘 들판 동쪽 풀숲 어디쯤일 거다."],
       wait:["나룻배 아저씨: 노끈은 들판 동쪽 풀숲에 있을 거야. 반짝이는 데를 살펴봐."],
       found:["풀숲 사이에서 젖은 노끈 꾸러미를 찾았다.","물결목 나룻배 아저씨에게 돌려주자."],
       done:["나룻배 아저씨: 오, 이거야! 이제 배를 단단히 묶어 두겠다.","나룻배 아저씨: 고맙다. 얼마 안 되지만 받아 둬."],
       goal:["이슬녘 들판 동쪽 풀숲에서 노끈 꾸러미를 찾자","물결목 나룻배 아저씨에게 노끈을 돌려주자"]},
     {n:2,title:"초소의 안부",ch:2,who:"watch",name:"초소의 노인",town:"안개정",type:"talk",target:"kid2",targetName:"안개정 아이",
-      avail:function(f){ return !!(f.ch2||f.ch2end); },reward:{equip:"cloak3"},
+      avail:function(f){ return !!(f.ch2||f.ch2end); },reward:{equip:"cloak3"},item:"종이배",
       offer:["초소의 노인: 밤마다 초소 불빛을 세는 아이가 있지.","초소의 노인: 오늘은 내가 지키니 푹 자라고 전해 주겠나?"],
       wait:["초소의 노인: 아이는 마을 아래쪽 어딘가에서 놀고 있을 게야."],
       meet:["아이: 할아버지가 그랬어요? …그럼 오늘은 일찍 잘래요.","아이: 이거, 할아버지께 드려요. 제가 접은 종이배예요.","종이배를 받았다. 초소의 노인에게 전하자."],
       done:["초소의 노인: 종이배라… 허허, 초소 창가에 띄워 둬야겠군.","초소의 노인: 고맙네. 내가 입던 겉옷인데, 안개 바람엔 이만한 게 없지."],
       goal:["안개정 아이에게 초소의 노인의 안부를 전하자","안개정 초소의 노인에게 종이배를 전하자"]},
     {n:3,title:"두레박 박자",ch:3,who:"wellkeep",name:"우물지기",town:"메아리터",type:"rhythm",
-      avail:function(f){ return !!(f.ch3||f.ch3end); },reward:{gold:70},
+      avail:function(f){ return !!(f.ch3||f.ch3end); },reward:{charm:"pail",alt:60},
       beats:{normal:[0,1,2,2.5,3,4,5,6],easy:[0,1,2,3,4,5]},
       offer:["우물지기: 두레박 줄을 당기는 박자를 잊어버렸소.","우물지기: 내가 박을 칠 테니 맞춰서 당겨 주겠소?","우물지기: 짧은 여덟 박이오. 시작하지."],
       retry:["우물지기: 다시 한번 맞춰 보겠소? 이번엔 천천히 치리다."],
       fail:["우물지기: 조금 어긋났군. 다시 말을 걸면 또 쳐 드리리다."],
-      done:["우물지기: 그래, 이 박자였소! 물이 고르게 올라오는구려.","우물지기: 우물 삯으로 모은 것이오. 받아 주시오."],
+      done:["우물지기: 그래, 이 박자였소! 물이 고르게 올라오는구려.","우물지기: 두레박 줄에 달았던 구슬이오. 받아 주시오."],
       goal:["메아리터 우물지기의 두레박 박자를 맞추자"]},
     {n:4,title:"잃어버린 이름 목록",ch:4,who:"attendant",name:"남은 시종",town:"노을성 내정",type:"find",
       avail:function(f){ return !!(f.ch4||f.ch4end); },
-      spot:{map:"climb",x:12,y:7,label:"종루 오르는 길 동쪽 돌계단",short:"오르는 길"},reward:{equip:"cloak4"},
+      spot:{map:"climb",x:12,y:7,label:"종루 오르는 길 동쪽 돌계단",short:"오르는 길"},reward:{equip:"cloak4"},item:"이름 목록",
       offer:["남은 시종: 성에 남은 이들의 이름을 적은 목록이 있었는데….","남은 시종: 종루 오르는 길에서 바람에 날려 버렸어요.","남은 시종: 동쪽 돌계단 쪽이었어요. 찾아 주시겠어요?"],
       wait:["남은 시종: 종루 오르는 길, 동쪽 돌계단 근처예요."],
       found:["돌계단 틈에 끼인 종이 한 장을 찾았다. 이름이 빼곡하다.","내정의 남은 시종에게 가져가자."],
       done:["남은 시종: 이 이름들, 하나도 번지지 않았네요.","남은 시종: 종루에서 입던 겉옷이에요. 길 위에서 쓰세요."],
       goal:["종루 오르는 길 동쪽 돌계단에서 이름 목록을 찾자","노을성 내정 남은 시종에게 이름 목록을 돌려주자"]},
     {n:5,title:"마당의 종돌",ch:5,who:"yardkeeper",name:"마당지기",town:"종루 마당",type:"deliver",target:"widow",targetName:"위패를 둔 아낙",
-      avail:function(f){ return !!(f.ch5||f.ch5end); },reward:{gold:100},
+      avail:function(f){ return !!(f.ch5||f.ch5end); },reward:{charm:"bellstone",alt:80},item:"종돌",
       offer:["마당지기: 마당 돌 틈에서 맑게 우는 종돌을 주웠소.","마당지기: 메아리터 위패 곁에 두면 이름들이 덜 쓸쓸할 거요.","마당지기: 위패를 둔 아낙에게 전해 주겠소?","맑은 종돌을 받았다."],
       wait:["마당지기: 종돌은 메아리터 위패를 둔 아낙에게 전해 주시오."],
-      done:["위패를 둔 아낙: 종루 마당에서 온 돌이라고요?","위패를 둔 아낙: 흔들 때마다 맑은 소리가 나네요. 고마워요.","위패를 둔 아낙: 마당지기님이 맡기신 삯이에요. 받아 두세요."],
+      done:["위패를 둔 아낙: 종루 마당에서 온 돌이라고요?","위패를 둔 아낙: 흔들 때마다 맑은 소리가 나네요. 고마워요.","위패를 둔 아낙: 마당지기님이 맡기신 방울이에요. 받아 두세요."],
       goal:["메아리터 위패를 둔 아낙에게 맑은 종돌을 전하자"]},
     {n:6,title:"떠내려간 빨랫방망이",ch:6,who:"washgran",name:"빨래터 할머니",town:"갈숲나루",type:"find",
       avail:function(f){ return !!(f.ch6||f.ch6end); },
-      spot:{map:"marsh",x:12,y:12,label:"물안개 늪길 동쪽 웅덩이",short:"늪길 웅덩이"},reward:{equip:"cloak5"},
+      spot:{map:"marsh",x:12,y:12,label:"물안개 늪길 동쪽 웅덩이",short:"늪길 웅덩이"},reward:{equip:"cloak5"},item:"방망이",
       offer:["빨래터 할머니: 아이고, 방망이가 물살에 떠내려갔어.","빨래터 할머니: 물안개 늪길 동쪽 웅덩이에 걸렸을 거야.","빨래터 할머니: 젊은이, 좀 찾아다 주겠니?"],
       wait:["빨래터 할머니: 늪길 동쪽 웅덩이야. 물가를 잘 봐."],
       found:["웅덩이 갈대에 걸린 빨랫방망이를 건졌다.","갈숲나루 빨래터 할머니에게 돌려주자."],
       done:["빨래터 할머니: 이거야, 이거! 손때가 그대로네.","빨래터 할머니: 손주 주려고 지은 겉옷인데 너한테 더 맞겠다."],
       goal:["물안개 늪길 동쪽 웅덩이에서 빨랫방망이를 찾자","갈숲나루 빨래터 할머니에게 방망이를 돌려주자"]},
     {n:7,title:"방물 방울",ch:7,who:"forkpeddler",name:"방물장수",town:"강둑 갈림길",type:"deliver",target:"reedkid",targetName:"물새 아이",
-      avail:function(f){ return !!(f.ch7||f.ch7end); },reward:{gold:140},
+      avail:function(f){ return !!(f.ch7||f.ch7end); },reward:{charm:"pedlar",alt:100},item:"방울",
       offer:["방물장수: 갈숲나루 물새 아이가 방울을 맡겨 두었거든.","방물장수: 끈을 새로 꿰었는데, 내가 길을 비울 수가 없네.","방물장수: 대신 전해 주면 삯은 아이에게 맡겨 두지.","작은 방울을 받았다."],
       wait:["방물장수: 방울은 갈숲나루 물새 아이에게 전해 주게."],
-      done:["물새 아이: 내 방울이다! 끈이 새것이 됐어.","물새 아이: 방물장수 아저씨가 심부름 삯을 맡겨 뒀어. 자!"],
+      done:["물새 아이: 내 방울이다! 끈이 새것이 됐어.","물새 아이: 방물장수 아저씨가 맡겨 둔 고리야. 자, 너 가져!"],
       goal:["갈숲나루 물새 아이에게 작은 방울을 전하자"]},
     {n:8,title:"그물 추 박자",ch:8,who:"b8net",name:"그물지기",town:"새벽 종 마당",type:"rhythm",
       avail:function(f){ return !!(f.ch8cast||f.ch8end); },reward:{gold:200},
@@ -27290,11 +27320,19 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     if(r.type==="deliver") return r.targetName;
     return r.name;
   }
-  function rewardName(r){ const w=r.reward; return w.gold?"골드 "+w.gold:(EQUIPS[w.equip]?EQUIPS[w.equip].name:""); }
+  function charmDef(id){ try{ return window.__SBJ_V8.CHARMS[id]||null; }catch(e){ return null; } }
+  function charmOwned(id){ try{ return !!window.__SBJ_V8.X().own[id]; }catch(e){ return false; } }
+  function rewardName(r){ const w=r.reward; if(w.charm){ const c=charmDef(w.charm); return c?"노리개 「"+c.name+"」":""; } return w.gold?"골드 "+w.gold:(EQUIPS[w.equip]?EQUIPS[w.equip].name:""); }
   function josa(word,a,b){ const c=String(word).charCodeAt(String(word).length-1); if(c>=0xAC00&&c<=0xD7A3) return word+((c-0xAC00)%28?a:b); return word+a; }
   function owns(id){ return (st.bag&&st.bag[id]>0)||(st.party||[]).some(function(p){ return p&&(p.armor===id||p.weapon===id); }); }
   function giveReward(r){
     const w=r.reward;
+    if(w.charm){
+      const c=charmDef(w.charm);
+      if(!c||charmOwned(w.charm)){ st.gold=(st.gold||0)+(w.alt||0); return "이미 가진 "+(c?c.name:"노리개")+" 대신 골드 "+(w.alt||0)+"을 받았다."; }
+      let p=null; try{ p=window.__RPG.giveCharm(w.charm); }catch(e){}
+      return "노리개 「"+c.name+"」 하나를 받았다."+(p?" "+josa(p.name,"이","가")+" 맸다.":" 장비에서 맬 수 있다.");
+    }
     if(w.gold){ st.gold=(st.gold||0)+w.gold; return "골드 "+w.gold+"을 받았다."; }
     const e=EQUIPS[w.equip]; if(!e) return "";
     if(owns(w.equip)){ const g=Math.round((e.price||0)/2); st.gold=(st.gold||0)+g; return "이미 가진 "+e.name+" 대신 골드 "+g+"을 받았다."; }
@@ -27326,25 +27364,9 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
       return Object.keys(done).some(function(route){ return (route.startsWith(id+">")||route.slice(-id.length-1)===">"+id)&&!thanks[route]; });
     }catch(e){ return false; }
   }
-  // 지금 들을 수 있는 인연 이야기가 있으면 부탁·기다리는 말을 꺼내지 않는다.
-  // (RESIDENT_STORIES는 다른 IIFE 안에 있어 여기서 직접 부르지 못하고, 같은 조건만 다시 적는다.)
-  const STORY_READY={
-    villager:["townStory","kid"],dusk:["mistStory","kid2"],watch:["mistTrailStory","kid2","sideTrailDone"],
-    widow:["echoStory","pilgrim"],kid3:["wellEchoStory","widow","sideWellEchoDone"],
-    attendant:["innerStory","wallkeeper"],netkeeper:["ferryNetStory","pilgrim","sideFerryDone"],
-    pilgrim:["ferryPilgrimStory","netkeeper","sideFerryDone"]
-  };
+  // 지금 들을 수 있는 인연 이야기가 있으면 부탁·기다리는 말을 꺼내지 않는다(v8 절이 내보낸 __SBJ_STORY_READY).
   function busyStory(id){
-    try{
-      const mem=(st.x8&&st.x8.ai)||{}, f=st.flags||{}, row=STORY_READY[id];
-      if(row&&!mem[row[0]]){
-        const comp=row[1], need=row[2]?2:5;
-        if((mem.trust&&mem.trust[id]||0)>=need&&(mem.trust&&mem.trust[comp]||0)>=need&&(!row[2]||f[row[2]])){
-          const link=(mem.links||{})[[id,comp].sort().join("~")];
-          if(!f.ch5end&&link>0) return true;
-        }
-      }
-    }catch(e){}
+    try{ if(window.__SBJ_STORY_READY&&window.__SBJ_STORY_READY(id)) return true; }catch(e){}
     try{
       const mem=(st.x8&&st.x8.ai)||{}, fv=mem.favor;
       if(fv&&(fv.to===id||fv.from===id)) return true;
@@ -27468,8 +27490,8 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   function glow(x,y,r,c){ const g=ctx.createRadialGradient(x,y,0,x,y,r); g.addColorStop(0,c); g.addColorStop(1,"rgba(255,220,140,0)"); ctx.fillStyle=g; ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.fill(); }
   function marks(){
     if(st.mode!=="play"||st.dialog||st.battle) return;
-    const m=map(); if(!m||m.typ==="interior") return;
-    const cam=camera(), t=(st.tick||0), pulse=0.55+0.25*Math.sin(t/9);
+    const m=map(); if(!m) return;   // v31: 실내 지도에서도 머리 위 표시를 그린다
+    const cam=camera(), t=(st.tick||0), pulse=0.55+0.25*Math.sin(t/9), z=m.typ==="interior"?1.5:1;   // 실내는 1.5배 확대로 그려진다
     const want={};
     REQ.forEach(function(r){
       const s=stage(r);
@@ -27477,7 +27499,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
       else if(s===1&&r.target) want[r.target]="turn";
       else if(s===2&&r.type!=="rhythm") want[r.who]="turn";
       if(r.type==="find"&&s===1&&r.spot.map===st.mapId){
-        const sx=(r.spot.x+0.5)*TS-cam.camX, sy=(r.spot.y+0.5)*TS-cam.camY;
+        const sx=((r.spot.x+0.5)*TS-cam.camX)*z, sy=((r.spot.y+0.5)*TS-cam.camY)*z;
         if(sx<-14||sx>W+14||sy<30||sy>H+14) return;
         glow(sx,sy,13,"rgba(255,226,150,"+Math.min(1,0.95*pulse+0.1).toFixed(3)+")");
         glow(sx,sy,5,"rgba(255,252,236,1)");
@@ -27488,7 +27510,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     });
     (npcsHere()||[]).forEach(function(n){
       const k=n&&want[n.id]; if(!k) return;
-      const sx=Math.round((n.x+0.5)*TS-cam.camX), sy=Math.round((n.y-1.3)*TS-cam.camY+Math.sin(t/12)*1.2);
+      const sx=Math.round(((n.x+0.5)*TS-cam.camX)*z), sy=Math.round(((n.y-1.3)*TS-cam.camY)*z-(z>1?9:0)+Math.sin(t/12)*1.2);   // 실내는 이름표(「저장」 등) 위로 조금 더 올린다
       if(sx<10||sx>W-10||sy<46||sy>H-12) return;   // 화면 밖·윗단 위에는 그리지 않는다
       glow(sx,sy,10,k==="turn"?"rgba(160,230,210,0.6)":"rgba(255,214,120,0.6)");
       ctx.fillStyle="rgba(18,14,30,0.82)"; ctx.beginPath(); ctx.arc(sx,sy,5.5,0,Math.PI*2); ctx.fill();
@@ -27572,6 +27594,50 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   if(window.__RPG) window.__RPG.req=window.__SBJ_REQ;
 })();
 /* ===== v30 END ===== */
+/* ===== v31 START: 부탁 물건(도구 칸) (tools/v31/v31_section.js → inject_v31.py) ===== */
+(function(){
+  // 작은 부탁으로 지금 들고 있는 물건을 도구 칸에 「부탁 물건 · …」로 보여 준다. 가방(st.bag)에는 넣지 않으므로 저장은 그대로다.
+  const RQ=window.__SBJ_REQ; if(!RQ||!RQ.list) return;
+  function carried(){
+    return RQ.list.filter(function(r){
+      if(!r.item) return false;
+      const s=RQ.stage(r);
+      return r.type==="deliver"?s===1:s===2;
+    });
+  }
+  function nameOf(r){
+    const full="부탁 물건 · "+r.item, m=window.__RPG&&window.__RPG.measurePx;
+    if(!m||m(full,11)<=122) return full;
+    let s=full; while(s.length>8&&m(s+"…",11)>122) s=s.slice(0,-1);
+    return s+"…";
+  }
+  const _bag31=bagList;
+  bagList=function(){
+    const a=_bag31.apply(this,arguments);
+    try{
+      carried().forEach(function(r){
+        const id="reqitem"+r.n;
+        ITEMS[id]={id:id,name:nameOf(r),desc:RQ.goal(r)+".",kind:"key"};
+        a.push({id:id,n:1});
+      });
+    }catch(e){}
+    return a;
+  };
+  // 부탁 물건에서 A를 누르면 「이야기 도중의 물건」 대신 부탁 안내를 보여 준다.
+  const _um31=updateMenu;
+  updateMenu=function(){
+    try{
+      const m=st.menu;
+      if(m&&m.kind==="items"&&just.a){
+        const it=m.list&&m.list[m.idx];
+        if(it&&/^reqitem\d/.test(it.id)){ just.a=0; toast("부탁 도중의 물건이다. 부탁한 이에게 전하자.",90); try{ audio.sfx.cancel(); }catch(e){} return; }
+      }
+    }catch(e){}
+    return _um31.apply(this,arguments);
+  };
+  RQ.carried=function(){ return carried().map(function(r){ return {n:r.n,item:r.item,name:nameOf(r)}; }); };
+})();
+/* ===== v31 END ===== */
 
 })();
 })();
