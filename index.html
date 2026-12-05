@@ -21028,15 +21028,17 @@ lines.forEach((line,i)=>text(line,56,y+3+i*12,TX(),9));
 ctx.restore();
 }
 const SPEEDS=["느리게","보통","빠르게","바로"];
+const SKIPS=["끄","길게 눌러","자동"];
 function loadSet(){
 let s=null;try{s=JSON.parse(localStorage.getItem(SET_KEY)||"null");}catch(e){}
-const o={text:1,mus:3,sfx:4,vib:true,shape:false};
+const o={text:1,mus:3,sfx:4,vib:true,shape:false,skip:1};
 if(s&&typeof s==="object"){
 if(Number.isInteger(s.text)&&s.text>=0&&s.text<=3)o.text=s.text;
 if(Number.isInteger(s.mus)&&s.mus>=0&&s.mus<=4)o.mus=s.mus;
 if(Number.isInteger(s.sfx)&&s.sfx>=0&&s.sfx<=4)o.sfx=s.sfx;
 if(typeof s.vib==="boolean")o.vib=s.vib;
 if(typeof s.shape==="boolean")o.shape=s.shape;
+if(Number.isInteger(s.skip)&&s.skip>=0&&s.skip<=2)o.skip=s.skip;
 }
 return o;
 }
@@ -21052,7 +21054,7 @@ function setOpts(){
 const motionOff=!!(window.__RPG&&window.__RPG.lessMotion&&window.__RPG.lessMotion());
 return["글 속도  "+SPEEDS[SET.text],"음악  "+pips(SET.mus),"효과음  "+pips(SET.sfx),
 "난이도  "+((window.__SBJ_NG&&window.__SBJ_NG.diffName)?window.__SBJ_NG.diffName():(st.easy?"쉬움":"보통")),"흔들림  "+(motionOff?"끔":"켬"),"진동  "+(SET.vib?"켬":"끔"),
-"구슬 모양 구분  "+(SET.shape?"켬":"끔"),"기록 백업  코드 백업·복원","의견 보내기  정보 복사","돌아가기"];
+"구슬 모양 구분  "+(SET.shape?"켬":"끔"),"본 대사 넘기기  "+SKIPS[SET.skip],"기록 백업  코드 백업·복원","의견 보내기  정보 복사","돌아가기"];
 }
 function openSettings(idx){
 st.mode="menu";
@@ -21067,12 +21069,13 @@ else if(i===3){if(window.__SBJ_NG&&window.__SBJ_NG.cycleDiff)window.__SBJ_NG.cyc
 else if(i===4){if(window.__RPG&&window.__RPG.lessMotion)window.__RPG.lessMotion(!window.__RPG.lessMotion());}
 else if(i===5){SET.vib=!SET.vib;if(SET.vib)vib(15);}
 else if(i===6){SET.shape=!SET.shape;}
+else if(i===7){SET.skip=(SET.skip+(dir||1)+3)%3;}
 saveSet();
 sfx("menu");
 st.menu.opts=setOpts();
 sr();
 }
-const SET_HELP=["대사가 나오는 빠르기","배경 음악의 크기","효과음의 크기","적이 약해지고 박자 여백이 넓다","화면 흔들림과 번쩍임","박자·타격의 짧은 진동","구슬에 흰 모양을 더해 색 없이 구분","다른 기기로 기록을 옮긴다","버전·장·기록 코드를 글로 복사","메뉴로 돌아간다"];
+const SET_HELP=["대사가 나오는 빠르기","배경 음악의 크기","효과음의 크기","적이 약해지고 박자 여백이 넓다","화면 흔들림과 번쩍임","박자·타격의 짧은 진동","구슬에 흰 모양을 더해 색 없이 구분","본 대사는 빨리, 새 대사는 멈춤","다른 기기로 기록을 옮긴다","버전·장·기록 코드를 글로 복사","메뉴로 돌아간다"];
 const ROOT_ORDER=["도구","마법","장비","상태","차림","인연","기록","지도","여행","수첩","박자 연습","설정","닫기"];
 function normRoot(m){
 if(!m||m.kind!=="root"||!m.opts)return;
@@ -21248,13 +21251,13 @@ return;
 }
 if(m&&m.kind==="x8set"){
 updateVerticalMenu(m);
-if(tapped("left")&&m.idx<7)changeSet(m.idx,-1);
-if(tapped("right")&&m.idx<7)changeSet(m.idx,1);
+if(tapped("left")&&m.idx<=7)changeSet(m.idx,-1);
+if(tapped("right")&&m.idx<=7)changeSet(m.idx,1);
 if(tapped("b")){sfx("cancel");backToRoot("설정");return;}
 if(tapped("a")){
-if(m.idx>=9){sfx("cancel");backToRoot("설정");return;}
-if(m.idx===7){sfx("menu");openBackupModal();return;}
-if(m.idx===8){sfx("menu");if(window.__SBJ_REPORT)window.__SBJ_REPORT.open();return;}
+if(m.idx>=10){sfx("cancel");backToRoot("설정");return;}
+if(m.idx===8){sfx("menu");openBackupModal();return;}
+if(m.idx===9){sfx("menu");if(window.__SBJ_REPORT)window.__SBJ_REPORT.open();return;}
 changeSet(m.idx,0);
 }
 return;
@@ -23691,10 +23694,10 @@ const offset=point.y-top;
 if(point.x<left||point.x>=left+width||offset<0||offset>=m.opts.length*step||offset%step>=height)return false;
 const idx=Math.floor(offset/step);
 if(idx!==m.idx){m.idx=idx;sfx("menu");sr();return true;}
-if(idx>=9){sfx("cancel");backToRoot("설정");return true;}
-if(idx===7){sfx("menu");openBackupModal();return true;}
-if(idx===8){sfx("menu");if(window.__SBJ_REPORT)window.__SBJ_REPORT.open();return true;}
-if(idx<=3) changeSet(idx, point.x<(left+width/2)?-1:1);
+if(idx>=10){sfx("cancel");backToRoot("설정");return true;}
+if(idx===8){sfx("menu");openBackupModal();return true;}
+if(idx===9){sfx("menu");if(window.__SBJ_REPORT)window.__SBJ_REPORT.open();return true;}
+if(idx<=3||idx===7) changeSet(idx, point.x<(left+width/2)?-1:1);
 else changeSet(idx,0);
 return true;
 }
@@ -23898,7 +23901,7 @@ const history=settledFavorContacts(a,id).map(favorDestination);
 return "주민 인연, "+residentName(id)+place+", 관계 "+relationOf(id)+", 대화 "+(a.talk[id]||0)+", 지난 선택, "+residentChoiceSummary(a,id)+", "+residentRoutine(id)+hint+", "+residentStyleSummary(a,id)+(currentStyle?", "+currentStyle:"")+(details.length?", "+details.join(", "):"")+(history.length?", 나눈 안부 "+history.join(" · "):"")+(news.length?", 들은 안부 "+news.join(" · "):"")+(meetings.length?", 만난 주민 "+meetings.join(" · "):"")+", 주민 만남 "+Object.keys(a.links).length+f+", "+(m.idx+1)+" / "+m.opts.length+", 주민 목록 터치 또는 위아래 고르기"+story+marker+action;
 }
 if(m&&m.kind==="x8talk") return josa(m.name,"과","와")+" 이야기, 관계 "+relationOf(m.npc)+", "+m.opts[m.idx]+", "+(m.idx+1)+" / "+m.opts.length+", "+RESIDENT_CHOICE_NOTICE+", 항목 터치 또는 위아래 고르기, A 결정, B 돌아가기";
-if(m&&m.kind==="x8set") return "설정, "+String(m.opts[m.idx]||"").replace(/●/g,"").replace(/○/g,"")+(m.idx===1?", 크기 "+SET.mus+" / 4":m.idx===2?", 크기 "+SET.sfx+" / 4":"")+", "+(m.idx+1)+" / "+m.opts.length+", 줄 터치 또는 위아래"+(m.idx>=7?", A 또는 같은 줄을 다시 눌러 선택":", 좌우 또는 같은 줄을 다시 눌러 바꾸기");
+if(m&&m.kind==="x8set") return "설정, "+String(m.opts[m.idx]||"").replace(/●/g,"").replace(/○/g,"")+(m.idx===1?", 크기 "+SET.mus+" / 4":m.idx===2?", 크기 "+SET.sfx+" / 4":m.idx===7?", 이미 본 대사를 B 길게 누르거나 자동으로 넘김":"")+", "+(m.idx+1)+" / "+m.opts.length+", 줄 터치 또는 위아래"+(m.idx>=8?", A 또는 같은 줄을 다시 눌러 선택":", 좌우 또는 같은 줄을 다시 눌러 바꾸기");
 if(m&&m.kind==="x8guard") return "엉긴 상자, "+m.opts[m.idx]+", "+(m.idx+1)+" / "+m.opts.length;
 if(m&&m.kind==="x8charm"){
 const{p,candidate,current,change,transfer}=charmComparison(m);
@@ -26278,6 +26281,7 @@ window.__RPG.appearance=function(){return{look:X().look|0,orn:X().orn|0,lookName
 window.__RPG.openSettings=openSettings;window.__RPG.openBackup=openBackupModal;window.__RPG.onIntroDone=function(){lastGoal="__force__";firstHintT=420;};window.__RPG.vib=vib;
 window.__RPG.settings=function(){return Object.assign({},SET);};
 Object.defineProperty(window,"__SBJ_SHAPES",{get:function(){return !!SET.shape;},configurable:true});
+window.__RPG.seenSkipMode=function(v){if(v!==undefined){SET.skip=Math.max(0,Math.min(2,v|0));saveSet();if(st.menu&&st.menu.kind==="x8set")st.menu.opts=setOpts();}return SET.skip;};
 window.__RPG.setShapes=function(v){SET.shape=!!v;saveSet();if(st.menu&&st.menu.kind==="x8set")st.menu.opts=setOpts();};
 window.__RPG.guards=function(){return GUARDS.map(function(g){return Object.assign({},g);});};
 window.__RPG.traces=function(){return TRACES.map(function(t){return{id:t.id,map:t.map,x:t.x,y:t.y};});};
@@ -27919,7 +27923,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
 (function(){
   const NAV=window.__SBJ_NAV, RQ=window.__SBJ_REQ;
   if(!NAV||!window.__RPG) return;
-  const BUILD="v36", SW_NAME="saebyeokjong-pwa-v36";
+  const BUILD="v37", SW_NAME="saebyeokjong-pwa-v37";
 
   /* ---------- 길잡이: 목표 글(goalText)에서 말투와 갈 곳을 고른다 ----------
      goalText가 진행 깃발을 읽어 만든 글을 기준으로 삼으므로, 목표 글이 바뀌어도 오래된 안내가 남지 않는다.
@@ -28301,6 +28305,139 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   window.__RPG.askHint=ask;
 })();
 /* ===== v33 END ===== */
+/* ===== v37 START: 본 대사 빨리 넘기기 (tools/v37/v37_section.js → inject_v37.py) ===== */
+(function(){
+  if(!window.__RPG||typeof startDialog!=="function"||typeof advanceDialog!=="function"||typeof drawDialog!=="function") return;
+  /* 본 대사 기록: 줄마다 「앞 줄들까지 이어진 글」의 32비트 해시를 모은 집합. 같은 줄이라도 앞이 다르면 새 대사로 본다.
+     따로 둔 저장 칸(localStorage)이라 옛 저장·기록 코드(SBJ2)는 그대로이고, 새 게임·두 번째 새벽에도 이어진다.
+     줄이 화면에 다 나온 뒤 사람이 넘길 때만 본 것으로 적는다(시험용 skipDialog는 적지 않음). */
+  const KEY="saebyeokjong_seen", CAP=8000;
+  const HOLD_TICKS=21, STEP_HOLD=3, STEP_AUTO=9;   // 길게 누름 ≈0.35초 뒤부터 3틱마다 한 줄 · 자동은 9틱마다 한 줄
+  const seen=new Set(); let dirty=false;
+  function fnv(s){ let h=0x811c9dc5; for(let i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,0x01000193); } return h>>>0; }
+  function load(){
+    try{
+      const raw=localStorage.getItem(KEY)||"";
+      if(raw.slice(0,2)!=="1:") return;
+      raw.slice(2).split(" ").forEach(function(t){
+        if(!t) return;
+        const n=parseInt(t,36);
+        if(Number.isFinite(n)&&n>=0&&n<=0xffffffff) seen.add(n);
+      });
+    }catch(e){}
+  }
+  load();
+  function flush(){
+    if(!dirty) return;
+    dirty=false;
+    try{ localStorage.setItem(KEY,"1:"+Array.from(seen,function(n){ return n.toString(36); }).join(" ")); }catch(e){}
+  }
+  function lineKey(line){
+    if(line&&typeof line==="object") return (line.who||"")+":"+(line.text||"");
+    return String(line==null?"":line);
+  }
+  function chain(lines){
+    const out=[]; let h=0;
+    for(let i=0;i<lines.length;i++){ h=fnv(h.toString(36)+"|"+lineKey(lines[i])); out.push(h); }
+    return out;
+  }
+  function skipMode(){ return window.__RPG.seenSkipMode?window.__RPG.seenSkipMode():0; }
+  function lineSeen(d){ return !!(d&&d.seenH&&d.seenH[d.i]!=null&&seen.has(d.seenH[d.i])); }
+  // 새 대사가 아니어도 멈추는 자리: 전투 시작·마을 둘러보기로 이어지는 마지막 줄(사람이 한 번 눌러 넘어가게 한다)
+  function stopHere(d){ return !!(d&&d.i===d.lines.length-1&&(d.startsBattle||d.opensTown||d.noSkip)); }
+  function canSkip(d){ return lineSeen(d)&&!stopHere(d); }
+
+  const _start=startDialog;
+  startDialog=function(lines,cb){
+    _start(lines,cb);
+    if(st.dialog) st.dialog.seenH=chain(st.dialog.lines);
+  };
+  const _advance=advanceDialog;
+  advanceDialog=function(force){
+    const d=st.dialog;
+    if(d&&!force){
+      const sp=speakerOf(d.lines[d.i]||""), len=(sp.text||"").length;
+      if(!dialogLinePending(d,len)){
+        const h=d.seenH&&d.seenH[d.i];
+        if(h!=null&&!seen.has(h)){
+          seen.add(h); dirty=true;
+          if(seen.size>CAP) seen.delete(seen.values().next().value);
+        }
+      }
+    }
+    const had=!!d;
+    const r=_advance.apply(this,arguments);
+    if(had&&!st.dialog) flush();
+    return r;
+  };
+  window.addEventListener("pagehide",flush);
+  document.addEventListener("visibilitychange",function(){ if(document.visibilityState==="hidden") flush(); });
+
+  /* 길게 누르기: B(키보드 X · 화면 B 단추)를 쥐고 있거나 대사 화면을 길게 누르면 본 줄만 빨리 넘어간다.
+     넘기는 일은 맨 처음 만든 advanceDialog를 그대로 부르므로, 대사 끝의 일(깃발·보상·전투·메뉴)은 평소와 똑같이 일어난다. */
+  let holdTicks=0, pointerDown=false, acc=0, fast=false, skipped=0;
+  const canvasEl=document.getElementById("g");
+  if(canvasEl){
+    canvasEl.addEventListener("pointerdown",function(e){ if(e.isPrimary&&e.button===0) pointerDown=true; });
+    const up=function(e){ if(e.isPrimary) pointerDown=false; };
+    window.addEventListener("pointerup",up); window.addEventListener("pointercancel",up);
+    canvasEl.addEventListener("lostpointercapture",up);
+  }
+  function held(){ return !!(keys.b||pointerDown); }
+  const _update=update;
+  update=function(){
+    _update.apply(this,arguments);
+    if(held()){ if(st.mode==="dialog") holdTicks++; } else holdTicks=0;
+    const d=st.dialog, mode=skipMode();
+    if(st.mode!=="dialog"||!d||mode===0||!canSkip(d)){ acc=0; fast=false; return; }
+    const byHold=mode===1&&holdTicks>=HOLD_TICKS, byAuto=mode===2;
+    fast=byHold||byAuto;
+    if(!fast){ acc=0; return; }
+    d.shown=9999;
+    if(++acc>=(byHold?STEP_HOLD:STEP_AUTO)){ acc=0; skipped++; advanceDialog(); }
+  };
+
+  /* 작은 안내 「▶▶ 빨리」: 이미 본 줄에서만, 상자 위(상자가 아래일 때) 또는 아래(상자가 위일 때) 오른쪽 끝 */
+  let lastChip=null;
+  function chip(rect){
+    const d=st.dialog, mode=skipMode();
+    lastChip=null;
+    if(!d||!rect||mode===0||!canSkip(d)) return;
+    const label=mode===2?"▶▶ 빨리 · 자동":fast?"▶▶ 빨리 넘기는 중":"▶▶ 빨리 · B 길게";
+    const w=Math.ceil(window.__RPG.measurePx(label,8))+8, x=184-w;
+    const y=rect.y>H/2?rect.y-15:rect.y+rect.h+1;
+    lastChip={x:x,y:y,w:w,h:11,box:{y:rect.y,h:rect.h},label:label};
+    rr(x,y,w,11,"rgba(12,16,32,0.86)");
+    rr(x,y,w,1,"rgba(232,200,106,0.45)");
+    text(label,x+w-4,y+2,fast?"#e8c86a":"#d8c89c",8,"right");
+  }
+  const _draw=drawDialog;
+  drawDialog=function(){
+    let rect=null; const _win=win;
+    win=function(x,y,w,h){ if(!rect&&x===4&&w===184) rect={y:y,h:h}; return _win.apply(this,arguments); };
+    try{ _draw.apply(this,arguments); } finally { win=_win; }
+    chip(rect);
+  };
+  const _status=accessibleStatus;
+  accessibleStatus=function(){
+    let s=_status.apply(this,arguments);
+    try{
+      if(st.mode==="dialog"&&st.dialog&&skipMode()>0&&canSkip(st.dialog)){
+        s+=skipMode()===2?", 본 대사, 자동으로 빨리 넘김":", 본 대사, B를 길게 누르면 빨리 넘김";
+      }
+    }catch(e){}
+    return s;
+  };
+
+  window.__SBJ_SEEN={
+    key:KEY, size:function(){ return seen.size; }, flush:flush,
+    isSeen:function(){ return lineSeen(st.dialog); }, canSkip:function(){ return canSkip(st.dialog); },
+    skipped:function(){ return skipped; }, chip:function(){ return lastChip?Object.assign({},lastChip):null; }, fast:function(){ return fast; }, holdTicks:function(){ return holdTicks; },
+    clear:function(){ seen.clear(); dirty=true; flush(); },
+    hashes:function(lines){ return chain(lines); }, has:function(h){ return seen.has(h); }
+  };
+})();
+/* ===== v37 END ===== */
 
 })();
 })();
