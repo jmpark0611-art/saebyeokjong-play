@@ -6163,9 +6163,11 @@ window.__drawLanternLane = function(ctx, opt){
     }
     else if(kind==="dbl"){ gStroke(2,function(){ ctx.moveTo(x-6,y-s*0.5); ctx.lineTo(x-6,y+s*0.5); ctx.moveTo(x+8,y-s*0.5); ctx.lineTo(x+8,y+s*0.5); }); } // ┃ ┃
     else if(kind==="sync"){ gStroke(2,function(){ ctx.moveTo(x-5,y+s*0.45); ctx.lineTo(x-1,y-s*0.45); ctx.moveTo(x+1,y+s*0.45); ctx.lineTo(x+5,y-s*0.45); }); } // ／／
-    else if(kind==="wave"){ gStroke(2,function(){ for(let i=0;i<=12;i++){ const px=x-s*0.75+i*(s*1.5/12), py=y+Math.sin(i/12*Math.PI*2)*s*0.32; if(i)ctx.lineTo(px,py); else ctx.moveTo(px,py); } }); } // ∿
-    else if(kind==="split"){ const d=dir||1; gStroke(2,function(){ ctx.moveTo(x-s*0.5,y-d*s*0.55); ctx.lineTo(x,y); ctx.lineTo(x+s*0.5,y-d*s*0.55); ctx.moveTo(x,y); ctx.lineTo(x,y+d*s*0.6); }); } // Y
-    else if(kind==="cheer"){ gFill(function(){ const hs=s*0.5; ctx.moveTo(x,y+hs*0.9); ctx.bezierCurveTo(x-hs*1.6,y-hs*0.1,x-hs*0.7,y-hs*1.3,x,y-hs*0.4); ctx.bezierCurveTo(x+hs*0.7,y-hs*1.3,x+hs*1.6,y-hs*0.1,x,y+hs*0.9); ctx.closePath(); }); } // ♥
+    else if(kind==="wave"){ // v35: 더 두껍고 진폭이 큰 물결(작은 구슬에서도 읽히게)
+      gStroke(3.1,function(){ const amp=s*0.52, w=s*1.85; for(let i=0;i<=16;i++){ const px=x-w/2+i*(w/16), py=y+Math.sin(i/16*Math.PI*2)*amp; if(i)ctx.lineTo(px,py); else ctx.moveTo(px,py); } }); }
+    else if(kind==="split"){ const d=dir||1; // v35: 더 굵고 큰 Y
+      gStroke(3.1,function(){ ctx.moveTo(x-s*0.75,y-d*s*0.78); ctx.lineTo(x,y+d*s*0.08); ctx.lineTo(x+s*0.75,y-d*s*0.78); ctx.moveTo(x,y+d*s*0.08); ctx.lineTo(x,y+d*s*0.82); }); }
+    else if(kind==="cheer"){ gFill(function(){ const hs=s*0.72; ctx.moveTo(x,y+hs*1.05); ctx.bezierCurveTo(x-hs*1.75,y-hs*0.02,x-hs*0.8,y-hs*1.4,x,y-hs*0.22); ctx.bezierCurveTo(x+hs*0.8,y-hs*1.4,x+hs*1.75,y-hs*0.02,x,y+hs*1.05); ctx.closePath(); }); } // ♥
     else if(kind==="rest"){ [-5,0,5].forEach(function(dx){ gFill(function(){ ctx.arc(x+dx,y+5,1.6,0,Math.PI*2); }); }); }           // ···
     ctx.restore();
   }
@@ -6315,7 +6317,7 @@ window.__drawLanternLane = function(ctx, opt){
       ctx.restore();
       if(n.cheer&&!judged){ // v21 응원 구슬: 마을 사람 색의 이름표(알약 모양)로 그려 둥근 구슬과 한눈에 갈린다
         const tw=textFn&&window.__RPG&&window.__RPG.measurePx?Math.ceil(window.__RPG.measurePx(n.cheer,8))*2:n.cheer.length*16;
-        const pw=tw+14, ph=26, px=Math.round(x-pw/2), py=Math.round(mid-ph/2), a=Math.min(1,fade*noteAlpha);
+        const extra=shapesOn?14:0, pw=tw+14+extra, ph=26, px=Math.round(x-(tw+14)/2-extra), py=Math.round(mid-ph/2), a=Math.min(1,fade*noteAlpha);
         ctx.globalAlpha=a;
         ctx.beginPath(); ctx.rect(L.x+3,L.y,L.w-6,L.h); ctx.clip(); // 길 밖으로 삐져나오지 않게
         ctx.fillStyle="#1a0f1e"; ctx.beginPath();
@@ -6323,7 +6325,7 @@ window.__drawLanternLane = function(ctx, opt){
         ctx.fillStyle=n.cheerCol||"#ffd9a0"; ctx.beginPath();
         if(ctx.roundRect) ctx.roundRect(px,py,pw,ph,7); else ctx.rect(px,py,pw,ph); ctx.fill();
         ctx.fillStyle="rgba(255,255,255,0.45)"; ctx.fillRect(px+5,py+3,pw-10,2);
-        if(shapesOn) noteGlyph("cheer",px+10,py+ph/2,10,a);
+        if(shapesOn) noteGlyph("cheer",px+11,py+ph/2,11,a);
         if(px>=L.x+4&&px+pw<=L.x+L.w-4) cheerTags.push({s:n.cheer,x,y:py+1,a}); // 이름은 이름표가 길 안에 다 들어왔을 때만
         ctx.restore();
         continue;
@@ -6547,10 +6549,17 @@ window.__drawLanternLane = function(ctx, opt){
     if(release&&!beating) laneLab="A 놓기";
     // v21: 판정 글씨는 그림(우두머리·일행) 위가 아니라 길 머리줄에 잠깐 띄운다.
     const headJudge=opt.judgeInHeader&&!progressHint&&!release&&(popOn||lastJudge&&(t-lastJudgeT)<0.7);
+    const showNow=opt.showNow&&next&&!rhyRestNote(next)&&!progressHint&&!release;
+    // v35: 「준비 N」·「지금!」은 등불(왼쪽 장식이 lx-13) 왼쪽에 두어 금색 판정 칸과 겹치지 않게 한다
+    const nowX=lx-28;
+    const cue=showNow?"지금!":opt.preparation;
+    const replyCue=cue&&next?.replyProgress;
+    const cueW=(!replyCue&&cue)?Math.ceil(window.__RPG.measurePx(cue,9))*2+12:0;
+    const headerLabMax=((nowX-cueW-8)-(L.x+12))/2; // 논리 픽셀: 왼쪽 안내가 준비 글과 닿지 않게
     if(headJudge){
       let lab=popOn?pop.s:rhyJudgeLabel(lastJudge,opt.lastJudgeDetail,true);
       const hint=fieldTrial()&&opt.showNow&&next&&!rhyRestNote(next)?"":offbeatTimingHint()||liveTimingHint();
-      const room=(L.w-24)/2-34, mp=function(s){ return window.__RPG.measurePx(s,9); };
+      const room=cueW?headerLabMax:((L.w-24)/2-34), mp=function(s){ return window.__RPG.measurePx(s,9); };
       if(hint&&!popOn&&mp(lab+" · "+hint)<=room) lab+=" · "+hint;
       const col=popOn?(pop.col||"#ffe0a0"):lastJudge==="perfect"?"#ffe56a":lastJudge==="good"||lastJudge==="rest"?"#b8e8ff":"#f0a0a8";
       const ico=shapesOn&&!popOn?18:0;
@@ -6559,17 +6568,31 @@ window.__drawLanternLane = function(ctx, opt){
       ctx.fillStyle=col; ctx.fillRect(L.x+6,L.y+24,w,2);
       if(ico) judgeIcon(lastJudge,L.x+19,L.y+14,col);
       textFn(lab, L.x+12+ico, L.y+6, col, 9, "left");
-    } else if(beating||release) textFn(laneLab||(enemyTurn?"A 받아치기":"A 두드리기"), L.x+12, L.y+6, enemyTurn?"#d8b0ff":"#ffe9a8", 9, "left");
+    } else if(beating||release){
+      let lab=laneLab||(enemyTurn?"A 받아치기":"A 두드리기");
+      if(cueW){
+        const mp=function(s){ return window.__RPG.measurePx(s,9); };
+        if(mp(lab)>headerLabMax){ while(lab.length>1&&mp(lab+"…")>headerLabMax) lab=lab.slice(0,-1); lab+="…"; }
+      }
+      textFn(lab, L.x+12, L.y+6, enemyTurn?"#d8b0ff":"#ffe9a8", 9, "left");
+    }
     if(opt.score) textFn(opt.score,L.x+12,L.y+(release||combo>=2?46:6),"#ffe9a8",9,"left");
-    const showNow=opt.showNow&&next&&!rhyRestNote(next)&&!progressHint&&!release;
-    const nowX=L.x+L.w-12;
-    const cue=showNow?"지금!":opt.preparation;
-    const replyCue=cue&&next?.replyProgress;
-    if(cue) textFn(cue,nowX,L.y+(replyCue?46:6),"#ffe98a",9,"right");
+    if(cue){
+      const cy=L.y+(replyCue?46:6);
+      const cw=Math.ceil(window.__RPG.measurePx(cue,9))*2+10;
+      if(cw>4){ ctx.fillStyle="#141120"; ctx.fillRect(nowX-cw, cy-2, cw, 22); }
+      textFn(cue,nowX,cy,"#ffe98a",9,"right");
+    }
     if(combo>=2){
-      const cx=replyCue?L.x+12:(opt.comboX??L.x+L.w-10);
-      const cy=cue||next?.replyProgress?L.y+46:(opt.comboY??L.y+6);
+      const cx=replyCue?L.x+12:(opt.comboX??lx-16);
+      let cy=cue||next?.replyProgress?L.y+46:(opt.comboY??L.y+6);
       const al=replyCue?"left":opt.comboAlign||"right";
+      // 머리줄 왼쪽 안내와 「연속」이 닿으면 아래 줄로 내린다
+      if(!replyCue&&cy===L.y+6&&laneLab){
+        const labW=Math.ceil(window.__RPG.measurePx(laneLab,9))*2;
+        const combW=Math.ceil(window.__RPG.measurePx("연속 "+combo,11))*2;
+        if(L.x+12+labW+6>cx-combW) cy=L.y+46;
+      }
       textFn("연속 "+combo,cx,cy,"#ffe56a",11,al);
     }
     if(!opt.judgeInHeader && lastJudge && !progressHint && (t-lastJudgeT)<0.7){
@@ -8691,16 +8714,19 @@ function chapterFiveObjective(gateOpen, found, mapId, bossDefeated){
       });
       // v34: 아래 칸을 세 줄로 나눈다. 1) 다음+목표(…로 줄임)+길잡이 칩  2) 골드·지도 이름  3) 조작 안내. 줄 사이에 가는 선과 여백.
       const goalFull=goalText(st.flags||{}, st.mapId, "촌장의 집을 찾아가 보자");
-      const goalMaxW=96;
+      const goalMaxW=90;
       let goalLine=goalFull;
       if(window.__RPG.measurePx(goalLine,9)>goalMaxW){ while(goalLine.length>1&&window.__RPG.measurePx(goalLine+"…",9)>goalMaxW) goalLine=goalLine.slice(0,-1); goalLine+="…"; }
       win(6, H-70, 180, 66);
       text("다음", 16, H-62, COL.gold2, 8);
       text(goalLine, 38, H-62, COL.tx, 9);
-      // 길잡이 칩(눌러도 되는 곳): 오른쪽 끝
-      ctx.fillStyle="rgba(12,8,16,.85)"; ctx.fillRect(140,H-64,38,13);
-      ctx.strokeStyle=COL.gold2; ctx.lineWidth=1; ctx.strokeRect(140.5,H-63.5,37,12);
-      text("길잡이", 159, H-62, COL.gold, 8, "center");
+      // v35: 길잡이 칩 — 글 너비에 안쪽 여백을 더하고, 오른쪽은 창 안쪽(178)에 맞춘다
+      const chipLabel="길잡이";
+      const chipTw=Math.max(24,window.__RPG.measurePx(chipLabel,8));
+      const chipPad=5, chipW=Math.ceil(chipTw)+chipPad*2, chipH=15, chipX=178-chipW, chipY=H-65;
+      ctx.fillStyle="rgba(12,8,16,.85)"; ctx.fillRect(chipX,chipY,chipW,chipH);
+      ctx.strokeStyle=COL.gold2; ctx.lineWidth=1; ctx.strokeRect(chipX+0.5,chipY+0.5,chipW-1,chipH-1);
+      text(chipLabel, chipX+chipW/2, chipY+3, COL.gold, 8, "center");
       ctx.fillStyle="rgba(201,162,74,.35)"; ctx.fillRect(16,H-49,162,1);
       if(typeof iconLantern==="function") iconLantern(16, H-44);
       text("골드", 30, H-44, COL.gold2, 9);
@@ -21368,7 +21394,7 @@ if(parts[1])text(parts[1],174,y+1,i===m.idx?GOLD():NUM(),parts[1].length>6?8:10,
 });
 const y2=48+n*step+4;
 text((m.idx===3&&window.__SBJ_NG&&window.__SBJ_NG.diffHelp)?window.__SBJ_NG.diffHelp():(SET_HELP[m.idx]||""),18,y2,DIM(),8);
-text("◀▶ 바꾸기  ·  A 고르기  ·  B 뒤로",18,y2+14,DIM(),8);
+text("줄 터치 · ◀▶ 바꾸기 · B 뒤로",18,y2+14,DIM(),8);
 }
 function drawGuardAsk(m){
 const ww=136, x0=(W-ww)/2, h=28+m.opts.length*20+24, y0=(H-h)/2;
@@ -23636,11 +23662,51 @@ text(marker+(id===trackedResident?" 끄기":""),20,actionsY+1,"#9bd6c7",8);
 text((canTravelToResident(id)?"A 여행  ·  ":"")+"B 뒤로",174,actionsY+1,DIM(),8,"right");
 }
 const FIELD_CHOICE_ROWS={left:22,top:118,width:148,height:14,step:16};
-function selectChoicePoint(m,point,{left,top,width,height,step}){
+function selectChoicePoint(m,point,{left,top,width,height,step},activate){
 const offset=point.y-top;
 if(point.x<left||point.x>=left+width||offset<0||offset>=m.opts.length*step||offset%step>=height)return false;
 const idx=Math.floor(offset/step);
 if(idx!==m.idx){m.idx=idx;sfx("menu");sr();}
+else if(activate)activate(m,idx,point);
+return true;
+}
+const SET_ROWS={left:14,top:46,width:164,height:15,step:16};
+function selectSetPoint(m,point){
+const{left,top,width,height,step}=SET_ROWS;
+const offset=point.y-top;
+if(point.x<left||point.x>=left+width||offset<0||offset>=m.opts.length*step||offset%step>=height)return false;
+const idx=Math.floor(offset/step);
+if(idx!==m.idx){m.idx=idx;sfx("menu");sr();return true;}
+if(idx>=9){sfx("cancel");backToRoot("설정");return true;}
+if(idx===7){sfx("menu");openBackupModal();return true;}
+if(idx===8){sfx("menu");if(window.__SBJ_REPORT)window.__SBJ_REPORT.open();return true;}
+if(idx<=3) changeSet(idx, point.x<(left+width/2)?-1:1);
+else changeSet(idx,0);
+return true;
+}
+function selectCharmPoint(m,point){
+const n=m.opts.length, step=Math.max(12,Math.min(18,Math.floor(130/n)));
+const left=16,top=52,width=160,height=step-2;
+const offset=point.y-top;
+if(point.x<left||point.x>=left+width||offset<0||offset>=n*step||offset%step>=height)return false;
+const idx=Math.floor(offset/step);
+if(idx!==m.idx){m.idx=idx;sfx("menu");sr();}
+else just.a=1;
+return true;
+}
+function selectGuardPoint(m,point){
+const ww=136, x0=(W-ww)/2, h=28+m.opts.length*20+24, y0=(H-h)/2;
+return selectChoicePoint(m,point,{left:x0+8,top:y0+28,width:ww-16,height:16,step:20},function(){just.a=1;});
+}
+function selectShopPoint(sh,point){
+if(!sh||!sh.list||!sh.list.length)return false;
+const n=sh.list.length,step=typeof shopRowHeight==="function"?shopRowHeight(n):20;
+const left=14,top=60,width=164,height=step-2;
+const offset=point.y-top;
+if(point.x<left||point.x>=left+width||offset<0||offset>=n*step||offset%step>=height)return false;
+const idx=Math.floor(offset/step);
+if(idx!==sh.idx){sh.idx=idx;if(typeof sfx==="function")sfx("menu");if(typeof audio!=="undefined"&&audio.sfx&&audio.sfx.menu)audio.sfx.menu();sr();}
+else just.a=1;
 return true;
 }
 function selectBattleMenuIndex(b,idx){
@@ -23818,7 +23884,7 @@ const history=settledFavorContacts(a,id).map(favorDestination);
 return "주민 인연, "+residentName(id)+place+", 관계 "+relationOf(id)+", 대화 "+(a.talk[id]||0)+", 지난 선택, "+residentChoiceSummary(a,id)+", "+residentRoutine(id)+hint+", "+residentStyleSummary(a,id)+(currentStyle?", "+currentStyle:"")+(details.length?", "+details.join(", "):"")+(history.length?", 나눈 안부 "+history.join(" · "):"")+(news.length?", 들은 안부 "+news.join(" · "):"")+(meetings.length?", 만난 주민 "+meetings.join(" · "):"")+", 주민 만남 "+Object.keys(a.links).length+f+", "+(m.idx+1)+" / "+m.opts.length+", 주민 목록 터치 또는 위아래 고르기"+story+marker+action;
 }
 if(m&&m.kind==="x8talk") return josa(m.name,"과","와")+" 이야기, 관계 "+relationOf(m.npc)+", "+m.opts[m.idx]+", "+(m.idx+1)+" / "+m.opts.length+", "+RESIDENT_CHOICE_NOTICE+", 항목 터치 또는 위아래 고르기, A 결정, B 돌아가기";
-if(m&&m.kind==="x8set") return "설정, "+String(m.opts[m.idx]||"").replace(/●/g,"").replace(/○/g,"")+(m.idx===1?", 크기 "+SET.mus+" / 4":m.idx===2?", 크기 "+SET.sfx+" / 4":"")+", "+(m.idx+1)+" / "+m.opts.length+(m.idx>=7?", A 선택":", 좌우로 바꾸기");
+if(m&&m.kind==="x8set") return "설정, "+String(m.opts[m.idx]||"").replace(/●/g,"").replace(/○/g,"")+(m.idx===1?", 크기 "+SET.mus+" / 4":m.idx===2?", 크기 "+SET.sfx+" / 4":"")+", "+(m.idx+1)+" / "+m.opts.length+", 줄 터치 또는 위아래"+(m.idx>=7?", A 또는 같은 줄을 다시 눌러 선택":", 좌우 또는 같은 줄을 다시 눌러 바꾸기");
 if(m&&m.kind==="x8guard") return "엉긴 상자, "+m.opts[m.idx]+", "+(m.idx+1)+" / "+m.opts.length;
 if(m&&m.kind==="x8charm"){
 const{p,candidate,current,change,transfer}=charmComparison(m);
@@ -25508,13 +25574,20 @@ menu?.kind==="x8travel"?selectTravelPoint(menu,p):
 menu?.kind==="x8look"?selectLookPoint(menu,p):
 menu?.kind==="x8bond"?selectBondPoint(menu,p):
 menu?.kind==="x9book"?selectBookPoint(menu,p):
-menu?.kind==="practice"?selectChoicePoint(menu,p,PRACTICE_CHOICE_ROWS):
+menu?.kind==="practice"?selectChoicePoint(menu,p,PRACTICE_CHOICE_ROWS,function(){just.a=1;}):
+menu?.kind==="x8set"?selectSetPoint(menu,p):
+menu?.kind==="x8charm"?selectCharmPoint(menu,p):
+menu?.kind==="x8guard"?selectGuardPoint(menu,p):
 (menu?.kind==="items"||menu?.kind==="magicList")?selectChoicePoint(menu,p,FIELD_ACTION_ROWS):
 (menu?.kind==="itemTarget"||menu?.kind==="magicWho"||menu?.kind==="magicTarget")?selectChoicePoint(menu,p,FIELD_PARTY_ROWS):
 menu?.kind==="fieldChoice"?selectChoicePoint(menu,p,FIELD_CHOICE_ROWS):
 menu?.kind==="x8talk"?selectChoicePoint(menu,p,residentChoiceLayout(menu)):
 menu?.kind==="notes"&&(selectNotesFilterPoint(menu,p)||selectVisibleMenuRow(menu,p)||selectNotesReviewPoint(menu,p)||selectNotesDestinationPoint(menu,p));
 if(selected)e.preventDefault();
+return;
+}
+if(st.mode==="shop"){
+if(e.isPrimary&&e.button===0&&selectShopPoint(st.shop,p))e.preventDefault();
 return;
 }
 if(st.mode==="innAsk"){
@@ -27810,7 +27883,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
 (function(){
   const NAV=window.__SBJ_NAV, RQ=window.__SBJ_REQ;
   if(!NAV||!window.__RPG) return;
-  const BUILD="v34", SW_NAME="saebyeokjong-pwa-v34";
+  const BUILD="v35", SW_NAME="saebyeokjong-pwa-v35";
 
   /* ---------- 길잡이: 목표 글(goalText)에서 말투와 갈 곳을 고른다 ----------
      goalText가 진행 깃발을 읽어 만든 글을 기준으로 삼으므로, 목표 글이 바뀌어도 오래된 안내가 남지 않는다.
