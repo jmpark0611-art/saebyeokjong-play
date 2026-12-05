@@ -3521,6 +3521,28 @@ advanceDialog=function(){
   _advanceDialogSr.apply(this, arguments);
   syncAccessibleStatus();
 };
+// v32: 느린 폰 절전 — 지도에서 가만히 서 있을 때만 그림을 30프레임으로 줄인다.
+// 게임 계산(update)은 그대로 초당 60번이고, 전투·박자줄·대화·메뉴·걷는 동안에는 항상 전체 속도로 그린다.
+const PERF={ema:0,dEma:16.7,n:0,bad:0,slow:false,prevDrawn:false,toggle:0,since:0,probing:false,force:null,skipped:0};
+function perfCanCap(){
+  if(st.mode!=="play"||st.dialog||st.battle||st.menu||st.moving) return false;
+  for(const k in keys) if(keys[k]) return false;
+  return true;
+}
+// 120번 그린 동안 "느린 그림"(그리는 데 5ms 넘음 · 앞 그림과 22ms 넘게 벌어짐)이 40% 이상이면 느린 폰으로 본다.
+// 불러오기 순간의 한두 번 끊김으로는 켜지지 않는다. 느린 폰이면 15초마다 한 번 캡 없이 다시 잰다.
+function perfNote(dt,ms){
+  PERF.ema=PERF.ema*0.95+ms*0.05;
+  if(PERF.prevDrawn) PERF.dEma=PERF.dEma*0.92+dt*0.08;
+  if(PERF.force!==null){ PERF.slow=!!PERF.force; return; }
+  PERF.n++;
+  if(ms>5||(PERF.prevDrawn&&dt>22)) PERF.bad++;
+  if(PERF.n>=120){
+    const frac=PERF.bad/PERF.n;
+    if(!PERF.slow||PERF.probing||frac<0.4){ PERF.slow=frac>=0.4; if(PERF.probing){ PERF.probing=false; PERF.since=0; } }
+    PERF.n=0; PERF.bad=0;
+  }
+}
 function frame(t){
   if(!frozen){
     const dt=Math.min(100,t-last); last=t;
@@ -3528,7 +3550,18 @@ function frame(t){
     while(acc>=STEP){ update(); audio.tickMusic(STEP/1000); acc-=STEP; }
     syncControlLabels();
     syncAccessibleStatus();
-    draw();
+    let skip=false;
+    if(PERF.slow){
+      if(!PERF.probing && ++PERF.since>=900){ PERF.probing=true; PERF.n=0; PERF.bad=0; }
+      if(!PERF.probing && perfCanCap()){ PERF.toggle^=1; skip=PERF.toggle===1; } else PERF.toggle=0;
+    }
+    if(skip){ PERF.skipped++; PERF.prevDrawn=false; }
+    else {
+      const a=performance.now();
+      draw();
+      perfNote(dt,performance.now()-a);
+      PERF.prevDrawn=true;
+    }
   }
   requestAnimationFrame(frame);
 }
@@ -5077,6 +5110,7 @@ window.__RPG={
   tap(k){ press(k,1); audio.gesture(); this.step(1); press(k,0); },
   step(n){ n=n||1; for(let i=0;i<n;i++){ update(); audio.tickMusic(STEP/1000);} draw(); },
   freeze(v){ frozen=!!v; if(!frozen) last=performance.now(); },
+  perf(v){ if(v!==undefined) PERF.force=(v===null?null:!!v); return {slow:PERF.slow,ema:+PERF.ema.toFixed(2),dEma:+PERF.dEma.toFixed(1),skipped:PERF.skipped,force:PERF.force}; },
   gesture(){ audio.gesture(); },
   skipTitle(){
     audio.gesture();
@@ -7306,6 +7340,7 @@ window.__MAPHD={
     ctx.restore();
   }
 
+  const _wcache=new Map();
   let _oc=null,_octx=null;
   function oc(){
     if(!_oc){ _oc=document.createElement("canvas"); _oc.width=128; _oc.height=160; _octx=_oc.getContext("2d"); }
@@ -7334,28 +7369,40 @@ window.__MAPHD={
     const key=(typeof walkKey==="function")?walkKey(who,dir,foot):(who+"_"+(dir||"down")+"_"+(foot?1:0));
     const box=(SPR&&SPR.walk)?SPR.walk[key]:null;
     if(box && sharedSpritesReady){
-      const o=oc();
-      o.clearRect(0,0,128,160);
-      o.globalAlpha=1;
-      o.globalCompositeOperation="source-over";
-      o.imageSmoothingEnabled=false;
-      o.drawImage(sprImg, box[0],box[1],box[2],box[3], 4, 4, dw, dh);
+      // v32: 윤곽/그림자 모양은 걸음 그림(방향·발·크기)마다 한 번만 만들어 두고 매 프레임에는 그대로 찍는다.
+      // (예전에는 걷는 사람마다 매 프레임 128x160 캔버스를 지우고 다시 칠한 뒤 9번 찍었다. 결과 그림은 같다.)
+      const cw=dw+8, ch=dh+8;
+      const ck=(sil?"s|":"o|")+key+"|"+dw+"|"+dh+"|"+box[0]+","+box[1]+","+box[2]+","+box[3];
+      let ent=_wcache.get(ck);
+      if(!ent){
+        if(_wcache.size>500) _wcache.clear();
+        const mk=function(color){
+          const c=document.createElement("canvas"); c.width=cw; c.height=ch;
+          const g=c.getContext("2d");
+          g.imageSmoothingEnabled=false;
+          g.drawImage(sprImg, box[0],box[1],box[2],box[3], 4, 4, dw, dh);
+          g.globalCompositeOperation="source-in";
+          g.fillStyle=color;
+          g.fillRect(0,0,cw,ch);
+          return c;
+        };
+        if(sil){
+          ent={warm:mk("rgba(255,196,110,1)"), dark:mk("rgba(14,8,20,1)")};
+        } else {
+          const base=mk("rgba(18,10,24,0.9)");
+          const u=document.createElement("canvas"); u.width=cw; u.height=ch;
+          const g=u.getContext("2d");
+          const offs=[[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[1,-1],[-1,1],[1,1]];
+          for(let i=0;i<offs.length;i++) g.drawImage(base, offs[i][0], offs[i][1]);
+          ent={outline:u};
+        }
+        _wcache.set(ck,ent);
+      }
       if(sil){
         // opaque deep-ink body, warm rim only on the lantern (right) side
-        o.globalCompositeOperation="source-in";
-        o.fillStyle="rgba(14,8,20,1)";
-        o.fillRect(0,0,128,160);
-        o.globalCompositeOperation="source-in";
-        o.fillStyle="rgba(255,196,110,1)";
-        o.fillRect(0,0,128,160);
-        o.globalCompositeOperation="source-over";
-        ctx.drawImage(_oc, ox-4+1, oy-4);
-        ctx.drawImage(_oc, ox-4+2, oy-4);
-        o.globalCompositeOperation="source-in";
-        o.fillStyle="rgba(14,8,20,1)";
-        o.fillRect(0,0,128,160);
-        o.globalCompositeOperation="source-over";
-        ctx.drawImage(_oc, ox-4, oy-4);
+        ctx.drawImage(ent.warm, ox-4+1, oy-4);
+        ctx.drawImage(ent.warm, ox-4+2, oy-4);
+        ctx.drawImage(ent.dark, ox-4, oy-4);
         // small lantern glow in the right hand
         const hx=ox+dw*0.74, hy=oy+dh*0.56;
         ctx.save();
@@ -7369,15 +7416,8 @@ window.__MAPHD={
         ctx.restore();
         return true;
       }
-      // outline fill for normal sprites (not a silhouette)
-      o.globalCompositeOperation="source-in";
-      o.fillStyle="rgba(18,10,24,0.9)";
-      o.fillRect(0,0,128,160);
-      o.globalCompositeOperation="source-over";
-      const offs=[[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[1,-1],[-1,1],[1,1]];
-      for(let i=0;i<offs.length;i++){
-        ctx.drawImage(_oc, ox+offs[i][0]-4, oy+offs[i][1]-4);
-      }
+      // outline for normal sprites (not a silhouette): 8 offset copies, pre-merged
+      ctx.drawImage(ent.outline, ox-4, oy-4);
       // real sprite
       ctx.drawImage(sprImg, box[0],box[1],box[2],box[3], ox, oy, dw, dh);
       if(drawOutfit) drawOutfit(ox,oy,dir,sc);
@@ -7541,6 +7581,7 @@ window.__MAPHD={
     keeper:[[6.66,4.20,124,.32],[5.32,8.98,102,.35]]
   };
 
+  const _glowCache=new Map();
   function lightPools(m, cx, cy, TW, tick){
     const typ=m.typ, cave=typ==="cave";
     const glows=[];
@@ -7574,8 +7615,34 @@ window.__MAPHD={
     for(const [x,y,r,a] of ROOM_GLOWS[st.mapId]||[]) glows.push({x:x*TW-cx,y:y*TW-cy,r,a,steady:true});
     ctx.save();
     ctx.globalCompositeOperation="lighter";
+    // v32: 빛무리는 세기 1짜리 그림을 한 번만 만들어 두고, 깜박임(세기)은 투명도로만 준다 (색 막대가 세기에 비례하므로 같은 결과).
+    const gm=ctx.getTransform(), gsc=Math.abs(gm.a);
+    const gok=!(gm.b||gm.c)&&gsc>=0.5&&Math.abs(Math.abs(gm.d)-gsc)<1e-6;
     for(const {x,y,r,a,cool,caveLamp,steady} of glows){
       const fl=steady?a:a*(0.82+0.18*Math.sin((tick||0)*0.2));
+      if(gok && r===Math.round(r) && fl<=1){
+        const gk=r+"|"+(cool?"c":caveLamp?"l":"w")+"|"+gsc;
+        let sp=_glowCache.get(gk);
+        if(!sp){
+          if(_glowCache.size>40) _glowCache.clear();
+          const n=Math.ceil(2*r*gsc);
+          sp=document.createElement("canvas"); sp.width=n; sp.height=n;
+          const g=sp.getContext("2d");
+          g.setTransform(gsc,0,0,gsc,0,0);
+          const grd=g.createRadialGradient(r,r,2,r,r,r);
+          grd.addColorStop(0,"rgba("+(cool?"150,215,255":"255,200,90")+",1)");
+          const middle=cool?"90,155,235":caveLamp?"255,169,57":"255,140,40";
+          grd.addColorStop(0.45,"rgba("+middle+","+(caveLamp?0.54:0.38)+")");
+          grd.addColorStop(1,cool?"rgba(60,100,200,0)":"rgba(255,100,0,0)");
+          g.fillStyle=grd;
+          g.beginPath(); g.arc(r,r,r,0,Math.PI*2); g.fill();
+          _glowCache.set(gk,sp);
+        }
+        ctx.globalAlpha=fl;
+        ctx.drawImage(sp, x-r, y-r, 2*r, 2*r);
+        ctx.globalAlpha=1;
+        continue;
+      }
       const grd=ctx.createRadialGradient(x,y,2,x,y,r);
       grd.addColorStop(0,"rgba("+(cool?"150,215,255":"255,200,90")+","+fl+")");
       const middle=cool?"90,155,235":caveLamp?"255,169,57":"255,140,40";
@@ -9345,11 +9412,54 @@ function updateChapterBrand(){
     });
   })();
 
+  // v32: 번진 빛(흐림 필터)은 한 프레임에 두 번씩 큰 그림을 흐리게 그려 낮은 폰에서 가장 무거웠다.
+  // 흐린 결과를 작은 오프스크린 캔버스에 한 번만 만들어 두고, 매 프레임에는 그 한 장만 더해 그린다.
+  const _auraCache=new WeakMap();
+  function auraCached(ctx, im, dx, dy, dw, dh, a, layers){
+    if(!(typeof HTMLImageElement!=="undefined" && im instanceof HTMLImageElement) || !im.complete || !im.naturalWidth) return false;
+    if(typeof ctx.getTransform!=="function") return false;
+    const m=ctx.getTransform();
+    const sc=Math.abs(m.a);
+    if(Math.abs(m.b)>1e-6||Math.abs(m.c)>1e-6||sc<0.5||Math.abs(Math.abs(m.d)-sc)>1e-6) return false;
+    const AMAX=1.3;
+    if(!(a>=0)||a>AMAX) return false;
+    const rdw=Math.round(dw), rdh=Math.round(dh);
+    if(rdw<1||rdh<1||Math.abs(rdw-dw)>0.01||Math.abs(rdh-dh)>0.01) return false;
+    const key=layers.length+"|"+rdw+"|"+rdh+"|"+sc+"|"+layers.map(function(L){ return L.join(","); }).join(";");
+    let mp=_auraCache.get(im); if(!mp){ mp=new Map(); _auraCache.set(im,mp); }
+    let ent=mp.get(key);
+    if(!ent){
+      if(mp.size>6) mp.clear();
+      let pad=0; layers.forEach(function(L){ pad=Math.max(pad,L[0]); });
+      pad=Math.ceil(pad*3/sc);
+      let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+      layers.forEach(function(L){ const ox=L[2], oy=L[3], ow=rdw+L[4], oh=rdh+L[5]; x0=Math.min(x0,ox); y0=Math.min(y0,oy); x1=Math.max(x1,ox+ow); y1=Math.max(y1,oy+oh); });
+      x0-=pad; y0-=pad; x1+=pad; y1+=pad;
+      const oc=document.createElement("canvas");
+      oc.width=Math.max(1,Math.ceil((x1-x0)*sc)); oc.height=Math.max(1,Math.ceil((y1-y0)*sc));
+      const o=oc.getContext("2d");
+      o.setTransform(sc,0,0,sc,-x0*sc,-y0*sc);
+      o.globalCompositeOperation="lighter"; o.imageSmoothingEnabled=true;
+      layers.forEach(function(L){ o.filter="blur("+L[0]+"px)"; o.globalAlpha=Math.min(1,L[1]*AMAX); o.drawImage(im, L[2], L[3], rdw+L[4], rdh+L[5]); });
+      o.filter="none";
+      ent={oc:oc,x0:x0,y0:y0,w:oc.width/sc,h:oc.height/sc};
+      mp.set(key,ent);
+    }
+    ctx.save();
+    ctx.globalCompositeOperation="lighter";
+    ctx.imageSmoothingEnabled=true;
+    ctx.globalAlpha=a/AMAX;
+    ctx.drawImage(ent.oc, dx+ent.x0, dy+ent.y0, ent.w, ent.h);
+    ctx.restore();
+    return true;
+  }
+  window.__auraCached=auraCached;
   window.__blitSoftAura=function(ctx, im, dx, dy, dw, dh, pulse, alpha){
     if(!ctx||!im) return;
     alpha=(alpha!=null?alpha:1);
     pulse=(pulse!=null?pulse:1);
     const a=alpha*pulse;
+    if(auraCached(ctx, im, dx, dy, dw, dh, a, [[8,0.55,-10,-10,20,20],[3,0.4,-4,-4,8,8]])) return;
     ctx.save();
     ctx.globalCompositeOperation="lighter";
     ctx.imageSmoothingEnabled=true;
@@ -11731,6 +11841,7 @@ function wideChoiceLayout(m){
       alpha=(alpha!=null?alpha:1);
       pulse=(pulse!=null?pulse:1);
       const a=alpha*pulse;
+      if(window.__auraCached && window.__auraCached(ctx, im, dx, dy, dw, dh, a, [[16,0.72,-16,-18,32,22],[8,0.36,-6,-8,12,8]])) return;
       ctx.save();
       ctx.globalCompositeOperation="lighter";
       ctx.imageSmoothingEnabled=true;
