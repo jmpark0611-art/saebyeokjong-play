@@ -1330,13 +1330,13 @@ document.querySelectorAll("[data-k]").forEach(el=>{
   heldPointers[k]=new Set();
   if(window.PointerEvent){
     const finish=fn=>e=>{ if(lastPointer(k,e)) fn(e); };
-    el.addEventListener("pointerdown",e=>{ startPointer(k,e); hold(1)(e); },{passive:false});
+    el.addEventListener("pointerdown",e=>{ if(e.pointerType&&e.pointerType!=="mouse") window.__sbjTouch=true; startPointer(k,e); hold(1)(e); },{passive:false});
     el.addEventListener("pointerup",finish(hold(0)),{passive:false});
     el.addEventListener("pointercancel",finish(cancel));
     el.addEventListener("lostpointercapture",finish(cancel));
   } else {
     const finish=fn=>e=>{ if(!e.targetTouches.length&&heldPointers[k].delete(0)&&!keyboardHolds(k)) fn(e); };
-    el.addEventListener("touchstart",e=>{ heldPointers[k].add(0); hold(1)(e); },{passive:false});
+    el.addEventListener("touchstart",e=>{ window.__sbjTouch=true; heldPointers[k].add(0); hold(1)(e); },{passive:false});
     el.addEventListener("touchend",finish(hold(0)),{passive:false});
     el.addEventListener("touchcancel",finish(cancel));
   }
@@ -3968,6 +3968,12 @@ function rhyBpm(){
 function rhyBeat(){ return 60/rhyBpm(); }
 function rhyTravel(){ return (RHY.tutStep===2||RHY.tutStep===3)?2.4:(st.easy?2.15:1.7); }
 function syncWindowPadding(){ return st.easy?0.06:0.04; }
+let _rhyCoarse=null;
+function rhyTouchDevice(){
+  if(window.__sbjTouch) return true;
+  if(_rhyCoarse===null){ try{ _rhyCoarse=!!(window.matchMedia&&matchMedia("(pointer: coarse)").matches); }catch(e){ _rhyCoarse=false; } }
+  return _rhyCoarse;
+}
 function rhyWin(){
   let p,g;
   if(RHY.tutStep===2||RHY.tutStep===3){ p=0.22; g=0.40; }
@@ -3975,6 +3981,8 @@ function rhyWin(){
   else { p=0.13; g=0.24; }
   if(String(RHY.phase).indexOf("enemy")>=0 && st.party[2]&&st.party[2].hp>0){ p+=0.03; g+=0.04; }
   if(RHY.defending){ p+=0.02; g+=0.03; }
+  // v22: 휴대폰 화면 누르기는 손끝·화면 지연이 있어 판정 폭을 조금 넓힌다.
+  if(rhyTouchDevice()){ p+=0.025; g+=0.035; }
   return {perfect:p, good:g, missTap:g+0.10};
 }
 function rhyPerfectWindow(note){
@@ -7508,6 +7516,29 @@ window.__MAPHD={
     ctx.restore();
   }
 
+  // v22: 켜진 굴 등불은 어둠과 겹 지붕 위에서도 따뜻하게 번진다 (둥근 빛만).
+  function caveLampHalos(m, camX, camY, tick){
+    const lit=st.flags.lamps||{}, list=(m.lamps||[]).filter(l=>lit[l.id]);
+    if(!list.length) return;
+    ctx.save();
+    ctx.globalCompositeOperation="lighter";
+    list.forEach(function(l,i){
+      const x=l.x*16-camX+8, y=l.y*16-camY+5;
+      if(x<-70||y<-70||x>W+70||y>H+70) return;
+      const fl=0.86+0.14*Math.sin((tick||0)*0.17+i*1.7);
+      const g=ctx.createRadialGradient(x,y,1,x,y,46);
+      g.addColorStop(0,"rgba(255,214,128,"+(0.36*fl)+")");
+      g.addColorStop(0.3,"rgba(255,160,64,"+(0.20*fl)+")");
+      g.addColorStop(1,"rgba(255,110,20,0)");
+      ctx.fillStyle=g; ctx.beginPath(); ctx.arc(x,y,46,0,Math.PI*2); ctx.fill();
+      const c=ctx.createRadialGradient(x,y,0,x,y,7);
+      c.addColorStop(0,"rgba(255,240,190,"+(0.55*fl)+")");
+      c.addColorStop(1,"rgba(255,190,90,0)");
+      ctx.fillStyle=c; ctx.beginPath(); ctx.arc(x,y,7,0,Math.PI*2); ctx.fill();
+    });
+    ctx.restore();
+  }
+
   function townShadow(dx,dy){
     if(st.mapId!=="town") return;
     ctx.fillStyle="rgba(26,16,6,0.34)"; ctx.beginPath(); ctx.ellipse(dx+16,dy+31,9,3.2,0,0,Math.PI*2); ctx.fill();
@@ -7754,6 +7785,7 @@ window.__MAPHD={
       }
       if(st.tick%5===0 && typeof pspawn==="function") pspawn(hx+(Math.random()-0.5)*6, hy-6, "ember");
     }
+    if(hiddenCave) caveLampHalos(m, camX, camY, st.tick);
 
     if(!epiTown){
       // Lift the field shadows before drawing the HUD, keeping warm lanterns distinct.
@@ -8792,7 +8824,7 @@ function updateChapterBrand(){
 
   MAPS.tower=M("castle","노을성 종루", TOWER_TILES, {
     start:[6,11],
-    warps:[{x:6,y:11,to:"castle",tx:7,ty:3,dir:"down"}],
+    warps:[{x:6,y:11,to:"castle",tx:7,ty:4,dir:"down"}], // v22: 닫힌 문 칸(7,3) 대신 바로 아래 바닥에 도착
     boss:{x:6,y:6,id:"echo"},
     encounters:null,
     encRate:0
@@ -10939,6 +10971,22 @@ window.__MON_EXTRA=window.__MON_EXTRA||{};
       return !st.flags.ch5gate;
     }
     return _isSolid(map,x,y);
+  };
+
+  // v22: 닫힌 돌문을 보고 A를 누르면 왜 닫혔는지 알려 준다 (노을성·종루 층계참·울림층).
+  const GATE_SHUT_LINES={
+    castle:["닫힌 문이 종루로 가는 길을 막고 있다.","마당의 작은 종들을 먼저 깨워 보자."],
+    ascent:["문이 닫혀 있다. 우리가 끈 종의 차례를, 작은 종들이 아직 묻고 있다."],
+    gallery:["문이 닫혀 있다. 위패의 차례가, 아직 남긴 말을 묻고 있다."]
+  };
+  const _gateInteract=interact;
+  interact=function(){
+    const lines=GATE_SHUT_LINES[st.mapId];
+    if(lines&&st.mode==="play"){
+      const m=map(), d=DIRS[st.dir]||[0,1], fx=st.x+d[0], fy=st.y+d[1];
+      if(tileCh(m,fx,fy)==="+"&&isSolid(m,fx,fy)&&!npcAt(fx,fy)){ startDialog(lines.slice()); return; }
+    }
+    return _gateInteract();
   };
 
   const _talk=talkSpecial;
