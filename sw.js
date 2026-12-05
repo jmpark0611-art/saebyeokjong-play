@@ -1,4 +1,4 @@
-const CACHE="saebyeokjong-pwa-v24";
+const CACHE="saebyeokjong-pwa-v25";
 const ASSETS=[
 "./",
 "./index.html",
@@ -7,10 +7,10 @@ const ASSETS=[
 "./icon-192.png",
 "./icon-512.png",
 "./apple-touch-icon.png",
-"./assets/fonts/Galmuri11.woff2?v=455779246d",
-"./assets/fonts/Galmuri11Bold.woff2?v=b02e368f00",
-"./assets/fonts/Galmuri14.woff2?v=c8d93ff95c",
-"./assets/fonts/Galmuri9.woff2?v=0a7a78e42e",
+"./assets/fonts/Galmuri11.woff2?v=1f09ad8ded",
+"./assets/fonts/Galmuri11Bold.woff2?v=72a11adb27",
+"./assets/fonts/Galmuri14.woff2?v=c1e1850d05",
+"./assets/fonts/Galmuri9.woff2?v=8d365b2bd4",
 "./assets/img/ascent_ground.webp?v=4521c840e5",
 "./assets/img/ascent_over.webp?v=faafb95316",
 "./assets/img/bellyard_ground.webp?v=d8fb0b0563",
@@ -74,6 +74,7 @@ const ASSETS=[
 "./assets/img/mon_drownlamp.webp?v=dba5867ecf",
 "./assets/img/mon_falseecho.webp?v=dfba6cf30f",
 "./assets/img/mon_firstdawn.webp?v=02bfee7129",
+"./assets/img/mon_hidekeeper.webp?v=2e694fb6be",
 "./assets/img/mon_hushbell.webp?v=8929bc8a81",
 "./assets/img/mon_longshade.webp?v=fe9e40886d",
 "./assets/img/mon_moltecho.webp?v=27071c00a6",
@@ -106,6 +107,7 @@ const ASSETS=[
 "./assets/img/spire_ground.webp?v=4e7b349550",
 "./assets/img/spire_over.webp?v=0f933b96ed",
 "./assets/img/spr32.webp?v=c6016bb623",
+"./assets/img/spr_hidekeeper.webp?v=b75d72568d",
 "./assets/img/sunkbell_ground.webp?v=c940704154",
 "./assets/img/sunkbell_over.webp?v=c26eb8e9ee",
 "./assets/img/sunken_ground.webp?v=5d5ffec844",

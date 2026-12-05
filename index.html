@@ -161,10 +161,10 @@ canvas#g{display:block;width:384px;height:576px;background:#0a0c18;image-renderi
 /* ===== BOOT START: 그림·글꼴 파일을 모두 받은 뒤 게임을 시작한다. tools/assets.py가 목록을 갱신한다. ===== */
 /* ===== ASSETS START ===== */
 const SBJ_ASSET_LIST=[
-["font_galmuri11","fonts/Galmuri11.woff2",18848,"455779246d"],
-["font_galmuri11bold","fonts/Galmuri11Bold.woff2",16688,"b02e368f00"],
-["font_galmuri14","fonts/Galmuri14.woff2",22076,"c8d93ff95c"],
-["font_galmuri9","fonts/Galmuri9.woff2",17908,"0a7a78e42e"],
+["font_galmuri11","fonts/Galmuri11.woff2",19024,"1f09ad8ded"],
+["font_galmuri11bold","fonts/Galmuri11Bold.woff2",16864,"72a11adb27"],
+["font_galmuri14","fonts/Galmuri14.woff2",22092,"c1e1850d05"],
+["font_galmuri9","fonts/Galmuri9.woff2",17996,"8d365b2bd4"],
 ["ascent_ground","img/ascent_ground.webp",44078,"4521c840e5"],
 ["ascent_over","img/ascent_over.webp",4708,"faafb95316"],
 ["bellyard_ground","img/bellyard_ground.webp",191640,"d8fb0b0563"],
@@ -228,6 +228,7 @@ const SBJ_ASSET_LIST=[
 ["mon_drownlamp","img/mon_drownlamp.webp",13114,"dba5867ecf"],
 ["mon_falseecho","img/mon_falseecho.webp",7000,"dfba6cf30f"],
 ["mon_firstdawn","img/mon_firstdawn.webp",26860,"02bfee7129"],
+["mon_hidekeeper","img/mon_hidekeeper.webp",52768,"2e694fb6be"],
 ["mon_hushbell","img/mon_hushbell.webp",19466,"8929bc8a81"],
 ["mon_longshade","img/mon_longshade.webp",4464,"fe9e40886d"],
 ["mon_moltecho","img/mon_moltecho.webp",17518,"27071c00a6"],
@@ -260,6 +261,7 @@ const SBJ_ASSET_LIST=[
 ["spire_ground","img/spire_ground.webp",41308,"4e7b349550"],
 ["spire_over","img/spire_over.webp",12728,"0f933b96ed"],
 ["spr32","img/spr32.webp",78936,"c6016bb623"],
+["spr_hidekeeper","img/spr_hidekeeper.webp",17224,"b75d72568d"],
 ["sunkbell_ground","img/sunkbell_ground.webp",110872,"c940704154"],
 ["sunkbell_over","img/sunkbell_over.webp",58,"c26eb8e9ee"],
 ["sunken_ground","img/sunken_ground.webp",139842,"5d5ffec844"],
@@ -1139,7 +1141,7 @@ function validSavedFlags(flags){
     "ch6","ch6end","ch6intro","ch6gate","ch6story","ch6deep","ch6boss","_ch6bell","_ch6card","ch6after","tutWave",
     "ch7","ch7end","ch7intro","ch7story","ch7open","ch7fork","ch7weir","ch7naru","_ch7bank","_ch7weirIn","_ch7arena","ch7boss","_ch7card","ch7after","tutSplit",
     "ch8","ch8end","ch8intro","_ch8yard","ch8story","ch8cast","_ch8stairIn","ch8stair","_ch8arena","ch8boss","_ch8card","ch8after","tutCheer",
-    "pg1","pg2","pg3","pg4","pgDone"];
+    "pg1","pg2","pg3","pg4","pgDone","rhyS"];
   const keys=bools.concat(["chests","lamps","ch2bells","ch3names","ch4bells","ch5tabs","ch5choice","ch6bells","ch6stones","ch7bells","ch7placed","ch8hands","ch8names"]);
   if(Object.keys(flags).some(k=>!keys.includes(k))) return false;
   if(bools.some(k=>Object.prototype.hasOwnProperty.call(flags,k) && typeof flags[k]!=="boolean")) return false;
@@ -3913,7 +3915,7 @@ drawTitle=function(){
 function speakerOf(line){
   if(line&&typeof line==="object") return line;
   const s=String(line||"");
-  const m=s.match(/^(하늬|솔이|달개|촌장|아낙|아이|나룻배 아저씨|여관 주인|풀무 장인|보따리 아주머니|종각지기|등불지기|그물지기|돌지기|시종|성벽지기|마당지기)[:：]\s*(.*)$/);
+  const m=s.match(/^(하늬|솔이|달개|촌장|아낙|아이|나룻배 아저씨|여관 주인|풀무 장인|보따리 아주머니|종각지기|등불지기|그물지기|돌지기|시종|성벽지기|마당지기|숨은 종지기)[:：]\s*(.*)$/);
   if(m) return {who:m[1], text:m[2]};
   return {who:null, text:s};
 }
@@ -5441,7 +5443,7 @@ function blitSharedSprite(name,dx,dy,opt){
     "하늬":"haneui","솔이":"soli","달개":"dalgae","촌장":"elder",
     "아낙":"woman","아이":"kid","나룻배 아저씨":"sailor",
     "여관 주인":"innkeep","풀무 장인":"smith","보따리 아주머니":"merchant","종각지기":"keeper","등불지기":"keeper",
-    "그물지기":"sailor","돌지기":"keeper","성벽지기":"elder","마당지기":"keeper"
+    "그물지기":"sailor","돌지기":"keeper","성벽지기":"elder","마당지기":"keeper","숨은 종지기":"hidekeeper"
   };
   const FURN={
     bed:1,bed_inn:1,bed_shrine:1,table:1,chair:1,bench:1,pot:1,barrel:1,crate:1,
@@ -14260,10 +14262,11 @@ function trackedSideStory(){
   ];
   function practiceMenuHint(menu){
     if(menu.opts[menu.idx]==="종소리 시험") return menu.rushHint||"끝낸 장의 우두머리들과 잇달아 맞선다.";
+    if(menu.opts[menu.idx]==="박자 겨루기") return "한 곡 박자에 점수를 매긴다. 최고 기록이 남는다.";
     return PRAC_HINTS[menu.idx]||"메뉴로 돌아간다.";
   }
   function practiceDrillResult(menu){
-    return menu.opts[menu.idx]==="종소리 시험"?null:menu.result;
+    return menu.opts[menu.idx]==="종소리 시험"||menu.opts[menu.idx]==="박자 겨루기"?null:menu.result;
   }
   const PRACTICE_NOTE_LABEL={perfect:"정박",good:"가깝게",miss:"빗나감",earlyRelease:"유지 부족",shortHold:"유지 짧음",noInput:"입력 없음",
     singleTap:"한 번 입력",earlyTap:"박자 앞",lateTap:"박자 뒤"};
@@ -25264,7 +25267,7 @@ finishBookTouch(menu,from,toLogic(e));
 }
 ["pointerup","pointercancel","lostpointercapture"].forEach(type=>cv.addEventListener(type,endBookTouch));
 })();
-if(!ENEMIES.hidekeeper)ENEMIES.hidekeeper={id:"hidekeeper",name:"숨은종지기",mon:"hushbell",hp:230,atk:23,def:12,spd:10,xp:420,gold:300,boss:true};
+if(!ENEMIES.hidekeeper)ENEMIES.hidekeeper={id:"hidekeeper",name:"숨은종지기",mon:"hidekeeper",hp:230,atk:23,def:12,spd:10,xp:420,gold:300,boss:true};
 const BEAST=[
 ["rat","저녁 그늘에 숨어 사는 쥐. 쓰러질 때 아주 짧은 사람 소리를 낸다."],
 ["moss","들판 돌에 낀 이끼가 굳은 것. 느리지만 단단하다."],
@@ -25316,6 +25319,7 @@ const ACH=[
 ["bossesAll","모든 우두머리","우두머리를 모두 물리쳤다."],
 ["noteAll","여섯 구슬","박자 구슬의 여섯 가지 모양을 모두 익혔다."],
 ["hidekeeper","숨은 종지기","결말 뒤, 굴 속 숨은 종지기의 종을 끝까지 들었다."],
+["rhythmS","한 곡의 박자","박자 겨루기에서 S 등급을 받았다."],
 ["dawn","새벽을 연 손","종을 울린 결말을 보았다."],
 ["dusk","저녁을 지킨 손","종을 그대로 둔 결말을 보았다."],
 ["rush","종소리 시험","종소리 시험을 끝까지 버텼다."],
@@ -25362,6 +25366,7 @@ case "bosses4": return bossIds().filter(function(i){return x.beast[i]>0;}).lengt
 case "bossesAll": return bossIds().every(function(i){return x.beast[i]>0;});
 case "noteAll": return NOTES.every(function(n){return !!f[n[0]];});
 case "hidekeeper": return !!f.pgDone;
+case "rhythmS": return !!f.rhyS;
 case "dawn": return !!x.ends.dawn;
 case "dusk": return !!x.ends.dusk;
 case "rush": return !!x.rushClear;
@@ -26126,7 +26131,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   npcsHere=function(){
     const list=_npc24.apply(this,arguments)||[];
     if((stage()===4||st._pgOut)&&st.mapId===KEEPER_SPOT.map&&!list.some(function(n){ return n&&n.id==="hidekeeper"; }))
-      return list.concat([{id:"hidekeeper",x:KEEPER_SPOT.x,y:KEEPER_SPOT.y,dir:"up",spr:"keeper",name:"숨은 종지기"}]);
+      return list.concat([{id:"hidekeeper",x:KEEPER_SPOT.x,y:KEEPER_SPOT.y,dir:"down",spr:"hidekeeper",name:"숨은 종지기"}]);
     return list;
   };
   const _fw24=finishWin;
@@ -26167,12 +26172,387 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     if(s>=0&&s<=4) return GOALS[s];
     return _goal24.apply(this,arguments);
   };
+  // 저장: 참인 깃발만 싣는다 (v25에서 고침 — v24는 저장에 싣지 않아 다시 열면 처음 단계로 돌아갔다)
+  const PG_FLAGS=["pg1","pg2","pg3","pg4","pgDone"];
+  const _snap24=snapshot;
+  snapshot=function(){
+    const d=_snap24.apply(this,arguments);
+    d.flags=d.flags||{};
+    PG_FLAGS.forEach(function(k){ if(st.flags&&st.flags[k]) d.flags[k]=true; });
+    return d;
+  };
   if(window.__RPG){
     window.__RPG.goalText=goalText;
     window.__RPG.pg={stage:stage,keeper:KEEPER_SPOT,goals:GOALS};
   }
 })();
 /* ===== v24 END ===== */
+/* ===== v25 START: 숨은 종지기 모습 · 종각 곁 작은 종 · 박자 겨루기 (tools/v25/v25_section.js → inject_v25.py) ===== */
+(function(){
+  const say=function(){ try{ if(typeof syncAccessibleStatus==="function") syncAccessibleStatus(); }catch(e){} };
+  const beep=function(k){ try{ audio.sfx[k](); }catch(e){} };
+
+  /* --- 1. 숨은 종지기 그림: 걷기·초상(spr_hidekeeper 첫 줄)과 작은 종 받침대(둘째 줄)를 공용 그림판 아래에 붙인다 --- */
+  const SHEET_Y=700;
+  (function(){
+    const W8=sharedSpriteMeta.walkSize||[40,56];
+    ["down","up","left","right"].forEach(function(d,col){
+      for(let f=0;f<2;f++){
+        sharedSpriteMeta.walk["hidekeeper_"+d+"_"+f]=[(col*2+f)*W8[0],SHEET_Y,W8[0],W8[1]];
+        sharedSpriteMeta.walk["smallbell_"+d+"_"+f]=[(col*2+f)*W8[0],SHEET_Y+56,W8[0],W8[1]];
+      }
+    });
+    sharedSpriteMeta.port.hidekeeper=[320,SHEET_Y,64,80];
+    const extra=new Image();
+    let done=false;
+    function compose(){
+      if(done||!extra.naturalWidth||!sharedSpriteImage.naturalWidth) return;
+      if(sharedSpriteImage.naturalHeight>SHEET_Y){ done=true; return; }
+      done=true;
+      try{
+        const c=document.createElement("canvas");
+        c.width=sharedSpriteImage.naturalWidth; c.height=SHEET_Y+extra.naturalHeight;
+        const g=c.getContext("2d");
+        g.drawImage(sharedSpriteImage,0,0);
+        g.drawImage(extra,0,SHEET_Y);
+        sharedSpriteImage.src=c.toDataURL("image/png");
+      }catch(e){}
+    }
+    const prevLoad=sharedSpriteImage.onload;
+    sharedSpriteImage.onload=function(){ if(prevLoad) prevLoad.apply(this,arguments); compose(); };
+    extra.onload=compose;
+    extra.src=SBJ_ASSET("spr_hidekeeper");
+    if(sharedSpriteImage.complete&&sharedSpriteImage.naturalWidth) compose();
+    // 전투 그림
+    window.__MON_EXTRA=window.__MON_EXTRA||{}; window.__MON_SIZE=window.__MON_SIZE||{};
+    window.__MON_SIZE.hidekeeper=[82,118];
+    const mon=new Image(); mon.onload=function(){ window.__MON_EXTRA.hidekeeper=mon; }; mon.src=SBJ_ASSET("mon_hidekeeper");
+  })();
+
+  /* --- 2. 결말 뒤: 종각 곁 작은 종 (pgDone 뒤 물결목) --- */
+  const BELL_SPOT={map:"town",x:21,y:14};
+  const BELL_LINES=["작은 종이 맑게 운다. 숨은 종지기가 놓고 간 아침 소리다.","하늬: 이제 땅 밑이 아니라, 여기서 울리네."];
+  const _npc25=npcsHere;
+  npcsHere=function(){
+    const list=_npc25.apply(this,arguments)||[];
+    const f=st.flags||{};
+    if(f.pgDone&&st.mapId===BELL_SPOT.map&&!list.some(function(n){ return n&&n.id==="smallbell"; }))
+      return list.concat([{id:"smallbell",x:BELL_SPOT.x,y:BELL_SPOT.y,dir:"down",spr:"smallbell",name:"작은 종"}]);
+    return list;
+  };
+  const _int25=interact;
+  interact=function(){
+    if(st.mode==="play"&&(st.flags||{}).pgDone&&st.mapId===BELL_SPOT.map){
+      const d=DIRS[st.dir]||[0,1], n=npcAt(st.x+d[0],st.y+d[1]);
+      if(n&&n.id==="smallbell"){
+        beep("bell");
+        startDialog(BELL_LINES.slice(),function(){
+          openFieldChoice("작은 종",["숨은 종지기의 노래 듣기","그만 듣기"],function(i){
+            st.mode="play";
+            if(i===0){ try{ audio.gesture(); audio.setSong("hidden"); }catch(e){} toast("숨은 종지기의 노래가 흐른다.",80); }
+            else { try{ musicForMap(); }catch(e){} }
+            say();
+          },function(){ st.mode="play"; },["자리를 옮기면 원래 음악으로."]);
+          say();
+        });
+        return;
+      }
+    }
+    return _int25.apply(this,arguments);
+  };
+
+  /* --- 3. 박자 겨루기: 연습 바위 앞에서 한 곡(30–40초) 박자에 점수를 매긴다 --- */
+  // 이야기 진행·전투 균형에는 아무 영향이 없다 (연습 전투: 경험치 0, 체력·깃발 되돌림, 도감·승리 수 안 셈).
+  const BEST_KEY="saebyeokjong_rhythm_best";
+  function loadBest(){ try{ const o=JSON.parse(localStorage.getItem(BEST_KEY)||"{}"); return o&&typeof o==="object"&&!Array.isArray(o)?o:{}; }catch(e){ return {}; } }
+  function saveBest(o){ try{ localStorage.setItem(BEST_KEY,JSON.stringify(o)); }catch(e){} }
+  // 박자 묶음: 마디(4박)마다 [박, 종류, 길이]. h=길게, d=두 번, s=엇박, w=물결, p=갈림, c=응원, u=숨(누르지 않기).
+  const SETS=[
+    {id:"tap",name:"기본 박자",need:null,bars:[[[0],[1],[2],[3]],[[0],[2],[3]],[[0],[1],[2],[2.5],[3]],[[0],[1],[3]]]},
+    {id:"hold",name:"길게 누르기",need:"tutHold",bars:[[[0,"h",1.5],[2],[3]],[[0],[1],[2,"h",1.5]],[[0],[1,"h",1],[3]]]},
+    {id:"dbl",name:"두 번 누르기",need:"tutDouble",bars:[[[0,"d"],[2],[3]],[[0],[1],[2,"d"]],[[0],[1,"d"],[3]]]},
+    {id:"sync",name:"엇박 마름모",need:"tutSync",bars:[[[0],[1.5,"s"],[2],[3.5,"s"]],[[0],[1],[2.5,"s"]],[[0.5,"s"],[2],[3]]]},
+    {id:"wave",name:"물결",need:"tutWave",bars:[[[0],[1,"w"],[2],[3]],[[0,"w"],[2],[3,"w"]],[[0],[1],[2.5,"w"],[3]]]},
+    {id:"split",name:"갈림",need:"tutSplit",bars:[[[0,"p"],[1],[2,"p"],[3]],[[0],[1.5,"p"],[2],[3]],[[0],[1,"p"],[3,"p"]]]},
+    {id:"cheer",name:"응원",need:"tutCheer",bars:[[[0],[1,"c"],[2],[3]],[[0,"c"],[2],[3]],[[0],[1],[2,"c"],[3]]]},
+    {id:"hush",name:"숨",need:"_hush",bars:[[[0],[1],[2,"u"],[3]],[[0],[1,"u"],[2],[3]],[[0,"u"],[1],[3]]]},
+    {id:"mix",name:"모두 섞기",need:"_mix",bars:null}
+  ];
+  const TYP={h:"hold",d:"dbl",s:"sync",w:"wave",p:"split",c:"cheer",u:"hush"};
+  const WAVE_COL="#7fe3e6", SPLIT_COL="#f2a0d0", HUSH_COL="#6a7380";
+  const CHEER_TAG=[{s:"등불",c:"#ffd9a0"},{s:"그물",c:"#a0e0b0"},{s:"돌",c:"#c0b0ff"},{s:"성벽",c:"#e8c86a"}];
+  const GRADES=[["S",0.95],["A",0.85],["B",0.7],["C",0.5],["D",0]];
+  function hushUnlocked(){ const f=st.flags||{}, x=st.x8||{}; return !!(f.ch2end||f.ch2boss||f.tutHush||(x.beast&&x.beast.echo)); }
+  function unlocked(set){
+    const f=st.flags||{};
+    if(!set.need) return true;
+    if(set.need==="_hush") return hushUnlocked();
+    if(set.need==="_mix") return SETS.filter(function(s){ return s.need&&s.need!=="_mix"&&unlocked(s); }).length>=2;
+    return !!f[set.need];
+  }
+  function chartBars(set){
+    if(set.id!=="mix") return set.bars;
+    const out=[];
+    SETS.forEach(function(s){ if(s.bars&&s.id!=="tap"&&unlocked(s)) out.push.apply(out,s.bars); });
+    return out;
+  }
+  // 한 곡: 들어가는 두 마디(기본) + 묶음 마디를 돌아가며 + 마무리 마디. 보통 14마디(96bpm, 35초), 쉬움 12마디(80bpm, 36초).
+  function buildChart(set,easy){
+    const bars=chartBars(set), total=easy?12:14, out=[];
+    const intro=SETS[0].bars;
+    const endBar=unlocked({need:"tutHold"})?[[0],[1],[2,"h",1]]:[[0],[1],[2],[3]];
+    for(let b=0;b<total;b++){
+      let bar;
+      if(b<2) bar=intro[b];
+      else if(b===total-1) bar=endBar;
+      else bar=bars[(b-2)%bars.length];
+      bar.forEach(function(n){
+        if(easy&&n[0]%1!==0&&n[1]!=="s") return;       // 쉬움: 반박 일반 구슬은 뺀다
+        out.push({o:b*4+n[0],typ:TYP[n[1]]||undefined,len:n[2]||0});
+      });
+    }
+    return out;
+  }
+  function chartKey(set,easy){ return set.id+":"+(easy?"easy":"normal"); }
+  function gradeOf(acc){ for(const g of GRADES) if(acc>=g[1]) return g[0]; return "D"; }
+  function bestLabel(set){
+    const r=loadBest()[chartKey(set,!!st.easy)];
+    return r?" · 최고 "+r.grade:"";
+  }
+  let lastSet=null;
+  const CHART_VIS=6, CHART_TOP=114, CHART_STEP=16, CHART_ROW_H=14;
+  function chartDetails(list){
+    const locked=SETS.length-list.length;
+    return [
+      "한 곡 박자를 맞춰 점수를 받는다.",
+      "이야기와 싸움에는 영향이 없다.",
+      locked?"못 만난 박자가 "+locked+"가지 남아 있다.":"모든 박자가 열렸다."
+    ];
+  }
+  function openChartSelect(back){
+    const list=SETS.filter(unlocked);
+    const opts=list.map(function(s){ return s.name+bestLabel(s); }).concat(["돌아가기"]);
+    st.mode="menu";
+    st.menu={kind:"x25chart",idx:0,scroll:0,opts:opts,list:list,back:back,title:"박자 겨루기 · "+(st.easy?"쉬움":"보통"),details:chartDetails(list)};
+    if(lastSet){ const k=list.indexOf(lastSet); if(k>=0) st.menu.idx=k; }
+    ensureChartScroll(st.menu);
+    say();
+  }
+  function ensureChartScroll(m){
+    if(!m||m.kind!=="x25chart") return;
+    const vis=Math.min(CHART_VIS,m.opts.length);
+    if(m.scroll==null) m.scroll=0;
+    if(m.idx<m.scroll) m.scroll=m.idx;
+    if(m.idx>=m.scroll+vis) m.scroll=m.idx-vis+1;
+    const max=Math.max(0,m.opts.length-vis);
+    if(m.scroll>max) m.scroll=max;
+    if(m.scroll<0) m.scroll=0;
+  }
+  function selectChartPoint(m,p){
+    if(!m||m.kind!=="x25chart") return false;
+    const vis=Math.min(CHART_VIS,m.opts.length), scroll=m.scroll||0;
+    const offset=p.y-CHART_TOP;
+    if(p.x<22||p.x>=170||offset<0||offset>=vis*CHART_STEP||offset%CHART_STEP>=CHART_ROW_H) return false;
+    const idx=scroll+Math.floor(offset/CHART_STEP);
+    if(idx<0||idx>=m.opts.length) return false;
+    if(idx!==m.idx){ m.idx=idx; ensureChartScroll(m); beep("menu"); say(); }
+    return true;
+  }
+  function pickChart(m){
+    if(m.idx>=(m.list||[]).length){ const back=m.back; st.menu=null; if(back) back(); else st.mode="play"; say(); return; }
+    startChart(m.list[m.idx]);
+  }
+  function drawChartMenu(m){
+    const opts=m.opts||[], vis=Math.min(CHART_VIS,opts.length), scroll=m.scroll||0;
+    const details=m.details||[], after=CHART_TOP+vis*CHART_STEP;
+    const moreUp=scroll>0, moreDn=scroll+vis<opts.length;
+    const boxH=after+details.length*12+22-88;
+    win(16,88,160,boxH);
+    text(m.title||"박자 겨루기",26,98,(COL&&COL.gold)||"#e8c86a",10);
+    if(moreUp) text("▲",168,108,(COL&&COL.dim)||"#b8c0d4",8,"right");
+    if(moreDn) text("▼",168,after-2,(COL&&COL.dim)||"#b8c0d4",8,"right");
+    for(let i=0;i<vis;i++){
+      const idx=scroll+i, o=opts[idx], row=CHART_TOP+i*CHART_STEP, y=row+2;
+      if(idx===m.idx&&typeof highlightBar==="function") highlightBar(22,row,148,CHART_ROW_H);
+      text((idx===m.idx?"▶ ":"  ")+o,26,y,idx===m.idx?((COL&&COL.gold)||"#e8c86a"):((COL&&COL.tx)||"#f4efe0"),8);
+    }
+    details.forEach(function(line,i){ text(line,26,after+6+i*12,(COL&&COL.tx)||"#f4efe0",8); });
+    text("위아래 이동 · A 시작 · B 돌아가기",96,after+8+details.length*12,(COL&&COL.dim)||"#b8c0d4",8,"center");
+  }
+  function chartSR(m){
+    const opts=m.opts||[], n=opts.length, cur=opts[m.idx]||"";
+    const more=((m.scroll||0)>0?"위에 더 있음, ":"")+((m.scroll||0)+Math.min(CHART_VIS,n)<n?"아래에 더 있음, ":"");
+    return (m.title||"박자 겨루기")+", "+cur+", "+((m.idx||0)+1)+" / "+n+", "+(m.details||[]).join(", ")+", "+more+"항목 터치 또는 위아래로 고르기, A 시작, B 돌아가기";
+  }
+  const BPM={normal:96,easy:80};
+  const _bpm25=rhyBpm;
+  rhyBpm=function(){
+    if(st.battle&&st.battle._x25) return st.easy?BPM.easy:BPM.normal;
+    return _bpm25.apply(this,arguments);
+  };
+  function startChart(set){
+    lastSet=set;
+    if(!window.__RPG||!window.__RPG.startPractice) return;
+    window.__RPG.startPractice("tap");
+    const b=st.battle;
+    if(!b) return;
+    b._x25={set:set.id,name:set.name,easy:!!st.easy};
+    if(b.enemies&&b.enemies[0]) b.enemies[0].name="박자 겨루기";
+    b.phase="beats";
+    RHY.actor=Math.max(0,rhyNextAlive(0));
+    rhyStartPhrase(st.party[RHY.actor],"attack",false);
+    const tpl=RHY.notes[0], beat=rhyBeat();
+    RHY.notes=buildChart(set,!!st.easy).map(function(n,i){
+      const note={...tpl,i,judged:null,hitAt:tpl.hitAt+n.o*beat,typ:undefined,kind:tpl.kind,color:tpl.color,hush:false,wave:false,split:0,cheer:undefined};
+      if(n.typ==="hold"){ note.typ="hold"; note.holdDur=n.len*beat*0.8; }
+      else if(n.typ==="dbl"){ note.typ="dbl"; note._taps=0; }
+      else if(n.typ==="sync"){ note.typ="sync"; }
+      else if(n.typ==="wave"){ note.wave=true; note.waveDir=i%2?-1:1; note.color=WAVE_COL; }
+      else if(n.typ==="split"){ note.split=i%2?-1:1; note.color=SPLIT_COL; }
+      else if(n.typ==="cheer"){ const h=CHEER_TAG[i%CHEER_TAG.length]; note.cheer=h.s; note.cheerCol=h.c; note.color=h.c; note.cheerAuto=!!st.easy; }
+      else if(n.typ==="hush"){ note.hush=true; note.kind="hush"; note.color=HUSH_COL; }
+      return note;
+    });
+    b._x25.total=RHY.notes.length;
+    b.msg=set.name+" · 박자 겨루기 · B 그만두기";
+    try{ audio.setSong(set.id==="mix"?"dawn":set.id==="sync"?"fork":set.id==="hold"?"reed":"battle"); }catch(e){}
+    say();
+  }
+  function chartResult(){
+    const notes=RHY.notes.slice().sort(function(a,b){ return a.hitAt-b.hitAt; });
+    let perfect=0,good=0,miss=0,run=0,maxCombo=0;
+    notes.forEach(function(n){
+      // 숨은 누르지 않아 rest가 정확. 응원을 놓쳐 rest가 되면 겨루기에선 놓침으로 센다.
+      if(n.hush){ if(n.judged==="rest"){ perfect++; run++; } else { miss++; run=0; } }
+      else if(n.judged==="perfect"){ perfect++; run++; }
+      else if(n.judged==="good"){ good++; run++; }
+      else { miss++; run=0; }
+      if(run>maxCombo) maxCombo=run;
+    });
+    const total=notes.length||1;
+    const acc=(perfect+good*0.6)/total;
+    const score=Math.round(acc*1000)/10;
+    return {perfect,good,miss,maxCombo,total,score,grade:gradeOf(acc)};
+  }
+  function restorePractice(b){
+    const sv=b&&b._pracSave;
+    if(sv){
+      st.party.forEach(function(p,i){ if(sv.party[i]){ p.hp=sv.party[i].hp; p.mp=sv.party[i].mp; } });
+      Object.keys(sv.flags||{}).forEach(function(k){ st.flags[k]=sv.flags[k]; });
+    }
+    st.battle=null; RHY.phase="idle"; RHY.tutStep=0;
+    try{ musicForMap(); }catch(e){}
+  }
+  const _rp25=rhyResolveParty;
+  rhyResolveParty=function(){
+    const b=st.battle;
+    if(b&&b._x25){
+      const info=b._x25, r=chartResult();
+      restorePractice(b);
+      const set=SETS.find(function(s){ return s.id===info.set; })||SETS[0];
+      const key=chartKey(set,info.easy), best=loadBest(), old=best[key];
+      const isNew=!old||r.score>old.score;
+      if(isNew){ best[key]={score:r.score,grade:r.grade,combo:r.maxCombo,perfect:r.perfect,good:r.good,miss:r.miss}; saveBest(best); }
+      else if(r.maxCombo>(old.combo||0)){ old.combo=r.maxCombo; saveBest(best); }
+      if(r.grade==="S") st.flags.rhyS=true;
+      beep(r.grade==="S"||r.grade==="A"?"cheer":"menu");
+      showResult(set,r,isNew,best[key]);
+      return;
+    }
+    return _rp25.apply(this,arguments);
+  };
+  function showResult(set,r,isNew,best){
+    openFieldChoice("박자 겨루기 · "+set.name,["다시 하기","다른 박자 고르기","마치기"],function(i){
+      if(i===0) startChart(set);
+      else if(i===1) openChartSelect(function(){ st.mode="play"; st.menu=null; });
+      else { st.mode="play"; toast("박자 겨루기를 마쳤다.",65); }
+      say();
+    },function(){ st.mode="play"; },[
+      "정확 "+r.perfect+" · 좋음 "+r.good+" · 놓침 "+r.miss,
+      "가장 긴 이음 "+r.maxCombo+" · 점수 "+r.score+"점",
+      "등급 "+r.grade+(isNew?" · 새 최고 기록!":" · 최고 "+best.grade+" "+best.score+"점")
+    ]);
+    st.menu.x25=r;
+    say();
+  }
+  // 박자 연습 목록에 「박자 겨루기」를 더한다 (모든 장에서, 「돌아가기」 바로 앞)
+  function addOpt(m){
+    if(!m||m.kind!=="practice"||!m.opts) return;
+    if(m.opts.indexOf("박자 겨루기")>=0) return;
+    const at=m.opts.indexOf("돌아가기");
+    m.opts.splice(at<0?m.opts.length:at,0,"박자 겨루기");
+  }
+  const _um25=updateMenu;
+  updateMenu=function(){
+    const m=st.menu;
+    addOpt(m);
+    if(m&&m.kind==="x25chart"){
+      const n=(m.opts||[]).length||1;
+      if(tapped("up")){ m.idx=(m.idx+n-1)%n; ensureChartScroll(m); beep("menu"); say(); }
+      if(tapped("down")){ m.idx=(m.idx+1)%n; ensureChartScroll(m); beep("menu"); say(); }
+      if(tapped("b")){ const back=m.back; st.menu=null; if(back) back(); else st.mode="play"; beep("cancel"); say(); return; }
+      if(tapped("a")){ beep("menu"); pickChart(m); return; }
+      return;
+    }
+    if(m&&m.kind==="practice"&&just.a&&m.opts[m.idx]==="박자 겨루기"){
+      tapped("a"); beep("menu");
+      openChartSelect(function(){ st.mode="play"; st.menu=null; say(); });
+      return;
+    }
+    const r=_um25.apply(this,arguments);
+    addOpt(st.menu);
+    return r;
+  };
+  const _dm25=drawMenu;
+  drawMenu=function(){
+    addOpt(st.menu);
+    if(st.menu&&st.menu.kind==="x25chart"){ drawChartMenu(st.menu); return; }
+    return _dm25.apply(this,arguments);
+  };
+  const _ams25=typeof accessibleMenuStatus==="function"?accessibleMenuStatus:null;
+  if(_ams25){
+    accessibleMenuStatus=function(){
+      if(st.menu&&st.menu.kind==="x25chart") return chartSR(st.menu);
+      return _ams25.apply(this,arguments);
+    };
+  }
+  // 터치: 캡처 단계에서 겨루기 목록을 골라, 본문의 fieldChoice 처리보다 먼저 받는다.
+  setTimeout(function(){
+    const cv=window.__RPG&&window.__RPG.canvas;
+    if(!cv||cv.__x25tap) return; cv.__x25tap=true;
+    cv.addEventListener("pointerdown",function(e){
+      const m=st.menu;
+      if(st.mode!=="menu"||!m||m.kind!=="x25chart") return;
+      if(!e.isPrimary||e.button!==0) return;
+      const r=cv.getBoundingClientRect();
+      const p={x:(e.clientX-r.left)*W/Math.max(1,r.width),y:(e.clientY-r.top)*H/Math.max(1,r.height)};
+      if(selectChartPoint(m,p)) e.preventDefault();
+    },true);
+  },0);
+  // 박자 겨루기 중 B: 기록 없이 그만두고 박자 연습 목록으로
+  const _upd25=update;
+  update=function(){
+    const b=st.battle;
+    if(b&&b._x25&&st.mode==="battle"&&just.b){
+      tapped("b"); restorePractice(b); st.mode="play"; toast("박자 겨루기를 그만두었다.",65);
+      openChartSelect(function(){ st.mode="play"; st.menu=null; say(); });
+      return;
+    }
+    return _upd25.apply(this,arguments);
+  };
+  const _snap25=snapshot;
+  snapshot=function(){
+    const d=_snap25.apply(this,arguments);
+    d.flags=d.flags||{};
+    if(st.flags&&st.flags.rhyS) d.flags.rhyS=true;
+    return d;
+  };
+  if(window.__RPG){
+    window.__RPG.x25={sets:SETS,buildChart:buildChart,chartResult:chartResult,startChart:function(id){ startChart(SETS.find(function(s){ return s.id===id; })||SETS[0]); },
+      openChartSelect:openChartSelect,best:loadBest,unlocked:function(){ return SETS.filter(unlocked).map(function(s){ return s.id; }); },bellSpot:BELL_SPOT};
+  }
+})();
+/* ===== v25 END ===== */
 
 })();
 })();
