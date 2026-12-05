@@ -1845,7 +1845,7 @@ function useBagItem(id, target){
 function bagMenu(index=0){
   const list=bagList();
   return {kind:"items", idx:Math.min(index,Math.max(0,list.length-1)),
-    opts:list.map(x=>ITEMS[x.id].name+"  ×"+x.n), list, backIdx:0};
+    opts:list.map(function(x){ const it=ITEMS[x.id]; const req=it&&(it.request||/^reqitem/.test(x.id)); return it.name+(req?"  의뢰":"  ×"+x.n); }), list, backIdx:0};
 }
 function magicMenu(who,index=0){
   const opts=st.party[who].spells.map(id=>SPELLS[id].name+"  "+SPELLS[id].mp);
@@ -6554,8 +6554,10 @@ window.__drawLanternLane = function(ctx, opt){
     const nowX=lx-28;
     const cue=showNow?"지금!":opt.preparation;
     const replyCue=cue&&next?.replyProgress;
-    const cueW=(!replyCue&&cue)?Math.ceil(window.__RPG.measurePx(cue,9))*2+12:0;
-    const headerLabMax=((nowX-cueW-8)-(L.x+12))/2; // 논리 픽셀: 왼쪽 안내가 준비 글과 닿지 않게
+    const cueTextW=(!replyCue&&cue)?window.__RPG.measurePx(cue,9):0;
+    const cueW=cueTextW?Math.ceil(cueTextW)*2+12:0;
+    // v36: 왼쪽 안내와 「준비」 글 사이에 논리 8px 이상의 빈 자리를 남기고, 모자라면 안내를 …로 더 일찍 줄인다
+    const headerLabMax=cueTextW?((nowX/2-cueTextW-8)-(L.x+12)/2):((L.w-24)/2-34);
     if(headJudge){
       let lab=popOn?pop.s:rhyJudgeLabel(lastJudge,opt.lastJudgeDetail,true);
       const hint=fieldTrial()&&opt.showNow&&next&&!rhyRestNote(next)?"":offbeatTimingHint()||liveTimingHint();
@@ -8657,18 +8659,21 @@ function chapterFiveObjective(gateOpen, found, mapId, bossDefeated){
       text("도구", 24, 38, COL.gold, 11);
       list.forEach(function(item,i){
         const it=ITEMS[item.id], y=top+2+i*step;
-        const usable=it&&st.party.some(function(p){ return needsRecovery(it,p); });
+        const req=!!(it&&(it.request||/^reqitem/.test(item.id)));
+        const usable=!req&&it&&st.party.some(function(p){ return needsRecovery(it,p); });
         if(i===m.idx){ highlightBar(left,y-2,width,height); drawCursor(18,y); }
-        text(it.name, 32, y, i===m.idx?(usable?COL.gold:COL.hpLo):(usable?COL.tx:COL.dim), 11);
-        text("×"+item.n, 166, y, usable?COL.num:COL.dim, 9, "right");
+        text(it.name, 32, y, i===m.idx?(req||usable?COL.gold:COL.hpLo):(req?COL.tx:(usable?COL.tx:COL.dim)), 11);
+        if(req) text("의뢰", 166, y, i===m.idx?COL.gold2:COL.dim, 8, "right");
+        else text("×"+item.n, 166, y, usable?COL.num:COL.dim, 9, "right");
       });
       const item=list[m.idx], it=item&&ITEMS[item.id];
-      const usable=it&&st.party.some(function(p){ return needsRecovery(it,p); });
+      const req=!!(it&&(it.request||(item&&/^reqitem/.test(item.id))));
+      const usable=!req&&it&&st.party.some(function(p){ return needsRecovery(it,p); });
       const dy=78+n*18;
       const lines=wrapPx(it?it.desc:"", wrapMax(16,160,16), 11).slice(0,3);
       win(16, dy, 160, 48+lines.length*14);
       lines.forEach(function(line,i){ text(line,24,dy+7+i*14,COL.tx,11); });
-      text(usable?"터치/방향 · A 선택 · B 뒤로":"회복 불필요  ·  B 뒤로", 24, dy+30+lines.length*14, usable?COL.dim:COL.hpLo, 9);
+      text(req?"맡아 둔 물건  ·  B 뒤로":usable?"터치/방향 · A 선택 · B 뒤로":"회복 불필요  ·  B 뒤로", 24, dy+30+lines.length*14, req||usable?COL.dim:COL.hpLo, 9);
       return;
     }
     if(m && m.kind==="magicList"){
@@ -21390,7 +21395,16 @@ const y=48+i*step;
 if(i===m.idx){hbar(14,y-2,164,15);drawCursor(12,y);}
 const parts=String(o).split("  ");
 text(parts[0],28,y,i===m.idx?GOLD():TX(),10);
-if(parts[1])text(parts[1],174,y+1,i===m.idx?GOLD():NUM(),parts[1].length>6?8:10,"right");
+if(parts[1]){
+const col=i===m.idx?GOLD():NUM();
+if((i===1||i===2)&&window.__RPG&&window.__RPG.measurePx){
+const pw=window.__RPG.measurePx(parts[1],10);
+const pipR=158,pipL=pipR-pw;
+text("◀",pipL-4,y+1,i===m.idx?GOLD():DIM(),8,"right");
+text(parts[1],pipR,y+1,col,10,"right");
+text("▶",174,y+1,i===m.idx?GOLD():DIM(),8,"right");
+}else text(parts[1],174,y+1,col,parts[1].length>6?8:10,"right");
+}
 });
 const y2=48+n*step+4;
 text((m.idx===3&&window.__SBJ_NG&&window.__SBJ_NG.diffHelp)?window.__SBJ_NG.diffHelp():(SET_HELP[m.idx]||""),18,y2,DIM(),8);
@@ -27837,8 +27851,10 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
 /* ===== v30 END ===== */
 /* ===== v31 START: 부탁 물건(도구 칸) (tools/v31/v31_section.js → inject_v31.py) ===== */
 (function(){
-  // 작은 부탁으로 지금 들고 있는 물건을 도구 칸에 「부탁 물건 · …」로 보여 준다. 가방(st.bag)에는 넣지 않으므로 저장은 그대로다.
+  // 작은 부탁으로 지금 들고 있는 물건을 도구 칸에 보여 준다. 가방(st.bag)에는 넣지 않으므로 저장은 그대로다.
+  // v36: 줄 이름 옆에 「의뢰」 표시, 고르면 전할 사람과 가는 곳(깃발에 따라), 쓰기/버리기는 정중히 거절.
   const RQ=window.__SBJ_REQ; if(!RQ||!RQ.list) return;
+  const DEST_TOWN={widow:"메아리터",reedkid:"갈숲나루"};
   function carried(){
     return RQ.list.filter(function(r){
       if(!r.item) return false;
@@ -27846,44 +27862,64 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
       return r.type==="deliver"?s===1:s===2;
     });
   }
-  function nameOf(r){
-    const full="부탁 물건 · "+r.item, m=window.__RPG&&window.__RPG.measurePx;
-    if(!m||m(full,11)<=122) return full;
-    let s=full; while(s.length>8&&m(s+"…",11)>122) s=s.slice(0,-1);
-    return s+"…";
+  function josaEu(word){
+    const c=String(word).charCodeAt(String(word).length-1);
+    if(c>=0xAC00&&c<=0xD7A3) return word+((c-0xAC00)%28?"을":"를");
+    return word+"을";
   }
+  function destOf(r){
+    if(r.type==="deliver") return {who:r.targetName,where:DEST_TOWN[r.target]||r.town};
+    return {who:r.name,where:r.town};
+  }
+  function descOf(r){
+    const d=destOf(r);
+    return josaEu(r.item)+" 맡아 들고 있다.\n전할 사람 · "+d.who+"\n가는 곳 · "+d.where;
+  }
+  function nameOf(r){ return r.item; }
   const _bag31=bagList;
   bagList=function(){
     const a=_bag31.apply(this,arguments);
     try{
       carried().forEach(function(r){
         const id="reqitem"+r.n;
-        ITEMS[id]={id:id,name:nameOf(r),desc:RQ.goal(r)+".",kind:"key"};
+        ITEMS[id]={id:id,name:nameOf(r),desc:descOf(r),kind:"key",request:true};
         a.push({id:id,n:1});
       });
     }catch(e){}
     return a;
   };
-  // 부탁 물건에서 A를 누르면 「이야기 도중의 물건」 대신 부탁 안내를 보여 준다.
+  function isReq(it){ return it&&(/^reqitem\d/.test(it.id)||it.request); }
+  // 쓰기·버리기를 정중히 거절한다(창은 닫지 않음).
+  const REFUSE="맡아 둔 물건이라 버릴 수 없어";
   const _um31=updateMenu;
   updateMenu=function(){
     try{
       const m=st.menu;
       if(m&&m.kind==="items"&&just.a){
         const it=m.list&&m.list[m.idx];
-        if(it&&/^reqitem\d/.test(it.id)){ just.a=0; toast("부탁 도중의 물건이다. 부탁한 이에게 전하자.",90); try{ audio.sfx.cancel(); }catch(e){} return; }
+        if(isReq(it)){ just.a=0; toast(REFUSE,90); try{ audio.sfx.cancel(); }catch(e){} return; }
       }
     }catch(e){}
     return _um31.apply(this,arguments);
   };
-  RQ.carried=function(){ return carried().map(function(r){ return {n:r.n,item:r.item,name:nameOf(r)}; }); };
+  const _use31=typeof useBagItem==="function"?useBagItem:null;
+  if(_use31){
+    useBagItem=function(id,target){
+      const it=ITEMS[id];
+      if(isReq(it)||(id&&/^reqitem\d/.test(id))){ toast(REFUSE,90); try{ audio.sfx.cancel(); }catch(e){} return false; }
+      return _use31.apply(this,arguments);
+    };
+  }
+  RQ.carried=function(){ return carried().map(function(r){ return {n:r.n,item:r.item,name:nameOf(r),desc:descOf(r),dest:destOf(r)}; }); };
+  RQ.isItem=function(id){ return !!(id&&/^reqitem\d/.test(id)); };
+  RQ.refuse=REFUSE;
 })();
 /* ===== v31 END ===== */
 /* ===== v33 START: 길잡이 「다음에 뭘 해야 할까?」 · 의견 보내기 정보 (tools/v33/v33_section.js → inject_v33.py) ===== */
 (function(){
   const NAV=window.__SBJ_NAV, RQ=window.__SBJ_REQ;
   if(!NAV||!window.__RPG) return;
-  const BUILD="v35", SW_NAME="saebyeokjong-pwa-v35";
+  const BUILD="v36", SW_NAME="saebyeokjong-pwa-v36";
 
   /* ---------- 길잡이: 목표 글(goalText)에서 말투와 갈 곳을 고른다 ----------
      goalText가 진행 깃발을 읽어 만든 글을 기준으로 삼으므로, 목표 글이 바뀌어도 오래된 안내가 남지 않는다.
