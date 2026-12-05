@@ -4007,6 +4007,22 @@ function rhyBpm(){
 }
 function rhyBeat(){ return 60/rhyBpm(); }
 function rhyTravel(){ return (RHY.tutStep===2||RHY.tutStep===3)?2.4:(st.easy?2.15:1.7); }
+// v29: 「끊음」·난이도 글자. 장소 이름 띠(왼쪽 36~156)와 겹치지 않게 난이도는 오른쪽 끝에 맞춘다(전투 화면만 왼쪽).
+function hudChipInfo(){
+  const n=window.__SBJ_NG;
+  if(n&&n.chip) return n.chip();
+  return st.easy?{t:"쉬움",c:"rgba(255,230,150,.92)"}:null;
+}
+function hudChips(y,left){
+  const mw=function(s){ try{ return window.__RPG.measurePx(s,9); }catch(e){ return s.length*9; } };
+  const back=function(x,w){ rr(x-3,y-1,w+6,11,"rgba(12,16,32,0.58)"); };
+  if(st.muted){ back(8,mw("끊음")); text("끊음", 8, y, "rgba(255,240,220,.9)", 9); }
+  const c=hudChipInfo();
+  if(!c) return;
+  const w=mw(c.t), x=left?(st.muted?36:8):186-w;
+  back(x,w);
+  text(c.t, x, y, c.c, 9);
+}
 function syncWindowPadding(){ return st.easy?0.06:0.04; }
 let _rhyCoarse=null;
 function rhyTouchDevice(){
@@ -5673,8 +5689,7 @@ function blitSharedSprite(name,dx,dy,opt){
     iconLantern(52, 18);
     gauge(64, 20, 78, 5, lead.mp/Math.max(1,lead.maxMp), "mp");
     text(lead.mp+"/"+lead.maxMp, 186, 18, COL.tx, 9, "right");
-    if(st.muted) text("끊음", 8, 36, "rgba(255,240,220,.8)", 9);
-    if(st.easy) text("쉬운", st.muted?36:8, 36, "rgba(255,230,150,.9)", 9); else if(st.ng&&st.ng.on&&st.ng.hard) text("어려움", st.muted?36:8, 36, "rgba(255,170,150,.92)", 9);
+    hudChips(36);
     if(st.locBanner>0){
       win(46, 38, 100, 22);
       text(st.locName, 96, 42, COL.gold, 11, "center");
@@ -7077,8 +7092,7 @@ window.__galmuriBlit=function(ctx,s,x,y,col,sz,al){
     iconLantern(52, 18);
     gauge(64, 20, 74, 5, lead.mp/Math.max(1,lead.maxMp), "mp");
     text(lead.mp+"/"+lead.maxMp, 180, 18, COL.tx, 9, "right");
-    if(st.muted) text("끊음", 8, 36, "rgba(255,240,220,.8)", 9);
-    if(st.easy) text("쉬운", st.muted?36:8, 36, "rgba(255,230,150,.9)", 9); else if(st.ng&&st.ng.on&&st.ng.hard) text("어려움", st.muted?36:8, 36, "rgba(255,170,150,.92)", 9);
+    hudChips(36,true);
     if(st.locBanner>0){
       win(46, 38, 100, 22);
       text(st.locName, 96, 42, COL.gold, 11, "center");
@@ -8441,8 +8455,7 @@ function chapterFiveObjective(gateOpen, found, mapId, bossDefeated){
     if(typeof iconLantern==="function") iconLantern(62, 19);
     gauge(74, 21, 70, 5, lead.mp/Math.max(1,lead.maxMp||1), "mp");
     text((lead.mp||0)+"/"+(lead.maxMp||0), 184, 19, COL.num, 9, "right");
-    if(st.muted) text("끊음", 8, 38, "rgba(255,240,220,.8)", 9);
-    if(st.easy) text("쉬운", st.muted?36:8, 38, "rgba(255,230,150,.9)", 9); else if(st.ng&&st.ng.on&&st.ng.hard) text("어려움", st.muted?36:8, 38, "rgba(255,170,150,.92)", 9);
+    hudChips(38);
     if(st.locBanner>0 && st.mode!=="dialog" && st.mode!=="battle"){
       const T=120, fade=16;
       const v=st.locBanner;
@@ -8757,7 +8770,8 @@ function updateChapterBrand(){
     f.ch4||f.ch4end?"4장 우리가 끈 종":
     f.ch3||f.ch3end?"3장 불리지 못한 이름":
     f.ch2||f.ch2end?"2장 안개 너머의 성":"1장 끝나지 않는 하루";
-  const label="<b>새벽종</b> · "+title;
+  const chip=hudChipInfo();
+  const label="<b>새벽종</b> · "+title+(chip?" · "+chip.t:"");
   const brand=document.getElementById("brand");
   if(brand&&brand.innerHTML!==label) brand.innerHTML=label;
 }
@@ -11657,7 +11671,7 @@ function wideChoiceLayout(m){
     const boxH=(hasPort?Math.max(58, 14+Math.max(n*14, 42)+12):Math.max(34, 10+n*14+16))+(next?10:0)+(warning?10:0);
     // v27: 위쪽 상자는 상태 표시줄(y 3~35)과 「끊음/쉬운」 글자 아래에 둔다. 말하는 사람과 하늬가 서 있는
     // 자리를 가리는 쪽은 피해서 위·아래 중 덜 가리는 쪽에 놓는다.
-    const topY=(st.muted||st.easy)?48:38;
+    const topY=(st.muted||hudChipInfo())?48:38;
     const focusY=focusScreenY();
     let atTop=focusY>H*0.40;
     try{
@@ -20824,7 +20838,7 @@ function pips(n){let s="";for(let i=0;i<4;i++)s+=i<n?"●":"○";return s;}
 function setOpts(){
 const motionOff=!!(window.__RPG&&window.__RPG.lessMotion&&window.__RPG.lessMotion());
 return["글 속도  "+SPEEDS[SET.text],"음악  "+pips(SET.mus),"효과음  "+pips(SET.sfx),
-"쉬운 모드  "+(st.easy?"켬":"끔"),"흔들림  "+(motionOff?"끔":"켬"),"진동  "+(SET.vib?"켬":"끔"),
+"난이도  "+((window.__SBJ_NG&&window.__SBJ_NG.diffName)?window.__SBJ_NG.diffName():(st.easy?"쉬움":"보통")),"흔들림  "+(motionOff?"끔":"켬"),"진동  "+(SET.vib?"켬":"끔"),
 "기록 백업  코드 백업·복원","돌아가기"];
 }
 function openSettings(idx){
@@ -20836,7 +20850,7 @@ function changeSet(i,dir){
 if(i===0){SET.text=(SET.text+(dir||1)+4)%4;}
 else if(i===1){SET.mus=Math.max(0,Math.min(4,SET.mus+(dir||0)));if(!dir)SET.mus=(SET.mus+1)%5;}
 else if(i===2){SET.sfx=Math.max(0,Math.min(4,SET.sfx+(dir||0)));if(!dir)SET.sfx=(SET.sfx+1)%5;}
-else if(i===3){if(typeof setEasy==="function")setEasy(!st.easy);}
+else if(i===3){if(window.__SBJ_NG&&window.__SBJ_NG.cycleDiff)window.__SBJ_NG.cycleDiff(dir||1);else if(typeof setEasy==="function")setEasy(!st.easy);}
 else if(i===4){if(window.__RPG&&window.__RPG.lessMotion)window.__RPG.lessMotion(!window.__RPG.lessMotion());}
 else if(i===5){SET.vib=!SET.vib;if(SET.vib)vib(15);}
 saveSet();
@@ -21156,7 +21170,7 @@ text(parts[0],28,y,i===m.idx?GOLD():TX(),10);
 if(parts[1])text(parts[1],174,y+1,i===m.idx?GOLD():NUM(),parts[1].length>6?8:10,"right");
 });
 const y2=48+n*step+4;
-text(SET_HELP[m.idx]||"",18,y2,DIM(),8);
+text((m.idx===3&&window.__SBJ_NG&&window.__SBJ_NG.diffHelp)?window.__SBJ_NG.diffHelp():(SET_HELP[m.idx]||""),18,y2,DIM(),8);
 text("◀▶ 바꾸기  ·  A 고르기  ·  B 뒤로",18,y2+14,DIM(),8);
 }
 function drawGuardAsk(m){
@@ -24888,10 +24902,31 @@ flags.ch5end&&!flags.ch5epilogue?"결말을 이어서 본다":goalText(flags,d.m
 titleCache={at:Date.now(),v:v};
 return v;
 }
-function summaryLines(v,continuing){
+function fitSummary(lines){
+const max=134,m=window.__RPG&&window.__RPG.measurePx;
+if(!m)return lines;
+const out=[];
+lines.forEach(function(line,i){
+const size=i===0?9:8;
+if(m(line,size)<=max){out.push(line);return;}
+const short=line.replace("하늬 수준 ","수준 ");
+if(m(short,size)<=max){out.push(short);return;}
+const parts=short.split(/\s*·\s*/).filter(Boolean);
+let row="";
+parts.forEach(function(pt){
+const next=row?row+" · "+pt:pt;
+if(row&&m(next,size)>max){out.push(row);row=pt;}else row=next;
+});
+if(row)out.push(row);
+});
+return out.slice(0,6);
+}
+function summaryLines(v,continuing,raw){
 if(!v)return[];
 const{ch,place}=continuing&&v.arrival?v.arrival:v;
-const a=[ch+"  ·  "+place+((window.__SBJ_NG&&window.__SBJ_NG.tag)?window.__SBJ_NG.tag():"")];
+const a=[ch+"  ·  "+place];
+const tg=(window.__SBJ_NG&&window.__SBJ_NG.tag)?window.__SBJ_NG.tag():"";
+if(tg)a.push(tg);
 const b=["하늬 수준 "+v.lv+(v.n>1?" 외 "+(v.n-1)+"명":"")];
 if(v.play)b.push(v.play);
 a.push(b.join("  ·  "));
@@ -24904,7 +24939,7 @@ if(v.delivery)favors.push("전할 안부 1건");
 if(v.replies)favors.push("받을 답례 "+v.replies+"건");
 if(favors.length)a.push(favors.join(" · "));
 }
-return a;
+return raw?a:fitSummary(a);
 }
 function titleOpts(){const a=st.hasSave?["새로 시작","이어하기"]:["새로 시작"];if(window.__SBJ_NG&&window.__SBJ_NG.showOpt())a.push("두 번째 새벽");a.push("기록 백업");return a;}
 function titleBoxY(opts){return opts.length>=4?106:(st.hasSave?124:134);}
@@ -24941,7 +24976,7 @@ const y0=Math.min(240,H-h);
 rr(24,y0,144,h,"rgba(12,16,32,0.84)");
 rr(24,y0,144,1,"rgba(232,200,106,0.45)");
 lines.forEach(function(line,i){
-const highlighted=i>=(v.at?3:2);
+const highlighted=i>=(v.at?3:2)+((lines[1]&&lines[1].indexOf("두 번째 새벽")>=0||lines[1]==="어려움"||lines[1]==="쉬움")?1:0);
 const color=i===0?(continuing?GOLD():TX()):highlighted?GOLD2():DIM();
 text(line,96,y0+4+i*step,color,i===0?9:8,"center");
 });
@@ -24989,7 +25024,7 @@ if(st.mode==="title"){
 const opts=titleOpts(),idx=opts[st.titleIdx]?st.titleIdx:0;
 s="제목 화면, "+opts[idx]+", "+(idx+1)+" / "+opts.length;
 const v=st.hasSave?savedSummary():null;
-if(v)s+=", 이어할 기록 "+summaryLines(v,opts[idx]==="이어하기").join(", ");
+if(v)s+=", 이어할 기록 "+summaryLines(v,opts[idx]==="이어하기",true).join(", ");
 if(opts[idx]==="이어하기"&&v){
 if(v.delivery)s+=", 안부를 전할 곳 "+v.delivery;
 if(v.replyTo)s+=", 답례를 받을 곳 "+v.replyTo;
@@ -25268,6 +25303,7 @@ if(selected)e.preventDefault();
 return;
 }
 if(st.mode==="innAsk"){
+if(window.__SBJ_NG&&window.__SBJ_NG.pointer(p)){e.preventDefault();return;}
 if(e.isPrimary&&e.button===0&&selectTravelChoiceRow(st.menu,p))e.preventDefault();
 return;
 }
@@ -25911,7 +25947,7 @@ window.__RPG.x9lines=function(){const o=[];BEAST.forEach(function(r){o.push(r[1]
 }
 if(window.__RPG){
 window.__RPG.x8=function(){return JSON.parse(JSON.stringify(X()));};
-window.__SBJ_V8={X:X,sanitize:sanitize,CHARMS:CHARMS,titleOpts:titleOpts,clearTitle:function(){titleCache=null;}};
+window.__SBJ_V8={X:X,sanitize:sanitize,CHARMS:CHARMS,titleOpts:titleOpts,clearTitle:function(){titleCache=null;},summary:function(c,raw){return summaryLines(savedSummary(),!!c,!!raw);}};
 window.__RPG.giveCharm=function(id){return giveCharm(id);};
 window.__RPG.openMap=openMap;
 window.__RPG.openBonds=openBonds;
@@ -26697,13 +26733,13 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   window.__SBJ_PORTRAIT={info:info,battleInfo:battleInfo,draw:draw,names:{shared:Object.keys(SHARED),own:Object.keys(OWN),shadow:Object.keys(SHADOW),boss:BOSS_NAMES}};
 })();
 /* ===== v26 END ===== */
-/* ===== v28 START: 두 번째 새벽 (새 게임+) · 어려움 (tools/v28/v28_section.js → inject_v28.py) ===== */
+/* ===== v28 START: 두 번째 새벽 (새 게임+) · 난이도 쉬움/보통/어려움 (tools/v28/v28_section.js → inject_v28.py; v29에서 난이도 설정·저장 칸 안 메뉴 추가) ===== */
 (function(){
   // 8장을 마친 기록(ch8end)이 있으면 제목 화면에 「두 번째 새벽」이 뜬다.
   // 새 판은 1장부터지만 수준·장비·노리개·모음(도감/발자취/장 그림)·연습 기록을 이어 받는다.
   // 시작할 때 원래 기록은 맡김 칸(BACKUP_KEY)에 자동으로 옮겨 두어, 첫 완주 기록이 사라지지 않는다.
   // 새 판의 상태는 저장의 맨 위 키 d.ng 하나에만 싣는다(옛 판은 이 키를 모르고 그냥 넘긴다).
-  const BACKUP_KEY="saebyeokjong_save_clear_backup", PREV_KEY="saebyeokjong_save_backup_prev";
+  const BACKUP_KEY="saebyeokjong_save_clear_backup", PREV_KEY="saebyeokjong_save_backup_prev", ARCHIVE_KEY="saebyeokjong_save_archive";
   const IDS=["haneui","soli","dalgae"];
   const STAT_KEYS=["lv","xp","next","maxHp","maxMp","bAtk","bDef","bSpd","bMag"];
   const BONUS={
@@ -26787,16 +26823,26 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   }
 
   /* --- 맡김: 원래 기록은 지우지 않고 옮겨 둔다 --- */
-  function backupMain(){
-    const cur=sget(SAVE_KEY); if(!cur) return;
+  // 맡김 칸(BACKUP_KEY)에는 첫 완주 기록을 두고, 밀려난 기록은 보관함(ARCHIVE_KEY, 최대 4개)에 쌓아 둔다.
+  function archive(raw){
+    if(!raw) return;
+    let list=[]; try{ list=JSON.parse(sget(ARCHIVE_KEY)||"[]"); if(!Array.isArray(list)) list=[]; }catch(e){ list=[]; }
+    if(list.indexOf(raw)>=0||raw===sget(BACKUP_KEY)) return;
+    list.unshift(raw);
+    sset(ARCHIVE_KEY,JSON.stringify(list.slice(0,4)));
+  }
+  // curRaw: 지키려는 지금 상태(저장 칸 안 메뉴에서 시작하면 아직 저장 안 한 지금 상태). 없으면 저장 칸의 글.
+  function backupMain(curRaw){
+    const mainRaw=sget(SAVE_KEY), cur=curRaw||mainRaw; if(!cur) return;
+    if(mainRaw&&mainRaw!==cur) archive(mainRaw);
     let cd=null; try{ cd=JSON.parse(cur); }catch(e){}
     const old=sget(BACKUP_KEY);
     if(cd&&cd.ng&&cd.ng.on&&old){
-      // 이미 첫 완주 기록이 맡겨져 있으면 그대로 두고, 지금 새 판 기록은 이전 칸에 둔다.
-      if(old!==cur) sset(PREV_KEY,cur);
+      // 이미 첫 완주 기록이 맡겨져 있으면 그대로 두고, 지금 새 판 기록은 보관함에 둔다.
+      if(old!==cur) archive(cur);
       return;
     }
-    if(old&&old!==cur) sset(PREV_KEY,old);
+    if(old&&old!==cur) archive(old);
     sset(BACKUP_KEY,cur);
   }
   function swapBackup(){
@@ -26808,10 +26854,10 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     return true;
   }
 
-  function startNg(hard){
-    const s=source(); if(!s) return false;
-    const carry=carryOf(s.d);
-    backupMain();
+  function startNg(hard,srcD,curRaw){
+    const sd=srcD||(source()||{}).d; if(!sd) return false;
+    const carry=carryOf(sd);
+    backupMain(curRaw);
     newGame();
     st.ng={on:true,hard:!!hard,lap:Math.min(99,carry.lap),carry:{}};
     ["soli","dalgae"].forEach(function(id){ if(carry.party[id]) st.ng.carry[id]=carry.party[id]; });
@@ -26821,9 +26867,10 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     ["own","beast","ach","ends","cards"].forEach(function(k){ x[k]=Object.assign({},c[k]||{}); });
     ["wins","combo","rushBest"].forEach(function(k){ x[k]=c[k]||0; });
     x.rushClear=!!c.rushClear; x.look=c.look|0;
+    x.play=Number.isFinite(c.play)?c.play:0;   // 놀이 시간도 이어 쌓는다
     x.eq={};
     if(carry.party.haneui&&carry.party.haneui.charm) wearCharm("haneui",carry.party.haneui.charm);
-    if(hard&&st.easy&&typeof setEasy==="function") setEasy(false);
+    setDiff(hard?"hard":"normal");
     st.hasSave=saveGame()||st.hasSave;
     invalidate();
     return true;
@@ -26833,17 +26880,31 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   const _snap28=snapshot;
   snapshot=function(){
     const d=_snap28.apply(this,arguments);
-    if(st.ng&&st.ng.on){ const n=cleanNg(st.ng); if(n) d.ng=JSON.parse(JSON.stringify(n)); }
+    if(st.ng&&st.ng.on){ const n=cleanNg(st.ng); if(n){ n.hard=curDiff()==="hard"; d.ng=JSON.parse(JSON.stringify(n)); } }
+    // v29: 난이도는 저장마다 따로(쉬움/보통/어려움). 옛 판은 이 키를 몰라도 d.easy로 읽는다.
+    d.diff=curDiff(); d.diffPrev=st.diffPrev==="hard"?"hard":"normal";
     return d;
   };
   const _ap28=applySnap;
   applySnap=function(d){
     const r=_ap28.apply(this,arguments);
     st.ng=cleanNg(d&&d.ng);
+    let dd=d&&DIFFS.indexOf(d.diff)>=0?d.diff:null;
+    if(!dd){
+      if(d&&d.easy===true) dd="easy";
+      else if(d&&d.ng&&d.ng.hard===true) dd="hard";
+      else if(d&&d.easy===false) dd="normal";
+      else dd=st.easy?"easy":"normal";
+    }
+    if(dd==="hard"&&!hardUnlocked()) dd="normal";
+    st.diff=dd; st.easy=dd==="easy";
+    st.diffPrev=d&&d.diffPrev==="hard"&&hardUnlocked()?"hard":(dd==="hard"?"hard":"normal");
+    if(st.ng) st.ng.hard=dd==="hard";
+    try{ if(typeof updateChapterBrand==="function") updateChapterBrand(); }catch(e){}
     return r;
   };
   const _ng28=newGame;
-  newGame=function(){ st.ng=null; return _ng28.apply(this,arguments); };
+  newGame=function(){ st.ng=null; const r=_ng28.apply(this,arguments); st.diff=st.easy?"easy":"normal"; st.diffPrev="normal"; return r; };
   const _save28=saveGame;
   saveGame=function(){ const r=_save28.apply(this,arguments); invalidate(); return r; };
 
@@ -26861,8 +26922,53 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     return r;
   };
 
+  /* --- 난이도 (v29): 쉬움 / 보통 / 어려움 · 저장마다 따로 --- */
+  // st.easy는 예전 코드가 읽으므로 쉬움일 때만 참으로 맞춘다. 어려움은 결말(ch8end) 뒤나 두 번째 새벽에서 열린다.
+  const DIFFS=["easy","normal","hard"], DNAME={easy:"쉬움",normal:"보통",hard:"어려움"};
+  const _seBase=setEasy;
+  function hardUnlocked(f,ng){ f=f||st.flags||{}; ng=ng===undefined?st.ng:ng; return !!(f.ch8end||(ng&&ng.on)); }
+  function curDiff(){ return st.easy?"easy":(st.diff==="hard"?"hard":"normal"); }
+  function setDiff(d){
+    if(DIFFS.indexOf(d)<0) d="normal";
+    if(d==="hard"&&!hardUnlocked()) d="normal";
+    if(d!=="easy") st.diffPrev=d;           // 쉬움 단추가 돌아갈 곳
+    st.diff=d; st.easy=d==="easy";
+    if(st.ng&&st.ng.on) st.ng.hard=d==="hard";
+    // 제목 화면의 「쉬움」 단추만 새 판 기본값(전역)을 바꾼다. 게임 안에서 바꾼 난이도는 이 저장에만 남는다.
+    if(st.mode==="title"){ try{ _seBase(d==="easy"); }catch(e){} }
+    try{ if(typeof updateChapterBrand==="function") updateChapterBrand(); }catch(e){}
+    say();
+    return d;
+  }
+  function diffList(){ return hardUnlocked()?DIFFS:DIFFS.slice(0,2); }
+  function cycleDiff(dir){
+    if(st.mode==="battle"||st.battle) return curDiff();
+    const list=diffList(), i=Math.max(0,list.indexOf(curDiff()));
+    const d=list[(i+(dir<0?-1:1)+list.length)%list.length];
+    return setDiff(d);
+  }
+  function diffHelp(){
+    const d=curDiff();
+    if(d==="easy") return "적이 약해지고 박자 여백이 넓다";
+    if(d==="hard") return "적이 더 세고 자판 판정이 좁다";
+    return hardUnlocked()?"처음 그대로의 세기 · 어려움 열림":"처음 그대로 · 어려움은 결말 뒤";
+  }
+  function chip(){
+    const d=curDiff();
+    if(d==="easy") return {t:"쉬움",c:"rgba(255,230,150,.92)"};
+    if(d==="hard") return {t:"어려움",c:"rgba(255,170,150,.92)"};
+    return null;
+  }
+  // 쉬움 단추(제목·전투 안 「소리」 줄 등)는 쉬움과 직전 난이도 사이를 오간다.
+  setEasy=function(v){
+    v=!!v; const cur=curDiff();
+    if(v){ if(cur!=="easy") setDiff("easy"); }
+    else if(cur==="easy") setDiff(st.diffPrev||"normal");
+  };
+  st.diff=st.easy?"easy":"normal"; st.diffPrev="normal";
+
   /* --- 어려움 --- */
-  function hardOn(){ return !!(st.ng&&st.ng.on&&st.ng.hard&&!st.easy); }
+  function hardOn(){ return curDiff()==="hard"; }
   function excluded(b){ return !b||b._practice||b._x25||b._rush!=null||!!st._rush||b._passTrial||b._galleryTrial||b._pracKind; }
   function chNow(){ const f=st.flags||{}; for(let n=8;n>=2;n--) if(f["ch"+n]) return n; return 1; }
   function tier(ch){ return ch>=8?6:ch>=7?5:ch>=6?4:ch>=4?3:ch>=2?2:1; }
@@ -26900,12 +27006,6 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     }
     return w;
   };
-  const _se28=setEasy;
-  setEasy=function(v){
-    if(v&&st.ng&&st.ng.hard){ st.ng.hard=false; }
-    return _se28.apply(this,arguments);
-  };
-
   /* --- 결말 한 줄 · 매 틀 점검 --- */
   const _up28=update;
   update=function(){
@@ -26917,7 +27017,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
       if(st.mode==="ending"&&e&&e.ch8&&!e._ng&&st.ng&&st.ng.on){
         e._ng=true;
         const at=Math.max(0,(Number.isInteger(e.story)?e.story:e.lines.length)-1);
-        e.lines.splice(at,0,st.ng.hard?BONUS.hard:BONUS.normal);
+        e.lines.splice(at,0,hardOn()?BONUS.hard:BONUS.normal);
         if(Number.isInteger(e.story)) e.story++;
       }
     }catch(x){}
@@ -26925,10 +27025,10 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   };
 
   /* --- 제목 화면: 「두 번째 새벽」 고르기 --- */
-  function askOpts(){
+  function askOpts(inGame){
     const o=[];
-    if(source()){ o.push({id:"hard",label:"어려움으로 시작"}); o.push({id:"normal",label:"보통으로 시작"}); }
-    if(hasBackup()) o.push({id:"swap",label:"맡긴 기록과 바꾸기"});
+    if(inGame||source()){ o.push({id:"hard",label:"어려움으로 시작"}); o.push({id:"normal",label:"보통으로 시작"}); }
+    if(!inGame&&hasBackup()) o.push({id:"swap",label:"맡긴 기록과 바꾸기"});
     o.push({id:"back",label:"돌아가기"});
     return o;
   }
@@ -26938,7 +27038,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     if(id==="swap") return ["지금 기록과 맡긴 기록의","자리를 바꾼다.","어느 것도 지우지 않는다."];
     return ["제목 화면으로 돌아간다."];
   }
-  function openAsk(){ st.ngAsk={idx:0,opts:askOpts()}; beep("menu"); say(); }
+  function openAsk(inGame){ st.ngAsk={idx:0,opts:askOpts(!!inGame),inGame:!!inGame}; beep("menu"); say(); }
   function closeAsk(){ st.ngAsk=null; say(); }
   function choose(){
     const a=st.ngAsk; if(!a) return;
@@ -26952,17 +27052,21 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     beep("ok");
     try{ audio.gesture(); }catch(e){}
     st.ngAsk=null;
-    if(!startNg(o.id==="hard")){ toast("이어 받을 기록을 찾지 못했습니다.",90); return; }
+    let ok=false;
+    if(a.inGame){
+      // 저장 칸 안 메뉴에서: 아직 저장하지 않은 지금 상태를 그대로 맡김 칸에 지키고, 그 상태에서 이어 받는다.
+      let raw="",d=null;
+      try{ raw=JSON.stringify(snapshot()); d=JSON.parse(raw); }catch(e){}
+      if(d&&isValidSaveData(d)&&cleared(d)) ok=startNg(o.id==="hard",d,raw);
+    } else ok=startNg(o.id==="hard");
+    if(!ok){ toast("이어 받을 기록을 찾지 못했습니다.",90); return; }
     toast(o.id==="hard"?"두 번째 새벽 · 어려움":"두 번째 새벽",90);
     say();
   }
   const ASK={x:20,y:70,w:152,row:16};
   // 높이: 제목 38 + 고르기 줄 + 도움말 3줄(11) + 아래 안내 16
   function askGeom(a){ const n=a.opts.length, top=ASK.y+40, help=top+n*ASK.row; return {x:ASK.x,y:ASK.y,w:ASK.w,top:top,help:help,foot:help+3*11+6,h:(help+3*11+6+14)-ASK.y}; }
-  const _dt28=drawTitle;
-  drawTitle=function(){
-    _dt28.apply(this,arguments);
-    const a=st.ngAsk; if(!a) return;
+  function drawAsk(a){
     const g=askGeom(a);
     rr(0,0,W,H,"rgba(6,8,18,0.62)");
     win(g.x,g.y,g.w,g.h);
@@ -26977,25 +27081,53 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     rr(g.x+10,g.help-3,g.w-20,1,"rgba(232,200,106,0.30)");
     help.forEach(function(l,i){ if(l) text(l,96,g.help+i*11,i===0?TX():DIM(),8,"center"); });
     text("A 결정 · B 돌아가기",96,g.foot,DIM(),8,"center");
+  }
+  function askInput(a){
+    const n=a.opts.length;
+    if(tapped("up")){ a.idx=(a.idx+n-1)%n; beep("menu"); say(); return true; }
+    if(tapped("down")){ a.idx=(a.idx+1)%n; beep("menu"); say(); return true; }
+    if(tapped("b")){ beep("cancel"); closeAsk(); return true; }
+    if(tapped("a")||tapped("start")){ choose(); return true; }
+    return true;
+  }
+  const _dt28=drawTitle;
+  drawTitle=function(){
+    _dt28.apply(this,arguments);
+    if(st.ngAsk) drawAsk(st.ngAsk);
   };
   const _ut28=updateTitle;
   updateTitle=function(){
-    const a=st.ngAsk;
-    if(a){
-      const n=a.opts.length;
-      if(tapped("up")){ a.idx=(a.idx+n-1)%n; beep("menu"); say(); return; }
-      if(tapped("down")){ a.idx=(a.idx+1)%n; beep("menu"); say(); return; }
-      if(tapped("b")){ beep("cancel"); closeAsk(); return; }
-      if(tapped("a")||tapped("start")){ choose(); return; }
-      return;
-    }
+    if(st.ngAsk){ askInput(st.ngAsk); return; }
     const opts=titleOpts();
-    if(opts[st.titleIdx]==="두 번째 새벽"&&(tapped("a")||tapped("start"))){ try{ audio.gesture(); }catch(e){} openAsk(); return; }
+    if(opts[st.titleIdx]==="두 번째 새벽"&&(tapped("a")||tapped("start"))){ try{ audio.gesture(); }catch(e){} openAsk(false); return; }
     return _ut28.apply(this,arguments);
   };
+
+  /* --- 저장 칸 안 메뉴(여관·종각 등): 결말을 본 뒤에는 맨 아래에 「두 번째 새벽」 --- */
+  const SAVE_MENUS=["innAsk","saveAsk","mistInnAsk","nameInnAsk","scribeAsk","keeperAsk","reedAsk","forkAsk","dawnAsk"];
+  function ensureSaveOpt(m){
+    if(!m||SAVE_MENUS.indexOf(m.kind)<0||!Array.isArray(m.opts)) return;
+    if(!(st.flags&&st.flags.ch8end)) return;
+    if(m.opts.indexOf("두 번째 새벽")<0) m.opts.push("두 번째 새벽");
+  }
+  const _uia28=updateInnAsk;
+  updateInnAsk=function(){
+    if(st.ngAsk&&st.mode==="innAsk"){ askInput(st.ngAsk); return; }
+    const m=st.menu; ensureSaveOpt(m);
+    if(m&&Array.isArray(m.opts)&&m.opts[m.idx]==="두 번째 새벽"&&just.a){
+      just.a=0; try{ audio.gesture(); }catch(e){}
+      openAsk(true); return;
+    }
+    return _uia28.apply(this,arguments);
+  };
+  const _dia28=drawInnAsk;
+  drawInnAsk=function(){
+    ensureSaveOpt(st.menu);
+    _dia28.apply(this,arguments);
+    if(st.ngAsk&&st.ngAsk.inGame) drawAsk(st.ngAsk);
+  };
   function pointer(p){
-    if(st.mode!=="title") return false;
-    const a=st.ngAsk; if(!a) return false;
+    const a=st.ngAsk; if(!a||(st.mode!=="title"&&st.mode!=="innAsk")) return false;
     const g=askGeom(a);
     for(let i=0;i<a.opts.length;i++){
       const y=g.top+i*ASK.row;
@@ -27006,30 +27138,35 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   }
   const _acs28=accessibleStatus;
   accessibleStatus=function(){
-    let s=_acs28.apply(this,arguments);
+    const asking=st.ngAsk&&(st.mode==="title"||st.mode==="innAsk");
+    let s=asking&&st.mode==="innAsk"?"":_acs28.apply(this,arguments);
     try{
-      if(st.mode==="title"&&st.ngAsk){
+      if(asking){
         const a=st.ngAsk, o=a.opts[a.idx]||{};
         s="두 번째 새벽, 수준과 장비와 모음을 안고 1장부터, "+o.label+", "+(a.idx+1)+" / "+a.opts.length+", "+askHelp(o.id).filter(Boolean).join(" ")+", A 결정, B 돌아가기";
       } else if(st.mode==="title"&&titleOpts()[st.titleIdx]==="두 번째 새벽"){
         s+=", 8장을 마친 기록으로 1장부터 다시 걷는다";
-      } else if(st.ng&&st.ng.on&&st.mode==="play"&&st.ng.hard){
-        s+=", 어려움";
+      } else if(st.mode==="play"&&curDiff()!=="normal"){
+        s+=", 난이도 "+DNAME[curDiff()];
       }
     }catch(e){}
     return s;
   };
   function tag(){
-    const d=parsed(SAVE_KEY), ng=d&&d.ng&&d.ng.on?d.ng:null;
-    return ng?"  ·  "+(ng.hard?"어려움":"두 번째 새벽"):"";
+    const d=parsed(SAVE_KEY); if(!d) return "";
+    const ng=d.ng&&d.ng.on, df=DIFFS.indexOf(d.diff)>=0?d.diff:(d.easy===true?"easy":(d.ng&&d.ng.hard===true?"hard":"normal"));
+    const a=[]; if(ng) a.push("두 번째 새벽"); if(df!=="normal") a.push(DNAME[df]);
+    return a.join(" · ");
   }
 
   window.__SBJ_NG={showOpt:showOpt,tag:tag,available:function(){ return !!source(); },hasBackup:hasBackup,pointer:pointer,
-    start:startNg,swap:swapBackup,hardOn:hardOn,K:K,refOf:refOf,keys:{backup:BACKUP_KEY,prev:PREV_KEY},
+    start:startNg,swap:swapBackup,hardOn:hardOn,chip:chip,diff:curDiff,setDiff:setDiff,cycleDiff:cycleDiff,diffHelp:diffHelp,
+    diffName:function(){ return DNAME[curDiff()]; },hardUnlocked:function(){ return hardUnlocked(); },K:K,refOf:refOf,keys:{backup:BACKUP_KEY,prev:PREV_KEY,archive:ARCHIVE_KEY},
     cleared:function(){ return !!(st.ng&&st.ng.on&&st.flags&&st.flags.ch8end); }};
   if(window.__RPG){
     window.__RPG.ng=window.__SBJ_NG;
-    window.__RPG.setHard=function(v){ if(!st.ng) st.ng={on:true,hard:false,lap:2,carry:{}}; st.ng.hard=!!v; if(v&&st.easy) setEasy(false); };
+    window.__RPG.setEasy=setEasy;
+    window.__RPG.setHard=function(v){ if(!st.ng) st.ng={on:true,hard:false,lap:2,carry:{}}; setDiff(v?"hard":"normal"); };
   }
 })();
 /* ===== v28 END ===== */
