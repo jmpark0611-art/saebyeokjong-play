@@ -1311,7 +1311,7 @@ const KEYMAP={
   c:"start",C:"start",
   m:"select",M:"select",q:"select",Q:"select"
 };
-function bkModalOpen(){const m=document.getElementById("backup-modal");return !!(m&&!m.hidden);}
+function bkModalOpen(){const m=document.getElementById("backup-modal"),r=document.getElementById("report-modal");return !!((m&&!m.hidden)||(r&&!r.hidden));}
 window.addEventListener("keydown",e=>{
   if(bkModalOpen()) return;
   const tg=e.target;
@@ -20969,7 +20969,7 @@ function setOpts(){
 const motionOff=!!(window.__RPG&&window.__RPG.lessMotion&&window.__RPG.lessMotion());
 return["글 속도  "+SPEEDS[SET.text],"음악  "+pips(SET.mus),"효과음  "+pips(SET.sfx),
 "난이도  "+((window.__SBJ_NG&&window.__SBJ_NG.diffName)?window.__SBJ_NG.diffName():(st.easy?"쉬움":"보통")),"흔들림  "+(motionOff?"끔":"켬"),"진동  "+(SET.vib?"켬":"끔"),
-"기록 백업  코드 백업·복원","돌아가기"];
+"기록 백업  코드 백업·복원","의견 보내기  정보 복사","돌아가기"];
 }
 function openSettings(idx){
 st.mode="menu";
@@ -20988,7 +20988,7 @@ sfx("menu");
 st.menu.opts=setOpts();
 sr();
 }
-const SET_HELP=["대사가 나오는 빠르기","배경 음악의 크기","효과음의 크기","적이 약해지고 박자 여백이 넓다","화면 흔들림과 번쩍임","박자·타격의 짧은 진동","다른 기기로 기록을 옮긴다","메뉴로 돌아간다"];
+const SET_HELP=["대사가 나오는 빠르기","배경 음악의 크기","효과음의 크기","적이 약해지고 박자 여백이 넓다","화면 흔들림과 번쩍임","박자·타격의 짧은 진동","다른 기기로 기록을 옮긴다","버전·장·기록 코드를 글로 복사","메뉴로 돌아간다"];
 const ROOT_ORDER=["도구","마법","장비","상태","차림","인연","기록","지도","여행","수첩","박자 연습","설정","닫기"];
 function normRoot(m){
 if(!m||m.kind!=="root"||!m.opts)return;
@@ -21168,8 +21168,9 @@ if(tapped("left")&&m.idx<6)changeSet(m.idx,-1);
 if(tapped("right")&&m.idx<6)changeSet(m.idx,1);
 if(tapped("b")){sfx("cancel");backToRoot("설정");return;}
 if(tapped("a")){
-if(m.idx>=7){sfx("cancel");backToRoot("설정");return;}
+if(m.idx>=8){sfx("cancel");backToRoot("설정");return;}
 if(m.idx===6){sfx("menu");openBackupModal();return;}
+if(m.idx===7){sfx("menu");if(window.__SBJ_REPORT)window.__SBJ_REPORT.open();return;}
 changeSet(m.idx,0);
 }
 return;
@@ -25287,7 +25288,7 @@ return s;
 if(typeof rhyJudge==="function"){const _rj=rhyJudge;rhyJudge=function(n,kind){const b=st.battle,bef=b&&b.rStats?b.rStats.perfect:0,r=_rj.apply(this,arguments);if(((b&&b.rStats?b.rStats.perfect:0)>bef))vib(12);return r;};}
 if(typeof rhyResolveEnemy==="function"){const _reV11=rhyResolveEnemy;rhyResolveEnemy=function(){const bef=(st.party||[]).reduce(function(s,p){return s+(p&&p.hp>0?p.hp:0);},0),r=_reV11.apply(this,arguments),aft=(st.party||[]).reduce(function(s,p){return s+(p&&p.hp>0?p.hp:0);},0);if(aft<bef)vib(35);return r;};}
 function bkModal(){return document.getElementById("backup-modal");}
-function bkOpen(){const m=bkModal();return !!(m&&!m.hidden);}
+function bkOpen(){const m=bkModal(),r=document.getElementById("report-modal");return !!((m&&!m.hidden)||(r&&!r.hidden));}
 function announceSr(msg){const el=document.getElementById("sr-status");if(el){el.textContent="";setTimeout(function(){el.textContent=msg;},10);}}
 function fnv8(str){let h=0x811c9dc5;for(let i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,0x01000193);}return(h>>>0).toString(16).padStart(8,"0");}
 function u8ToB64u(u8){let s="",ch=0x8000;for(let i=0;i<u8.length;i+=ch)s+=String.fromCharCode.apply(null,u8.subarray(i,i+ch));return btoa(s).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");}
@@ -26127,7 +26128,8 @@ window.__RPG.x9lines=function(){const o=[];BEAST.forEach(function(r){o.push(r[1]
 }
 if(window.__RPG){
 window.__RPG.x8=function(){return JSON.parse(JSON.stringify(X()));};
-window.__SBJ_V8={X:X,sanitize:sanitize,CHARMS:CHARMS,titleOpts:titleOpts,clearTitle:function(){titleCache=null;},summary:function(c,raw){return summaryLines(savedSummary(),!!c,!!raw);}};
+window.__SBJ_NAV={REG:REG,EDGES:EDGES,TRAVEL:TRAVEL,regionOf:regionOf,goalRegion:goalRegion,unlocked:unlocked,route:route};
+window.__SBJ_V8={encodeSaveCode:encodeSaveCode,decodeSaveCode:decodeSaveCode,X:X,sanitize:sanitize,CHARMS:CHARMS,titleOpts:titleOpts,clearTitle:function(){titleCache=null;},summary:function(c,raw){return summaryLines(savedSummary(),!!c,!!raw);}};
 window.__RPG.giveCharm=function(id){return giveCharm(id);};
 window.__RPG.openMap=openMap;
 window.__RPG.openBonds=openBonds;
@@ -27749,6 +27751,401 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   RQ.carried=function(){ return carried().map(function(r){ return {n:r.n,item:r.item,name:nameOf(r)}; }); };
 })();
 /* ===== v31 END ===== */
+/* ===== v33 START: 길잡이 「다음에 뭘 해야 할까?」 · 의견 보내기 정보 (tools/v33/v33_section.js → inject_v33.py) ===== */
+(function(){
+  const NAV=window.__SBJ_NAV, RQ=window.__SBJ_REQ;
+  if(!NAV||!window.__RPG) return;
+  const BUILD="v33", SW_NAME="saebyeokjong-pwa-v33";
+
+  /* ---------- 길잡이: 목표 글(goalText)에서 말투와 갈 곳을 고른다 ----------
+     goalText가 진행 깃발을 읽어 만든 글을 기준으로 삼으므로, 목표 글이 바뀌어도 오래된 안내가 남지 않는다.
+     [글 모양, 이름, 갈 곳 지도(문자열 · 함수 · null), 하늬의 혼잣말] */
+  const PLACE={"물결목":"town","안개정":"mist","메아리터":"welltown","갈숲나루":"reedferry"};
+  const PATTERNS=[
+    [/^(북쪽 위 )?촌장의 집/,"c1_elder","elder","촌장님께 먼저 여쭤봐야겠어."],
+    [/^남쪽 들판으로 나가/,"c1_field","world","이제 남쪽 들판으로 나갈 차례야."],
+    [/^동쪽 길의 솔이/,"c1_soli","world","들판 동쪽 길에서 솔이가 기다려."],
+    [/^(남쪽 들판을 지나 숨은굴|들판 동쪽 숨은굴)/,"c1_toCave","cave","들판 끝의 숨은굴로 가 보자."],
+    [/^굴의 등불을 켜자/,"c1_lamps","cave","굴 안의 등불을 모두 켜야 해."],
+    [/^숨은굴에서 종혀 조각/,"c1_shard","cave","굴 안쪽에 종혀 조각이 있을 거야."],
+    [/^숨은굴 안쪽에서 달개/,"c1_dalgae","cave","조각을 쥐었으니 달개를 만나자."],
+    [/^숨은굴 안쪽의 그늘/,"c1_boss","cave","굴 깊은 그늘, 박자를 믿고 맞서자."],
+    [/^(작은 종을 깨우자|안개 고갯길로|고갯길 북쪽 노을성)/,"c2_bells","castle","노을성의 작은 종 넷을 깨워야 해."],
+    [/^(종루로 가자|큰 종을 마주하자)/,"c2_big","tower","작은 종이 다 깼어. 종루로 가자."],
+    [/^(위패 차례를 풀자|우물 물결을 듣자|마을 가운데 우물로)/,"c3_names","well","우물 곁 위패의 차례를 풀어 보자."],
+    [/^(낮은 회랑 안쪽으로|북쪽 돌문을 지나자)/,"c3_gate","inner","차례가 풀렸어. 회랑 안쪽으로 가자."],
+    [/^(차례로 종을 울리자|내정 북쪽 종루|남쪽 첫 종으로|층계참 종을|북쪽 층계참에)/,"c4_bells","ascent","종루 오르는 길의 종을 울려야 해."],
+    [/^(종루 문턱으로|문턱 안쪽으로)/,"c4_gate","spire","종이 다 울렸어. 문턱으로 가자."],
+    [/^(종루 안길 위패를 찾자|마당 북쪽 종루 안길|안길 동쪽 위패|남쪽 종루 안길로 돌아가자)/,"c5_tabs0","nave","종루 안길 어딘가에 위패가 있어."],
+    [/^(울림층 위패를 찾자|북쪽 울림층으로 가자 \(|서쪽 이름 위패|동쪽 인사 위패)/,"c5_tabs","gallery","울림층에 남은 위패를 마저 찾자."],
+    [/^(북쪽 울림층으로 가자$|큰 종의 자리로|북쪽 문으로 큰 종에)/,"c5_gate","peak","위패를 다 찾았어. 큰 종이 기다려."],
+    [/^삼킨그늘/,"c5_boss","peak","큰 종을 삼킨 그늘에 맞설 때야."],
+    [/^큰 종 앞에서 선택하자/,"c5_choice","peak","큰 종 앞이야. 마음 가는 대로 고르자."],
+    [/^마을의 이야기를 들어 보자/,"c5_end","town","마을 사람들 이야기가 궁금해."],
+    [/^마을 이야기를 듣고, 나루의 여울도/,"c5_epi","town","이야기를 듣고 나루의 여울도 만나자."],
+    [/^큰 종 앞에서 다시 고르자/,"c5_again","peak","큰 종 앞에서 다시 골라 볼 수 있어."],
+    [/^물결목 나루의 여울에게/,"c6_ferry","town","나루의 여울에게 배를 청해야 해."],
+    [/^(북쪽 물안개 늪길|늪의 종을)/,"c6_bells","marsh","늪길의 종 셋을 차례로 울려야 해."],
+    [/^(늪길 북쪽 잠김골|잠긴 이름 돌)/,"c6_stones","sunken","잠긴 이름 돌을 읽어 보자."],
+    [/^(잠김골 북쪽 계단|잠긴울림과)/,"c6_deep","sunkbell","계단 위에서 잠긴 종이 기다려."],
+    [/^빨래터 할머니/,"c6_end","reedferry","건진 이름을 할머니께 전해 드리자."],
+    [/^강 위아래 마을의 종소리/,"c6_after","reedferry","강 따라 퍼진 종소리를 들으러 가자."],
+    [/^마을의 작은 종을 모으자 \(\d\/4\) · (물결목|안개정|메아리터|갈숲나루)/,"c7_bells",function(m){ return PLACE[m[1]]; },"마을마다 작은 종을 하나씩 받자."],
+    [/^마을의 작은 종을 모으자 \(4\/4\)/,"c7_got","reedferry","종 넷이 모였어. 길이 열릴 거야."],
+    [/^(갈숲나루 남쪽 아랫물|갈림 등불)/,"c7_open","forkbank","갈림길의 등불을 차례로 밝히자."],
+    [/^(갈림길 아래 울림 둑방|받침마다 마을의 방울)/,"c7_fork","weir","받침마다 마을 방울을 놓아야 해."],
+    [/^(둑방 위 문으로|어긋난합창과)/,"c7_weir","crossbell","갈림 종대에 올라 소리를 맞추자."],
+    [/^마을마다 나눈 종소리/,"c7_end","reedferry","마을마다 나눈 종소리가 궁금해."],
+    [/^갈숲나루의 여울에게 노을성 뱃길/,"c7_after","reedferry","노을성 가는 뱃길은 여울에게 청하자."],
+    [/^갈숲나루의 여울에게, 새벽 종 마당/,"c8_ferry","reedferry","새벽 종 마당은 뱃길로 갈 수 있어."],
+    [/^(마당의 사람들에게 마을 종|무쇠에게 가서)/,"c8_yard","bellyard","마당 사람들께 마을 종을 받자."],
+    [/^(마당 위 계단으로|이름 기둥)/,"c8_stair","dawnstair","새벽 오름길에 이름을 새기자."],
+    [/^(오름길 끝, 새벽 종루|새 종의 줄)/,"c8_bell","dawnbell","새벽 종루에서 새 종을 울리자."],
+    [/^등불지기에게/,"pg0","town","밤마다 땅 밑 종소리가 난다고 했어."],
+    [/^안개정 그물지기에게/,"pg1","mist","그물지기가 방울을 건졌다고 했지."],
+    [/^메아리터 돌지기에게/,"pg2","welltown","방울 끈 글씨는 돌지기가 읽을 거야."],
+    [/^노을성 내정의 성벽지기에게/,"pg3","inner","성벽지기가 그 시절을 기억할 거야."],
+    [/^숨은굴 맨 안쪽에서 숨은 종지기/,"pg4","cave","굴 맨 안쪽에서 숨은 종지기가 기다려."],
+    [/^새벽마다 이름 하나/,"pg_done",null,"이제 마을을 마음껏 둘러볼 수 있어."]
+  ];
+  // 한 장이 막 끝나 다음 장이 열리기 직전에는 목표 글이 앞 장 것이라, 따로 말한다(불러오기 때는 다음 장이 곧바로 시작된다).
+  const PEND_THOUGHT="이야기가 막 이어지려는 참이야.";
+  const PEND_GOAL="잠시 숨을 고르고 다음 장을 맞자";
+  const GENERIC="마음 가는 곳을 한 번 둘러보자.";
+
+  function mapName(id){ const m=MAPS[id]; return m?m.name:String(id); }
+  function pendingNow(f){
+    return !!((f.ch1end&&!f.ch2&&!f.ch2end)||(f.ch2end&&!f.ch3&&!f.ch3end)||(f.ch3end&&!f.ch4&&!f.ch4end)||(f.ch4end&&!f.ch5&&!f.ch5end));
+  }
+  function adj(){
+    const g={};
+    Object.keys(MAPS).forEach(function(k){ g[k]=[]; });
+    Object.keys(MAPS).forEach(function(k){
+      (MAPS[k].warps||[]).forEach(function(w){ if(g[w.to]&&g[k].indexOf(w.to)<0){ g[k].push(w.to); } if(g[w.to]&&g[w.to].indexOf(k)<0) g[w.to].push(k); });
+    });
+    return g;
+  }
+  function path(a,b){
+    if(a===b) return [a];
+    const g=adj(), prev={}; prev[a]=null; const q=[a];
+    while(q.length){
+      const c=q.shift();
+      for(const n of (g[c]||[])){ if(n in prev) continue; prev[n]=c; if(n===b){ const out=[b]; let p=c; while(p!==null){ out.unshift(p); p=prev[p]; } return out; } q.push(n); }
+    }
+    return null;
+  }
+  function dirWord(dx,dy){
+    const ax=Math.abs(dx), ay=Math.abs(dy);
+    const v=dy<0?"북":"남", h=dx<0?"서":"동";
+    if(ax<3&&ay<3) return "바로 곁";
+    if(ay>=ax*2) return v+"쪽";
+    if(ax>=ay*2) return h+"쪽";
+    return v+h+"쪽";
+  }
+  function exitDir(from,to,x,y){
+    const ws=(MAPS[from]&&MAPS[from].warps||[]).filter(function(w){ return w.to===to; });
+    if(!ws.length) return "";
+    let best=null, bd=1e9;
+    ws.forEach(function(w){ const d=Math.abs(w.x-x)+Math.abs(w.y-y); if(d<bd){ bd=d; best=w; } });
+    return dirWord(best.x-x,best.y-y);
+  }
+  function fallbackTarget(f){
+    try{ const k=NAV.goalRegion(f); const t=NAV.TRAVEL[k]; if(t&&t.map) return t.map; }catch(e){}
+    return null;
+  }
+  function matchGoal(goal){
+    for(const p of PATTERNS){
+      const m=p[0].exec(goal); if(!m) continue;
+      const tg=typeof p[2]==="function"?p[2](m):p[2];
+      return {key:p[1],target:tg,thought:p[3]};
+    }
+    return null;
+  }
+  function whereLine(cur,target,x,y){
+    const nm=target?mapName(target):"";
+    if(!target) return "어느 마을이든 걸어 다니며 말을 걸어 보자.";
+    if(cur===target) return "가는 곳은 이곳 「"+nm+"」이야. 둘러보자.";
+    const p=path(cur,target);
+    if(!p) return fitPick(["「"+nm+"」은 뱃길로 가야 해. 나루지기에게 말을 걸자.","「"+nm+"」은 뱃길로 가야 해. 나루지기와 이야기하자.","「"+nm+"」은 뱃길로 가야 해."],"(",")");
+    const next=p[1], d=exitDir(cur,next,x,y);
+    if(next===target) return "가는 곳은 「"+nm+"」. 출구는 "+d+"에 있어.";
+    return fitPick(["가는 곳은 「"+nm+"」. 먼저 "+d+" 「"+mapName(next)+"」 출구로 가자.","가는 곳은 「"+nm+"」. 먼저 "+d+" 출구로 가자.","「"+nm+"」 쪽이야. 먼저 "+d+" 출구로."],"(",")");
+  }
+  // 열려 있는 작은 부탁(받아 둔 것 먼저, 없으면 받을 수 있는 것) 한 줄
+  function favorOf(f){
+    if(!RQ||!RQ.list) return null;
+    let open=null, offer=null;
+    RQ.list.forEach(function(r){
+      let s=-1; try{ s=RQ.stage(r,f); }catch(e){}
+      if((s===1||s===2)&&!open) open={r:r,s:s};
+      else if(s===0&&!offer) offer={r:r,s:s};
+    });
+    return open||offer;
+  }
+  const DLG_W=100; // 초상 옆 글 상자 안쪽 너비(wrapMax(4,184,46))
+  function fitLine(s){
+    try{
+      const maxW=DLG_W;
+      if(wrapPx(s,maxW,11).length<=4) return s;
+      let t=s; while(t.length>10&&wrapPx(t+"…",maxW,11).length>4) t=t.slice(0,-1);
+      return t+"…";
+    }catch(e){ return s; }
+  }
+  // 같은 뜻의 말 여럿 가운데 4줄 안에 들어가는 첫 번째를 쓴다.
+  function fitPick(list,pre,post){
+    const maxW=DLG_W; pre=pre||""; post=post||"";
+    try{ for(const s of list){ if(wrapPx(pre+s+post,maxW,11).length<=4) return s; } }catch(e){}
+    return fitLine(list[list.length-1]);
+  }
+  function favorLine(f){
+    const o=favorOf(f); if(!o) return null;
+    const r=o.r, where=r.town||"";
+    if(o.s===0) return fitLine("하늬: (작은 부탁 「"+r.title+"」도 받을 수 있어."+(where?" "+where+"에서.":"")+")");
+    return fitLine("하늬: (받아 둔 작은 부탁 「"+r.title+"」도 잊지 말자.)");
+  }
+  const NG_PAGE="하늬: (두 번째 새벽이야. 길은 눈에 익어.)";
+  // 순수 계산: 깃발과 위치만으로 답을 만든다(시험이 모든 단계를 걸어 볼 수 있게).
+  function build(f,mapId,x,y){
+    f=f||st.flags||{}; mapId=mapId||st.mapId; x=x==null?st.x:x; y=y==null?st.y:y;
+    const base=goalText(f,mapId,"촌장의 집을 찾아가 보자");
+    let key,target,thought,goal=base;
+    if(pendingNow(f)){ key="pending"; target=null; thought=PEND_THOUGHT; goal=PEND_GOAL; }
+    else{
+      const m=matchGoal(base);
+      if(m){ key=m.key; target=m.target; thought=m.thought; }
+      else{ key="unmapped"; target=fallbackTarget(f); thought=GENERIC; }
+    }
+    const pages=[
+      "하늬: ("+thought+")",
+      "하늬: "+fitPick(["지금 할 일은 「"+goal+"」","할 일은 「"+goal+"」","할 일: "+goal,goal]),
+      "하늬: ("+whereLine(mapId,target,x,y)+")"
+    ];
+    if(key==="pending") pages.pop();
+    if(st.ng&&st.ng.on) pages.unshift(NG_PAGE);
+    const fv=favorLine(f); if(fv) pages.push(fv);
+    return {key:key,goal:base,target:target,pages:pages,pending:key==="pending"};
+  }
+  function ask(){
+    if(st.mode==="menu") { st.menu=null; st.mode="play"; }
+    if(st.mode!=="play") return false;
+    const h=build();
+    try{ sfx("menu"); }catch(e){}
+    startDialog(h.pages.slice(),function(){});
+    return true;
+  }
+
+  /* ---------- 불러내는 길: 다음 칸 터치 · H 키 · 길게 누르기 ---------- */
+  const HINT_PANEL={x:6,y:H-70,w:180,h:34};
+  const cvEl=document.getElementById("g");
+  function modalUp(){ const a=document.getElementById("backup-modal"), b=document.getElementById("report-modal"); return !!((a&&!a.hidden)||(b&&!b.hidden)); }
+  function bk(){ return modalUp(); }
+  function toLogic33(e){ const r=cvEl.getBoundingClientRect(); return {x:(e.clientX-r.left)*W/Math.max(1,r.width),y:(e.clientY-r.top)*H/Math.max(1,r.height)}; }
+  window.addEventListener("keydown",function(e){
+    if(e.key!=="h"&&e.key!=="H") return;
+    if(bk()||e.repeat||e.ctrlKey||e.metaKey||e.altKey) return;
+    const tg=e.target; if(tg&&(tg.tagName==="TEXTAREA"||tg.tagName==="INPUT")) return;
+    if(st.mode==="play"||(st.mode==="menu"&&st.menu&&st.menu.kind==="root")){ e.preventDefault(); ask(); }
+  });
+  let press=null;
+  if(cvEl){
+    cvEl.addEventListener("pointerdown",function(e){
+      if(bk()||!e.isPrimary) return;
+      const p=toLogic33(e);
+      if(st.mode==="menu"&&st.menu&&st.menu.kind==="root"){
+        if(e.button===0&&p.x>=HINT_PANEL.x&&p.x<=HINT_PANEL.x+HINT_PANEL.w&&p.y>=HINT_PANEL.y&&p.y<=HINT_PANEL.y+HINT_PANEL.h){
+          e.preventDefault(); e.stopImmediatePropagation(); ask();
+        }
+        return;
+      }
+      if(st.mode==="play"){
+        if(press) clearTimeout(press.t);
+        press={id:e.pointerId,x:e.clientX,y:e.clientY,t:setTimeout(function(){ press=null; if(st.mode==="play"&&!bk()) ask(); },620)};
+      }
+    },true);
+    const endPress=function(e){ if(press&&press.id===e.pointerId){ clearTimeout(press.t); press=null; } };
+    ["pointerup","pointercancel","lostpointercapture"].forEach(function(t){ cvEl.addEventListener(t,endPress); });
+    cvEl.addEventListener("pointermove",function(e){ if(press&&press.id===e.pointerId&&Math.hypot(e.clientX-press.x,e.clientY-press.y)>12){ clearTimeout(press.t); press=null; } });
+  }
+  const _dm33=drawMenu;
+  drawMenu=function(){
+    _dm33.apply(this,arguments);
+    const m=st.menu;
+    if(m&&m.kind==="root"){
+      text("길잡이",14,H-50,COL.gold2,8);
+      ctx.fillStyle=COL.gold2; ctx.fillRect(14,H-41,25,1);
+    }
+  };
+  const _ams33=accessibleMenuStatus;
+  accessibleMenuStatus=function(){
+    const s=_ams33.apply(this,arguments);
+    const m=st.menu;
+    if(m&&m.kind==="root") return s+", 막혔다면 다음 칸을 누르거나 H 키로 길잡이";
+    return s;
+  };
+
+  /* ---------- 플레이 시간 (저장에는 playSec 한 칸만 더한다; 옛 저장에는 없어도 된다) ---------- */
+  st.playFrames=st.playFrames|0;
+  const _upd33=update;
+  update=function(){
+    if(st.mode!=="title"&&!bk()) st.playFrames=(st.playFrames|0)+1;
+    return _upd33.apply(this,arguments);
+  };
+  const _snap33=snapshot;
+  snapshot=function(){
+    const d=_snap33.apply(this,arguments);
+    if(d&&typeof d==="object") d.playSec=Math.floor((st.playFrames|0)/60);
+    return d;
+  };
+  const _apply33=applySnap;
+  applySnap=function(d){
+    const r=_apply33.apply(this,arguments);
+    st.playFrames=Math.max(0,Math.min(1e9,(d&&+d.playSec)|0))*60;
+    return r;
+  };
+  const _new33=newGame;
+  newGame=function(){
+    const r=_new33.apply(this,arguments);
+    st.playFrames=0;
+    return r;
+  };
+  function playText(){
+    const s=Math.floor((st.playFrames|0)/60), h=Math.floor(s/3600), m=Math.floor(s%3600/60);
+    return h>0?h+"시간 "+m+"분":(m>0?m+"분":s+"초");
+  }
+
+  /* ---------- 의견 보내기 정보: 이 기기 안에서만 만든 짧은 글(통신 없음, 이름·주소 같은 개인 정보 없음) ---------- */
+  function deviceText(){
+    const ua=navigator.userAgent||"";
+    let os="기타", br="기타", m;
+    if((m=/Android\s([\d.]+)/.exec(ua))) os="Android "+m[1].split(".")[0];
+    else if(/iPhone|iPad|iPod/.test(ua)) os="iOS"+((m=/OS (\d+)[_\d]*/.exec(ua))?" "+m[1]:"");
+    else if(/Windows/.test(ua)) os="Windows";
+    else if(/CrOS/.test(ua)) os="ChromeOS";
+    else if(/Mac OS X/.test(ua)) os="macOS";
+    else if(/Linux/.test(ua)) os="Linux";
+    if((m=/Edg\/(\d+)/.exec(ua))) br="Edge "+m[1];
+    else if((m=/(?:OPR|Opera)\/(\d+)/.exec(ua))) br="Opera "+m[1];
+    else if((m=/Firefox\/(\d+)/.exec(ua))||(m=/FxiOS\/(\d+)/.exec(ua))) br="Firefox "+m[1];
+    else if((m=/(?:Chrome|CriOS)\/(\d+)/.exec(ua))) br="Chrome "+m[1];
+    else if((m=/Version\/(\d+)[^]*Safari/.exec(ua))) br="Safari "+m[1];
+    const touch=(("ontouchstart" in window)||(navigator.maxTouchPoints>0))?"터치":"마우스";
+    let app="브라우저";
+    try{ if(window.matchMedia&&(matchMedia("(display-mode: standalone)").matches||navigator.standalone)) app="설치한 앱"; }catch(e){}
+    return os+" · "+br+" · 화면 "+Math.round(window.innerWidth)+"×"+Math.round(window.innerHeight)+" · 배율 "+(Math.round((window.devicePixelRatio||1)*10)/10)+" · "+touch+" · "+app;
+  }
+  function chapterText(){
+    const b=document.getElementById("brand");
+    let t=b?String(b.textContent||"").replace(/^\s*새벽종\s*·\s*/,"").trim():"";
+    return t||"(알 수 없음)";
+  }
+  async function swText(){
+    let names=[];
+    try{ if(window.caches&&caches.keys) names=(await caches.keys()).filter(function(k){ return k.indexOf("saebyeokjong")===0; }); }catch(e){}
+    return names.length?names.join(", "):SW_NAME+" (설치된 캐시를 읽지 못함)";
+  }
+  async function buildReport(){
+    const ng=st.ng&&st.ng.on;
+    let diff="보통"; try{ if(window.__SBJ_NG&&window.__SBJ_NG.diffName) diff=window.__SBJ_NG.diffName(); else if(st.easy) diff="쉬움"; }catch(e){}
+    let code="(저장된 기록 없음)";
+    try{
+      let data=null;
+      if(st.mode!=="title") data=window.__RPG.snapshot();
+      else if(st.hasSave) data=JSON.parse(localStorage.getItem("saebyeokjong_ch1_save")||"null");
+      if(data&&window.__RPG.validateSave(data)){
+        const enc=window.__SBJ_V8&&window.__SBJ_V8.encodeSaveCode;
+        code=enc?await enc(data):"(코드를 만들 수 없음)";
+      }
+    }catch(e){ code="(코드를 만들 수 없음)"; }
+    const sw=await swText();
+    return ["[새벽종 의견 보내기 정보]",
+      "버전: "+BUILD,
+      "서비스 워커 캐시: "+sw,
+      "장: "+chapterText(),
+      "지도: "+mapName(st.mapId)+" ("+st.x+", "+st.y+")",
+      "난이도: "+diff,
+      "두 번째 새벽: "+(ng?(st.ng.lap||2)+"회차":"아니요"),
+      "플레이 시간: "+playText(),
+      "기기: "+deviceText(),
+      "기록 코드: "+code].join("\n");
+  }
+  function legacyCopy(text){
+    try{
+      const ta=document.createElement("textarea");
+      ta.value=text; ta.setAttribute("readonly",""); ta.style.cssText="position:fixed;left:-9999px;top:0;opacity:0";
+      document.body.appendChild(ta); ta.select();
+      const ok=document.execCommand&&document.execCommand("copy");
+      ta.remove(); return !!ok;
+    }catch(e){ return false; }
+  }
+  function srSay(msg){ const el=document.getElementById("sr-status"); if(el){ el.textContent=""; setTimeout(function(){ el.textContent=msg; },10); } }
+  let rpWired=false, rpReturn=null;
+  function rpEl(){ return document.getElementById("report-modal"); }
+  function wireReport(){
+    if(rpWired) return; rpWired=true;
+    const css=document.createElement("style");
+    css.textContent="#report-modal{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;padding:12px;background:rgba(6,8,18,.84)}#report-modal[hidden]{display:none!important}#report-modal .bk-ta{min-height:180px}";
+    document.head.appendChild(css);
+    const d=document.createElement("div");
+    d.id="report-modal"; d.hidden=true; d.setAttribute("role","dialog"); d.setAttribute("aria-modal","true"); d.setAttribute("aria-labelledby","rp-title");
+    d.innerHTML='<div class="bk-card"><div class="bk-hd"><h2 id="rp-title">의견 보내기 정보</h2><button type="button" class="bk-btn" id="rp-close" aria-label="닫기">닫기</button></div>'+
+      '<div class="bk-info" id="rp-note">복사가 막혀 있어요. 아래 글을 길게 눌러 직접 복사해 주세요.</div>'+
+      '<textarea class="bk-ta" id="rp-out" rows="9" readonly aria-label="의견 보내기 정보 글"></textarea>'+
+      '<div class="bk-row"><button type="button" class="bk-btn pri" id="rp-copy">다시 복사</button></div><div class="bk-msg" id="rp-msg" role="status" aria-live="polite"></div></div>';
+    document.body.appendChild(d);
+    d.querySelector("#rp-close").addEventListener("click",closeReport);
+    d.querySelector("#rp-copy").addEventListener("click",async function(){
+      const out=d.querySelector("#rp-out"), msg=d.querySelector("#rp-msg");
+      let ok=false;
+      try{ if(navigator.clipboard&&navigator.clipboard.writeText){ await navigator.clipboard.writeText(out.value); ok=true; } }catch(e){}
+      if(!ok){ out.select(); try{ ok=document.execCommand("copy"); }catch(e){} }
+      msg.textContent=ok?"복사했어요":"길게 눌러 직접 복사해 주세요.";
+      if(ok) srSay("복사했어요");
+    });
+    d.addEventListener("keydown",function(e){
+      if(e.key==="Escape"){ e.preventDefault(); e.stopPropagation(); closeReport(); }
+      if(e.key==="Tab"){
+        const items=[].slice.call(d.querySelectorAll("button,textarea")).filter(function(el){ return !el.disabled; });
+        const first=items[0], last=items[items.length-1];
+        if(!first||document.activeElement!==(e.shiftKey?first:last)) return;
+        e.preventDefault(); (e.shiftKey?last:first).focus();
+      }
+    });
+  }
+  function showReport(text){
+    wireReport();
+    const d=rpEl(); rpReturn=document.activeElement;
+    d.querySelector("#rp-out").value=text; d.querySelector("#rp-msg").textContent="";
+    const c=document.getElementById("controls"); if(c) c.inert=true;
+    d.hidden=false; if(typeof releaseAllInputs==="function") releaseAllInputs();
+    srSay("복사가 막혀 있어요. 화면의 글을 직접 복사해 주세요.");
+    d.querySelector("#rp-close").focus();
+  }
+  function closeReport(){
+    const d=rpEl(); if(!d||d.hidden) return;
+    d.hidden=true;
+    const c=document.getElementById("controls"); if(c) c.inert=false;
+    try{ sfx("cancel"); }catch(e){}
+    if(rpReturn&&rpReturn.focus) try{ rpReturn.focus(); }catch(e){}
+  }
+  let rpBusy=false;
+  async function openReport(){
+    if(rpBusy) return; rpBusy=true;
+    try{
+      const text=await buildReport();
+      let ok=false;
+      try{ if(navigator.clipboard&&navigator.clipboard.writeText){ await navigator.clipboard.writeText(text); ok=true; } }catch(e){}
+      if(!ok) ok=legacyCopy(text);
+      if(ok){ toast("복사했어요",90); srSay("복사했어요. 의견을 보낼 때 붙여 넣어 주세요."); try{ sfx("ok"); }catch(e){} }
+      else{ toast("복사가 막혔어요. 글을 직접 복사해 주세요.",120); showReport(text); }
+      return {copied:ok,text:text};
+    } finally { rpBusy=false; }
+  }
+  window.__SBJ_REPORT={build:buildReport,open:openReport,close:closeReport,device:deviceText,playText:playText};
+  window.__SBJ_HINT={build:build,ask:ask,patterns:PATTERNS.map(function(p){ return p[1]; }),match:matchGoal,path:path,favor:favorOf,pendingNow:pendingNow};
+  window.__RPG.hint=function(){ return build(); };
+  window.__RPG.askHint=ask;
+})();
+/* ===== v33 END ===== */
 
 })();
 })();
