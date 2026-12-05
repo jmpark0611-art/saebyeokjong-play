@@ -1,4 +1,4 @@
-const CACHE="saebyeokjong-pwa-v23";
+const CACHE="saebyeokjong-pwa-v24";
 const ASSETS=[
 "./",
 "./index.html",
@@ -7,10 +7,10 @@ const ASSETS=[
 "./icon-192.png",
 "./icon-512.png",
 "./apple-touch-icon.png",
-"./assets/fonts/Galmuri11.woff2?v=6eab6e0a35",
-"./assets/fonts/Galmuri11Bold.woff2?v=69d5953ff5",
-"./assets/fonts/Galmuri14.woff2?v=ffde24d59f",
-"./assets/fonts/Galmuri9.woff2?v=21e3336d8e",
+"./assets/fonts/Galmuri11.woff2?v=455779246d",
+"./assets/fonts/Galmuri11Bold.woff2?v=b02e368f00",
+"./assets/fonts/Galmuri14.woff2?v=c8d93ff95c",
+"./assets/fonts/Galmuri9.woff2?v=0a7a78e42e",
 "./assets/img/ascent_ground.webp?v=4521c840e5",
 "./assets/img/ascent_over.webp?v=faafb95316",
 "./assets/img/bellyard_ground.webp?v=d8fb0b0563",

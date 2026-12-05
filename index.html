@@ -161,10 +161,10 @@ canvas#g{display:block;width:384px;height:576px;background:#0a0c18;image-renderi
 /* ===== BOOT START: 그림·글꼴 파일을 모두 받은 뒤 게임을 시작한다. tools/assets.py가 목록을 갱신한다. ===== */
 /* ===== ASSETS START ===== */
 const SBJ_ASSET_LIST=[
-["font_galmuri11","fonts/Galmuri11.woff2",18820,"6eab6e0a35"],
-["font_galmuri11bold","fonts/Galmuri11Bold.woff2",16684,"69d5953ff5"],
-["font_galmuri14","fonts/Galmuri14.woff2",22028,"ffde24d59f"],
-["font_galmuri9","fonts/Galmuri9.woff2",17908,"21e3336d8e"],
+["font_galmuri11","fonts/Galmuri11.woff2",18848,"455779246d"],
+["font_galmuri11bold","fonts/Galmuri11Bold.woff2",16688,"b02e368f00"],
+["font_galmuri14","fonts/Galmuri14.woff2",22076,"c8d93ff95c"],
+["font_galmuri9","fonts/Galmuri9.woff2",17908,"0a7a78e42e"],
 ["ascent_ground","img/ascent_ground.webp",44078,"4521c840e5"],
 ["ascent_over","img/ascent_over.webp",4708,"faafb95316"],
 ["bellyard_ground","img/bellyard_ground.webp",191640,"d8fb0b0563"],
@@ -1138,7 +1138,8 @@ function validSavedFlags(flags){
     "sideFerry","sideFerryHerbs","sideFerryDone","sideArchive","sideArchiveWater","sideArchiveStone","sideArchiveDone","sideWellEcho","sideWellWater","sideWellStone","sideWellEchoDone","sidePassEcho","sidePassEchoDone","tutHold","tutDouble","tutSync",
     "ch6","ch6end","ch6intro","ch6gate","ch6story","ch6deep","ch6boss","_ch6bell","_ch6card","ch6after","tutWave",
     "ch7","ch7end","ch7intro","ch7story","ch7open","ch7fork","ch7weir","ch7naru","_ch7bank","_ch7weirIn","_ch7arena","ch7boss","_ch7card","ch7after","tutSplit",
-    "ch8","ch8end","ch8intro","_ch8yard","ch8story","ch8cast","_ch8stairIn","ch8stair","_ch8arena","ch8boss","_ch8card","ch8after","tutCheer"];
+    "ch8","ch8end","ch8intro","_ch8yard","ch8story","ch8cast","_ch8stairIn","ch8stair","_ch8arena","ch8boss","_ch8card","ch8after","tutCheer",
+    "pg1","pg2","pg3","pg4","pgDone"];
   const keys=bools.concat(["chests","lamps","ch2bells","ch3names","ch4bells","ch5tabs","ch5choice","ch6bells","ch6stones","ch7bells","ch7placed","ch8hands","ch8names"]);
   if(Object.keys(flags).some(k=>!keys.includes(k))) return false;
   if(bools.some(k=>Object.prototype.hasOwnProperty.call(flags,k) && typeof flags[k]!=="boolean")) return false;
@@ -1397,7 +1398,7 @@ const audio=(()=>{
     if(sfxGain) sfxGain.gain.setTargetAtTime(volS, ac.currentTime, 0.03);
   }
   let noiseBuf=null;
-  const PERC={battle:2,boss:2,fork:4,dawn:4,field:4};
+  const PERC={battle:2,boss:2,fork:4,dawn:4,field:4,hidden:2};
   function hiss(dur,vol,freq,attack=0.02,delay=0,dest){
     if(!started||st.muted||!ac) return;
     if(!noiseBuf){ noiseBuf=ac.createBuffer(1, ac.sampleRate*0.5, ac.sampleRate); const d=noiseBuf.getChannelData(0); for(let i=0;i<d.length;i++) d[i]=Math.random()*2-1; }
@@ -1475,7 +1476,8 @@ const audio=(()=>{
     "ending":makeScore(84,"C1O1W1SOC3i1C1O1W1j1W1O3C3e1C1O1ICi3V1C1C3O3W1S1C3","A3U3c3M3A3U3g3A3c3M3g3T3A3c3T3A3"),
     "reed":makeScore(72,"C3O1C1i3V3R3V1i1C7O3S1O1C3i3V5R1V7C1i1C1O5S3W3S3O3C3i3C1i1V3R3R78","A7T7P7A7c7M7L7g7A7T7M7g7g7P7P78"),
     "fork":makeScore(100,"i1I1S3I1S1W3S3I3C7V1i1C3i1C1I3C3i3V1R5i1I1S3I1S1W3S3W3j7W1S1I3C1i1C3i78","g3Q3g3Q3g3Q3P3A3M3g3M3g3P3A3P3Z3g3Q3g3Q3M3g3T3G3M3g3P3A3g3Q3g7"),
-    "dawn":makeScore(88,"O3i3V3i3C3i1V1R7V3i3O3S3W7S7f3W3S3O3C3O3S7W3S1O1i3C3O78","L7g7c7g7A7T7c7g7P7A7c7g7M7g7L78")
+    "dawn":makeScore(88,"O3i3V3i3C3i1V1R7V3i3O3S3W7S7f3W3S3O3C3O3S7W3S1O1i3C3O78","L7g7c7g7A7T7c7g7P7A7c7g7M7g7L78"),
+    "hidden":makeScore(92,"V1i1I3C1i1V3R3V1i1V7V1i1I3S1O1I3C5I1C7O3I3C3i3C1i1V3R3V3H3R3V1i1C3V78","T3G3T3G3P3A3P3A3L3g3L3g3P3A3G3Z3A3T3A3T3M3g3P3A3G3Z3G3Q3T3G3T7")
   };
   /* ===== SCORES END ===== */
   function setSong(name){
@@ -23577,7 +23579,7 @@ return "장비, "+p.name+", "+equipStats(p).join(", ")+", 무기 "+((EQUIPS[p.we
 }
 return _ams.apply(this,arguments);
 };
-const BOSSK={boss:0.88,echo:0.30,unname:0.20,hushbell:0.34,swallowed:0.28,sunkpeal:0.28,discord:0.28,firstdawn:0.26};
+const BOSSK={boss:0.88,echo:0.30,unname:0.20,hushbell:0.34,swallowed:0.28,sunkpeal:0.28,discord:0.28,firstdawn:0.26,hidekeeper:0.26};
 function gearFrac(){
 const ps=(st.party||[]).filter(function(p){return p;});if(!ps.length)return 0;
 let s=0;
@@ -25262,6 +25264,7 @@ finishBookTouch(menu,from,toLogic(e));
 }
 ["pointerup","pointercancel","lostpointercapture"].forEach(type=>cv.addEventListener(type,endBookTouch));
 })();
+if(!ENEMIES.hidekeeper)ENEMIES.hidekeeper={id:"hidekeeper",name:"숨은종지기",mon:"hushbell",hp:230,atk:23,def:12,spd:10,xp:420,gold:300,boss:true};
 const BEAST=[
 ["rat","저녁 그늘에 숨어 사는 쥐. 쓰러질 때 아주 짧은 사람 소리를 낸다."],
 ["moss","들판 돌에 낀 이끼가 굳은 것. 느리지만 단단하다."],
@@ -25292,7 +25295,8 @@ const BEAST=[
 ["ashbell","종을 붓다 튄 재가 굳어 방울이 되었다. 울 때마다 재가 흩날린다."],
 ["moltecho","거푸집에서 흘러넘친 쇳물이 메아리를 흉내 낸다. 뜨거운 박으로 대답한다."],
 ["nightrope","새벽을 붙잡으려는 밤의 끈. 사이사이 숨을 죽이고 기다린다."],
-["firstdawn","새 종이 처음으로 내는 울림. 적이 아니라, 모두가 함께 받아야 할 첫 소리다."]
+["firstdawn","새 종이 처음으로 내는 울림. 적이 아니라, 모두가 함께 받아야 할 첫 소리다."],
+["hidekeeper","종을 끄던 날 작은 종 하나를 품고 굴로 숨은 사람. 새벽이 온 것을 종소리로만 믿는다."]
 ].filter(function(r){return ENEMIES[r[0]];});
 const ACH=[
 ["first","첫 박자","처음으로 싸움에서 이겼다."],
@@ -25311,6 +25315,7 @@ const ACH=[
 ["bosses4","네 우두머리","우두머리 넷을 물리쳤다."],
 ["bossesAll","모든 우두머리","우두머리를 모두 물리쳤다."],
 ["noteAll","여섯 구슬","박자 구슬의 여섯 가지 모양을 모두 익혔다."],
+["hidekeeper","숨은 종지기","결말 뒤, 굴 속 숨은 종지기의 종을 끝까지 들었다."],
 ["dawn","새벽을 연 손","종을 울린 결말을 보았다."],
 ["dusk","저녁을 지킨 손","종을 그대로 둔 결말을 보았다."],
 ["rush","종소리 시험","종소리 시험을 끝까지 버텼다."],
@@ -25356,6 +25361,7 @@ case "friendsAll": return metCount()>=residentIds().length;
 case "bosses4": return bossIds().filter(function(i){return x.beast[i]>0;}).length>=4;
 case "bossesAll": return bossIds().every(function(i){return x.beast[i]>0;});
 case "noteAll": return NOTES.every(function(n){return !!f[n[0]];});
+case "hidekeeper": return !!f.pgDone;
 case "dawn": return !!x.ends.dawn;
 case "dusk": return !!x.ends.dusk;
 case "rush": return !!x.rushClear;
@@ -25454,7 +25460,7 @@ sfx("menu");sr();
 }
 function bookLen(m){return m.tab===0?BEAST.length:(m.tab===1?ACH.length:(m.tab===2?CHAP.length:collection().length));}
 const NOTES=[["tutHold","길게 누르는 구슬","구슬이 등불에 닿으면 누르고, 꼬리가 끝날 때까지 쥐었다 놓는다."],["tutDouble","두 번 누르는 구슬","같은 자리에서 가볍게 두 번. 두 번째는 조금 늦어도 괜찮다."],["tutSync","엇박 마름모","다른 박자에 끼어드는 마름모. 마름모가 닿을 때 한 번."],["tutWave","물결 구슬","잠김골의 물결이 구슬을 늘였다 줄인다. 물결을 타고 누른다."],["tutSplit","갈라지는 구슬","갈림길에서 둘로 나뉘는 구슬. 번갈아 받아 울린다."],["tutCheer","응원 구슬","이웃의 이름이 적힌 구슬. 함께 누르면 대신 받아 준다."]];
-const BOSS_PLACE={boss:"숨은굴",echo:"노을성",unname:"메아리 우물",hushbell:"종루 층계참",swallowed:"종루 꼭대기",sunkpeal:"잠김골",discord:"갈림 종대",firstdawn:"새벽종"};
+const BOSS_PLACE={boss:"숨은굴",echo:"노을성",unname:"메아리 우물",hushbell:"종루 층계참",swallowed:"종루 꼭대기",sunkpeal:"잠김골",discord:"갈림 종대",firstdawn:"새벽종",hidekeeper:"숨은굴 맨 안쪽"};
 const BELLS=[["ch2bells",4,2,"노을성 작은 종","마당의 닫힌 작은 종들을 하나씩 깨웠다."],["ch4bells",3,4,"우리가 끈 종","그날 끈 종의 차례를 순서대로 짚었다."],["ch5tabs",3,5,"위패의 차례","종루 위패 셋에 남은 말을 읽었다."],["ch6bells",3,6,"물 밑의 종","얕은 물부터 깊은 물까지 차례로 울렸다."],["ch7bells",4,7,"마을의 작은 종","네 마을의 작은 종을 모아 갈림 종대에 놓았다."],["ch8hands",6,8,"새 종을 붓는 손","여섯 이웃이 새 종을 붓는 일에 손을 보탰다."]];
 function cnt(v){return Array.isArray(v)?v.length:Object.keys(v||{}).length;}
 function residentIds(){return Object.keys(RESIDENT_AI);}
@@ -25474,7 +25480,7 @@ BELLS.forEach(function(b){
 const done=chapDone(b[2]),c=done?b[1]:Math.min(b[1],cnt(f[b[0]]));
 out.push({k:"종",name:c>0||done?b[3]:"? ? ?",got:done,right:c+" / "+b[1],head:c>0||done?b[3]:"아직 깨우지 못한 종",lines:c>0||done?[b[4]]:["이 장에 가면 만날 수 있다."]});
 });
-if(chapDone(8))JUKE.forEach(function(s){
+if(chapDone(8))JUKE.filter(function(s){return !s[2]||f[s[2]];}).forEach(function(s){
 out.push({k:"음악",name:s[1],got:true,right:"A 듣기",song:s[0],head:s[1],lines:["이야기를 마친 뒤 열린 곡.","A를 누르면 들려준다. B로 돌아간다."]});
 });
 NOTES.forEach(function(nn){
@@ -25483,7 +25489,7 @@ out.push({k:"구슬",name:got?nn[1]:"? ? ?",got:got,right:got?"익힘":"",head:g
 });
 return out;
 }
-const JUKE=[["title","첫 종소리"],["town","물결목의 저녁"],["field","들길"],["cave","숨은굴"],["castle","노을성"],["mist","안개정"],["echo","메아리터"],["spire","종루"],["reed","갈숲나루"],["fork","갈림길"],["dawn","새벽 마당"],["ending","새벽종"]];
+const JUKE=[["title","첫 종소리"],["town","물결목의 저녁"],["field","들길"],["cave","숨은굴"],["castle","노을성"],["mist","안개정"],["echo","메아리터"],["spire","종루"],["reed","갈숲나루"],["fork","갈림길"],["dawn","새벽 마당"],["ending","새벽종"],["hidden","숨은 종지기","pgDone"]];
 function collectionCount(){ const c=collection().filter(function(e){ return !e.song; }); return c.filter(function(e){ return e.got; }).length+" / "+c.length; }
 const BOOK_TAB_LEFT=12,BOOK_TAB_TOP=12,BOOK_TAB_WIDTH=40,BOOK_TAB_STEP=42,BOOK_TAB_HEIGHT=16;
 const BOOK_ROW_TOP=34,BOOK_ROW_LEFT=12,BOOK_ROW_RIGHT=180;
@@ -25984,7 +25990,8 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   function drawGuide(b){
     const t=b._x22t||0, a=Math.min(1,t/8);
     ctx.save(); ctx.globalAlpha=a;
-    rr(0,0,W,H,"rgba(6,4,12,0.5)");
+    // v24: 뒤의 연습 머리줄이 비쳐 보이지 않게 거의 가린다.
+    rr(0,0,W,H,"rgba(6,4,12,0.9)"); rr(0,0,W,26,"rgb(8,6,14)"); // 머리줄은 완전히 가림
     win(10,26,172,170);
     text("박자 전투 안내",96,40,gold(),12,"center","title");
     // 작은 등불 길: 구슬이 등불로 흘러간다
@@ -26042,6 +26049,130 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   }
 })();
 /* ===== v22 END ===== */
+/* ===== v24 START: 결말 뒤 이야기 「숨은 종지기」 (tools/v24/v24_section.js → inject_v24.py) ===== */
+(function(){
+  // 8장을 마친 저장(ch8end)이면 누구나 시작할 수 있다. 진행은 st.flags.pg1~pg4·pgDone(참/거짓)만 쓴다.
+  const KEEPER_SPOT={map:"cave",x:8,y:14};
+  function stage(ff){ const f=ff||st.flags||{}; return !f.ch8end?-1:f.pgDone?5:f.pg4?4:f.pg3?3:f.pg2?2:f.pg1?1:0; }
+  const STEPS={
+    0:{who:"lamplighter",lines:[
+      "등불지기: 하늬, 새 종이 운 뒤로 밤마다 땅 밑에서 작은 종소리가 나.",
+      "등불지기: 안개정 그물지기가 낡은 방울을 건졌대. 무슨 사연일까.",
+      "하늬: 제가 가서 물어볼게요."],flag:"pg1"},
+    1:{who:"netkeeper",lines:[
+      "그물지기: 이거? 새벽 다음 날 그물에 걸린 방울 끈이야.",
+      "그물지기: 글자가 새겨졌는데, 물에 불어 못 읽겠어.",
+      "그물지기: 메아리터 돌지기라면 읽을 거다. 가져가.",
+      "방울 끈을 받았다."],flag:"pg2"},
+    2:{who:"stonekeeper",lines:[
+      "돌지기: …「종을 끄던 날에도 남아 있던 손」이라 적혀 있군.",
+      "돌지기: 이름은 지워졌군. 그날 작은 종을 숨긴 종지기가 있었다지.",
+      "돌지기: 노을성 내정 성벽지기가 그 시절을 기억할 거요."],flag:"pg3"},
+    3:{who:"wallkeeper",lines:[
+      "성벽지기: 그 종지기는 작은 종을 품고 숨은굴로 내려갔소.",
+      "성벽지기: 종소리로만 말을 듣는 이라, 새벽을 아직 모를 거요.",
+      "성벽지기: 굴 맨 안쪽에서 박자로 대답해 주시오."],flag:"pg4"}
+  };
+  const WAIT={
+    1:{who:"lamplighter",lines:["등불지기: 안개정 그물지기에게 가 봐. 방울 이야기를 들려줄 거야."]},
+    2:{who:"netkeeper",lines:["그물지기: 끈 글씨는 메아리터 돌지기에게 보여 줘."]},
+    3:{who:"stonekeeper",lines:["돌지기: 내정의 성벽지기를 찾아가 보시오."]},
+    4:{who:"wallkeeper",lines:["성벽지기: 숨은굴 맨 안쪽이오. 박자로 대답해 주시오."]}
+  };
+  const GOALS={
+    0:"등불지기에게 밤마다 들리는 종소리를 묻자",
+    1:"안개정 그물지기에게 방울 이야기를 묻자",
+    2:"메아리터 돌지기에게 방울 끈 글씨를 보이자",
+    3:"노을성 내정의 성벽지기에게 숨은 종지기를 묻자",
+    4:"숨은굴 맨 안쪽에서 숨은 종지기를 만나자"
+  };
+  const MEET=["숨은 종지기: …새벽이 왔다고? 말로는 믿지 않는다.","숨은 종지기: 이 종이 끝까지 울리도록 박자를 맞춰 보아라.","숨은 종지기: 그러면, 이제 이 손을 놓겠다."];
+  const AFTER=["숨은 종지기: …정말로, 아침 소리구나.","숨은 종지기: 이 종은 마을 종각 곁에 두겠다. 고맙다, 등불의 아이야.","숨은 종지기의 노래를 수첩 모음에서 들을 수 있다."];
+  const DONE_LINES={lamplighter:"등불지기: 땅 밑 종소리가 멎었어. 이제 종각 곁에서 아침마다 울려."};
+
+  function facingNpc(){
+    const d=DIRS[st.dir]||[0,1], fx=st.x+d[0], fy=st.y+d[1];
+    return npcAt(fx,fy)||null;
+  }
+  function nearKeeper(){ return st.mapId===KEEPER_SPOT.map&&Math.abs(st.x-KEEPER_SPOT.x)+Math.abs(st.y-KEEPER_SPOT.y)<=1; }
+  function startKeeperFight(){
+    startDialog(MEET.slice(),function(){
+      startBattle(["hidekeeper"],true);
+      if(st.battle){ st.battle._pgKeeper=true; st.battle.msg="숨은 종지기가 작은 종을 들어 올렸다!"; }
+      try{ audio.setSong("hidden"); }catch(e){}
+    });
+    if(st.dialog) st.dialog.startsBattle=true;
+  }
+  const _int24=interact;
+  interact=function(){
+    const s=stage();
+    if(st.mode==="play"&&s>=0){
+      const n=facingNpc();
+      const id=n&&n.id;
+      if(id&&STEPS[s]&&STEPS[s].who===id){
+        const step=STEPS[s];
+        try{ audio.sfx.talk(); }catch(e){}
+        startDialog(step.lines.slice(),function(){ st.flags[step.flag]=true;});
+        return;
+      }
+      if(id&&WAIT[s]&&WAIT[s].who===id){ try{ audio.sfx.talk(); }catch(e){} startDialog(WAIT[s].lines.slice()); return; }
+      if(id&&s===5&&DONE_LINES[id]&&Math.random()<0.5){ startDialog([DONE_LINES[id]]); return; }
+      if(s===4&&nearKeeper()){ startKeeperFight(); return; }
+    }
+    return _int24();
+  };
+  // 굴 맨 안쪽에 숨은 종지기를 세운다 (있는 그림 「keeper」 재사용)
+  const _npc24=npcsHere;
+  npcsHere=function(){
+    const list=_npc24.apply(this,arguments)||[];
+    if((stage()===4||st._pgOut)&&st.mapId===KEEPER_SPOT.map&&!list.some(function(n){ return n&&n.id==="hidekeeper"; }))
+      return list.concat([{id:"hidekeeper",x:KEEPER_SPOT.x,y:KEEPER_SPOT.y,dir:"up",spr:"keeper",name:"숨은 종지기"}]);
+    return list;
+  };
+  const _fw24=finishWin;
+  finishWin=function(){
+    const b=st.battle, eid=b&&b.enemies&&b.enemies[0]&&b.enemies[0].id;
+    if(b&&eid==="hidekeeper"&&b._rush==null){
+      st.battle=null; RHY.phase="idle"; RHY.tutStep=0;
+      st.flags.pgDone=true; st.mode="play";
+      musicForMap();
+      st._pgOut=true;
+      startDialog(AFTER.slice(),function(){ st._pgOut=false; });
+      return;
+    }
+    return _fw24.apply(this,arguments);
+  };
+  const _mus24=musicForMap;
+  musicForMap=function(){
+    const b=st.battle;
+    if(b&&b.enemies&&b.enemies.some(function(e){ return e&&e.id==="hidekeeper"; })){ audio.setSong("hidden"); return; }
+    return _mus24.apply(this,arguments);
+  };
+  rhyEnemyPattern=(function(prev){
+    return function(id){ if(id==="hidekeeper") return st.easy?[0,1,2,3,4]:[0,1,1.5,2.5,3.5,4,5]; return prev(id); };
+  })(rhyEnemyPattern);
+  // 숨은 종지기의 박자: 어두운 숨(누르지 않기)이 섞인 느린 종소리
+  installEnemyRhythmPhrases({
+    hidekeeper(beat,easy){
+      const offsets=easy?[0,1,2,3,4]:[0,1,1.5,2.5,3.5,4,5];
+      RHY.notes=makeEnemyRhythmNotes(beat,offsets,function(i){
+        const hush=easy?i===2:(i===3||i===6);
+        return {kind:hush?"hush":"enemy",color:hush?"#6a7380":"#ffd9a0",hush:hush};
+      });
+    }
+  });
+  const _goal24=goalText;
+  goalText=function(f){
+    const s=stage(f&&typeof f==="object"?f:null);
+    if(s>=0&&s<=4) return GOALS[s];
+    return _goal24.apply(this,arguments);
+  };
+  if(window.__RPG){
+    window.__RPG.goalText=goalText;
+    window.__RPG.pg={stage:stage,keeper:KEEPER_SPOT,goals:GOALS};
+  }
+})();
+/* ===== v24 END ===== */
 
 })();
 })();
