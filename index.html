@@ -4742,6 +4742,7 @@ function drawLaneRhy(guideNotes=RHY.notes){
   ctx.save();
   ctx.setTransform(1,0,0,1,0,0);
   ctx.imageSmoothingEnabled=false;
+  window.__LANE_WARN=(st.battle?.phase==="command"&&!st.battle.sub)?(enemyRhythmWarning(battleAliveE()[0])||""):"";   // 명령 차례 머리줄 안내(연속 표시가 비켜 주도록 길에도 알림)
   window.__drawLanternLane(ctx, {
     L:{x:LANE.x*2, y:LANE.y*2, w:LANE.w*2, h:LANE.h*2, judgeX:LANE.judgeX*2},
     t:RHY.t,
@@ -4773,7 +4774,7 @@ function drawLaneRhy(guideNotes=RHY.notes){
   if(breath) drawBattleBadge(breath,96,LANE.y+3,"#c0e8ff");
   if(st.battle?.phase==="command"&&!st.battle.sub){
     const warning=enemyRhythmWarning(battleAliveE()[0]);
-    if(warning) text(warning,LANE.x+6,LANE.y+3,"#ffe9a8",9);
+    if(warning) text(warning,LANE.x+6+(window.__LANE_TAG?window.__LANE_TAG.w+8:0),LANE.y+3,"#ffe9a8",9);   // 도움 켬 태그가 있으면 그 옆으로 비킨다
   }
 }
 
@@ -4904,6 +4905,7 @@ drawBattle=function(){
     const badges=[];
     if(p.atkBuf>0) badges.push(["집중","#ffe080"]);
     if(p.guard>0) badges.push(["막기","#8ed8ff"]);
+    if(p.stun>0) badges.push(["저림","#d8b0ff"]);
     badges.forEach((badge,j)=>drawBattleBadge(badge[0],x+20,y-10-j*12,badge[1]));
   });
   pDraw(true);
@@ -6557,28 +6559,39 @@ window.__drawLanternLane = function(ctx, opt){
     const cueTextW=(!replyCue&&cue)?window.__RPG.measurePx(cue,9):0;
     const cueW=cueTextW?Math.ceil(cueTextW)*2+12:0;
     // v36: 왼쪽 안내와 「준비」 글 사이에 논리 8px 이상의 빈 자리를 남기고, 모자라면 안내를 …로 더 일찍 줄인다
-    const headerLabMax=cueTextW?((nowX/2-cueTextW-8)-(L.x+12)/2):((L.w-24)/2-34);
+    // v39: 자동 박자 돕기가 켜져 있으면 머리줄 맨 왼쪽에 「도움 켬」 글을 두고, 안내·판정 글은 그 오른쪽(논리 4px 띄움)에서 시작한다
+    const assistOn=!!(window.__SBJ_ASSIST&&window.__SBJ_ASSIST.active&&window.__SBJ_ASSIST.active());
+    const assistTag="도움 켬";
+    const assistTagW=assistOn?Math.ceil(window.__RPG.measurePx(assistTag,9)-0.02)*2:0;
+    const tagShift=assistOn?assistTagW+20:0;
+    const headerLabMax=(cueTextW?((nowX/2-cueTextW-8)-(L.x+12)/2):((L.w-24)/2-34))-tagShift/2;
+    if(assistOn){
+      textFn(assistTag, L.x+12, L.y+4, "#9fe0d0", 9, "left");   // 글 한 줄(9px)을 길 머리줄 틈(테두리 안쪽~트랙 위)에서 1px 위로 올려 위·아래 2px씩 비움
+      window.__LANE_TAG={x:(L.x+12)/2,y:(L.y+4)/2,w:assistTagW/2,h:9,label:assistTag,lane:{x:L.x/2,y:L.y/2,w:L.w/2,h:L.h/2}};
+    } else window.__LANE_TAG=null;
     if(headJudge){
       let lab=popOn?pop.s:rhyJudgeLabel(lastJudge,opt.lastJudgeDetail,true);
       const hint=fieldTrial()&&opt.showNow&&next&&!rhyRestNote(next)?"":offbeatTimingHint()||liveTimingHint();
-      const room=cueW?headerLabMax:((L.w-24)/2-34), mp=function(s){ return window.__RPG.measurePx(s,9); };
+      const room=cueW?headerLabMax:((L.w-24)/2-34-tagShift/2), mp=function(s){ return window.__RPG.measurePx(s,9); };
       if(hint&&!popOn&&mp(lab+" · "+hint)<=room) lab+=" · "+hint;
+      if(tagShift&&mp(lab)>room&&lab.indexOf(" · 도움")>0) lab=lab.replace(" · 도움","");
       const col=popOn?(pop.col||"#ffe0a0"):lastJudge==="perfect"?"#ffe56a":lastJudge==="good"||lastJudge==="rest"?"#b8e8ff":"#f0a0a8";
       const ico=shapesOn&&!popOn?18:0;
       const w=Math.ceil(mp(lab))*2+12+ico;
-      ctx.fillStyle="#141120"; ctx.fillRect(L.x+6,L.y+3,w,22);
-      ctx.fillStyle=col; ctx.fillRect(L.x+6,L.y+24,w,2);
-      if(ico) judgeIcon(lastJudge,L.x+19,L.y+14,col);
-      textFn(lab, L.x+12+ico, L.y+6, col, 9, "left");
+      ctx.fillStyle="#141120"; ctx.fillRect(L.x+6+tagShift,L.y+3,w,22);
+      ctx.fillStyle=col; ctx.fillRect(L.x+6+tagShift,L.y+24,w,2);
+      if(ico) judgeIcon(lastJudge,L.x+19+tagShift,L.y+14,col);
+      textFn(lab, L.x+12+tagShift+ico, L.y+6, col, 9, "left");
     } else if(beating||release){
       let lab=laneLab||(enemyTurn?"A 받아치기":"A 두드리기");
       if(cueW){
         const mp=function(s){ return window.__RPG.measurePx(s,9); };
         if(mp(lab)>headerLabMax){ while(lab.length>1&&mp(lab+"…")>headerLabMax) lab=lab.slice(0,-1); lab+="…"; }
       }
-      textFn(lab, L.x+12, L.y+6, enemyTurn?"#d8b0ff":"#ffe9a8", 9, "left");
+      textFn(lab, L.x+12+tagShift, L.y+6, enemyTurn?"#d8b0ff":"#ffe9a8", 9, "left");
     }
-    if(opt.score) textFn(opt.score,L.x+12,L.y+(release||combo>=2?46:6),"#ffe9a8",9,"left");
+    const scoreLow=release||combo>=2||headJudge;   // 머리줄에 판정 글자가 있으면 구절 점수는 아랫줄로 내려 겹치지 않게 한다
+    if(opt.score) textFn(opt.score,L.x+12+(scoreLow?0:tagShift),L.y+(scoreLow?46:6),"#ffe9a8",9,"left");
     if(cue){
       const cy=L.y+(replyCue?46:6);
       const cw=Math.ceil(window.__RPG.measurePx(cue,9))*2+10;
@@ -6590,12 +6603,12 @@ window.__drawLanternLane = function(ctx, opt){
       let cy=cue||next?.replyProgress?L.y+46:(opt.comboY??L.y+6);
       const al=replyCue?"left":opt.comboAlign||"right";
       // 머리줄 왼쪽 안내와 「연속」이 닿으면 아래 줄로 내린다
-      if(!replyCue&&cy===L.y+6&&laneLab){
-        const labW=Math.ceil(window.__RPG.measurePx(laneLab,9))*2;
+      if(!replyCue&&cy===L.y+6&&(laneLab||window.__LANE_WARN)){
+        const labW=Math.ceil(window.__RPG.measurePx(laneLab||window.__LANE_WARN,9))*2;
         const combW=Math.ceil(window.__RPG.measurePx("연속 "+combo,11))*2;
-        if(L.x+12+labW+6>cx-combW) cy=L.y+46;
+        if(L.x+12+tagShift+labW+6>cx-combW) cy=laneLab?L.y+46:-1;   // 명령 차례 머리줄 안내와 닿으면: 길 아랫줄은 「다음」 칸이 쓰므로 묵은 연속 표시는 접어 둔다(읽어 주는 글에는 그대로 있음)
       }
-      textFn("연속 "+combo,cx,cy,"#ffe56a",11,al);
+      if(cy>=0) textFn("연속 "+combo,cx,cy,"#ffe56a",11,al);
     }
     if(!opt.judgeInHeader && lastJudge && !progressHint && (t-lastJudgeT)<0.7){
       const lab=rhyJudgeLabel(lastJudge,opt.lastJudgeDetail,true);
@@ -6867,48 +6880,63 @@ window.__galmuriBlit=function(ctx,s,x,y,col,sz,al){
     return marks;
   }
 
+  // v39: 글자·막대 자리를 로그로 남겨 두면(window.__UI_BOXES가 배열일 때) 시험이 겹침을 잴 수 있다
+  function uiBox(k,x,y,w,h){ const L=window.__UI_BOXES; if(Array.isArray(L)) L.push({k:k,x:x,y:y,w:w,h:h}); }
+  function measure9(t,z){ try{ return window.__RPG.measurePx(String(t==null?"":t),z||9); }catch(e){ return String(t).length*9; } }
+  function fitPx(str, maxPx, size){
+    const mw=function(t){ return measure9(t,size||9); };
+    let t=String(str==null?"":str);
+    if(mw(t)<=maxPx) return t;
+    while(t.length>1&&mw(t+"…")>maxPx) t=t.slice(0,-1);
+    return t+"…";
+  }
   function hpRow(x, y, name, hp, maxHp, opt){
     opt=opt||{};
     const colR=opt.right!=null?opt.right:x+86;
     const nameCol=opt.dead?"#888888":(opt.active?COL.gold:COL.tx);
     const marks=opt.marks||[];
-    if(opt.inline){
-      text(name, x, y, nameCol, 9);
-      const nameW=(typeof textWidth==="function")?Math.ceil(textWidth(name,9))+2:((name&&name.length)?name.length*6:18);
-      const hx=x+Math.max(20, nameW);
-      if(typeof iconHeart==="function") iconHeart(hx, y+1);
-      const gx=hx+11;
-      const num=hp+"/"+maxHp;
-      const hasMp=Number.isFinite(opt.mp), hpRight=hasMp?colR-24:colR;
-      text(num, hpRight, y+1, COL.tx, 8, "right");
-      if(hasMp){
-        text("기"+opt.mp, colR, y+1, COL.mpHi, 8, "right");
-      } else {
-        const gw=Math.max(20, (hpRight-30)-gx);
-        gauge(gx, y+3, gw, 5, hp/Math.max(1,maxHp), "hp");
-      }
-      let mx=x;
-      marks.forEach(function(mark){
-        text(mark.label,mx,y+9,mark.color,7);
-        const mw=typeof textWidth==="function"?Math.ceil(textWidth(mark.label,7)):mark.label.length*5;
-        mx+=mw+3;
+    const tw=function(t,z){ return Math.ceil(measure9(t,z)-0.02); };
+    // v39: 글자 그림은 왼쪽 맞춤이면 x+2에서 시작해 x+글자폭+1에서 끝나고, 오른쪽 맞춤이면 x-4에서 끝난다(시험으로 잰 값).
+    // 상태(집중·막기·저림)는 글 대신 5×5 색 표(무대 위 이름표와 같은 색)로 아래 줄 막대 오른쪽에 둔다.
+    const PIP=5, PIPGAP=3, INKR=4, GAP=4;
+    const pipsW=marks.length?marks.length*PIP+(marks.length-1)*PIPGAP:0;
+    const drawPips=function(inkRight, py){
+      marks.slice().reverse().forEach(function(mark,i){
+        const px=inkRight-PIP-i*(PIP+PIPGAP);
+        rr(px,py,PIP,PIP,mark.color); uiBox("pip",px,py,PIP,PIP);
       });
+    };
+    if(opt.inline){
+      const num=opt.compact?String(hp):hp+"/"+maxHp;   // 숫자가 아주 커서 칸이 모자라면(기본 수치에선 없음) 지금 체력만 보인다
+      const hasMp=Number.isFinite(opt.mp);
+      const mpStr=hasMp?"기"+opt.mp:"";
+      const mpW=hasMp?Math.max(opt.mpColW||0, tw(mpStr,8), tw("기99",8)):0;   // 기 칸은 두 자리(99)까지 늘 같은 폭
+      const hpW=Math.max(opt.hpColW||0, tw(num,8));                          // 체력 칸은 일행 중 가장 긴 숫자 폭
+      const hpRight=hasMp?colR-mpW-GAP:colR;
+      const nameMax=Math.max(9, hpRight-hpW-x-GAP-5);
+      const nm=fitPx(name,nameMax,9);
+      text(nm, x, y, nameCol, 9); uiBox("name",x+2,y+2,tw(nm,9)-1,9);
+      if(hasMp){ text(mpStr, colR, y+1, COL.mpHi, 8, "right"); uiBox("mp",colR-INKR-tw(mpStr,8),y+3,tw(mpStr,8),9); }
+      text(num, hpRight, y+1, COL.tx, 8, "right"); uiBox("hp",hpRight-INKR-tw(num,8),y+3,tw(num,8),9);
+      const gx=x+2, gr=colR-INKR;
+      const gw=Math.max(16, gr-gx-(pipsW?pipsW+GAP:0));
+      gauge(gx, y+14, gw, 3, hp/Math.max(1,maxHp), "hp"); uiBox("gauge",gx,y+14,gw,3);
+      if(pipsW) drawPips(gr, y+13);
       return;
     }
-    text(name, x, y, nameCol, 9);
-    let mr=colR;
-    marks.slice().reverse().forEach(function(mark){
-      text(mark.label,mr,y,mark.color,7,"right");
-      const mw=typeof textWidth==="function"?Math.ceil(textWidth(mark.label,7)):mark.label.length*5;
-      mr-=mw+4;
-    });
-    if(typeof iconHeart==="function") iconHeart(x, y+12);
-    const gx=x+12;
+    // 적 칸: 이름(칸 안으로 줄임) + 상태 표 · 하트+막대+숫자
+    const nameMax=colR-INKR-1-x-(pipsW?pipsW+GAP:0);
+    const nm=fitPx(name,nameMax,9);
+    text(nm, x, y, nameCol, 9); uiBox("name",x+2,y+2,tw(nm,9)-1,9);
+    if(pipsW) drawPips(colR-INKR, y+3);
+    const gx=x+10;
     const num=hp+"/"+maxHp;
-    const numW=((typeof textWidth==="function")?Math.ceil(textWidth(num,8)):(String(num).length*6))+6;
-    const gw=Math.max(10, (colR-numW)-gx);
-    gauge(gx, y+14, gw, 5, hp/Math.max(1,maxHp), "hp");
-    text(num, colR, y+12, COL.tx, 8, "right");
+    const numW=tw(num,8);
+    const gw=Math.max(10, (colR-INKR-numW-GAP)-gx);
+    if(typeof iconHeart==="function") iconHeart(x, y+13);
+    uiBox("heart",x,y+13,7,6);
+    gauge(gx, y+14, gw, 5, hp/Math.max(1,maxHp), "hp"); uiBox("gauge",gx,y+14,gw,5);
+    text(num, colR, y+12, COL.tx, 8, "right"); uiBox("hp",colR-INKR-numW,y+14,numW,9);
   }
 
   drawBattleHud=function(){
@@ -7010,8 +7038,9 @@ window.__galmuriBlit=function(ctx,s,x,y,col,sz,al){
       b._battleRowTop=msgTop+menuRows.offset;
       b._battleRowStep=kind==="items"?itemLineH:kind==="skills"?lineH:menuRows.step;
     }
-    let maxUsedH=Math.max(28, maxLaneY-laneGap-msgTop);
-    const {minRow}=BATTLE_COMMAND_PANEL, padT=3, padB=1;
+    // 명령이 5개(맞소리가 열린 뒤)면 줄 10px×5에 위 3·아래 3 여백이 필요해, 길과의 틈 4px을 2px로 줄여 창을 2px 늘린다
+    let maxUsedH=Math.max(28, maxLaneY-laneGap-msgTop+(cmds&&cmds.length>=5?2:0));
+    const {minRow}=BATTLE_COMMAND_PANEL, padT=2, padB=4;   // 글 잉크가 위·아래 테두리에서 같은 거리(1.5px)로 떨어지게
     b._cmdCount=cmds?.length||0;
     b._cmdUsesLane=!!(cmds&&padT+b._cmdCount*minRow+padB>maxUsedH);
     if(b._cmdUsesLane) maxUsedH=H-bottomPad-msgTop;
@@ -7039,10 +7068,14 @@ window.__galmuriBlit=function(ctx,s,x,y,col,sz,al){
     ctx.setTransform(1,0,0,1,0,0);
     pxFill(95*2, (statusY+4)*2, 1, (statusH-12)*2, "rgba(232,200,106,0.28)");
     ctx.restore();
+    const wpx=function(t){ return Math.ceil(measure9(t,8)-0.02); };
+    const fullW=Math.max(0,...party.map(p=>wpx(p.hp+"/"+p.maxHp))), mpColW=Math.max(wpx("기99"),...party.map(p=>wpx("기"+p.mp)));
+    const compactHp=fullW+mpColW+8+10>82;   // 이름 칸을 최소 10px 남기려면 체력은 지금 값만
+    const hpColW=compactHp?Math.max(0,...party.map(p=>wpx(String(p.hp)))):fullW;
     party.forEach((p,i)=>{
       const y=statusY+5+i*rowH;
       const active=!!(b.actor&&b.actor.typ==="p"&&b.actor.ref===p) || (typeof RHY!=="undefined" && RHY.actor===i && (b.phase==="command"|| (RHY.phase&&String(RHY.phase).indexOf("beats")>=0)));
-      hpRow(100, y, p.name, p.hp, p.maxHp, {dead:p.hp<=0, active:active, right:180, inline:true, mp:p.mp, marks:battleStatusMarks(p)});
+      hpRow(98, y, p.name, p.hp, p.maxHp, {dead:p.hp<=0, active:active, right:186, inline:true, mp:p.mp, hpColW:hpColW, mpColW:mpColW, compact:compactHp, marks:battleStatusMarks(p)});
     });
 
     if(kind==="cmds"){
@@ -7075,7 +7108,7 @@ window.__galmuriBlit=function(ctx,s,x,y,col,sz,al){
         const cur=showMp?candidate.mp:candidate.hp, max=showMp?candidate.maxMp:candidate.maxHp;
         const amount=showMp?(effect.mp||0):(effect.heal||0);
         const needed=party.some(function(p){ return needsRecovery(effect,p); });
-        text(needed?candidate.name+" "+(showMp?"기력 ":"체력 ")+cur+" > "+Math.min(max,cur+amount):"이미 충분히 회복했다.", 94, msgTop+usedH-17, needed?(showMp?COL.mpHi:COL.hpHi):COL.hpLo, 9);
+        text(needed?candidate.name+" "+(showMp?"기력 ":"체력 ")+cur+" > "+Math.min(max,cur+amount):"이미 충분하다.", 94, msgTop+usedH-17, needed?(showMp?COL.mpHi:COL.hpHi):COL.hpLo, 9);
       }
     } else if(kind==="itemTarget"){
       const selected=(b.itemList||[])[b.itemIdx], effect=selected&&ITEMS[selected.id], target=party[b.itemTargetIdx]||party[0];
@@ -7104,10 +7137,10 @@ window.__galmuriBlit=function(ctx,s,x,y,col,sz,al){
       const skill=SPELLS[(b.skillList||[])[b.skillIdx]], enough=skill&&actor.mp>=skill.mp;
       const recoverable=skill&&(skill.target!=="ally"||party.some(function(p){ return needsRecovery(skill,p); }));
       if(skill){
-        text(spellSummary(skill,actor),94,msgTop+7,COL.gold2,9);
-        wrapPx(skill.desc||"",88,9).slice(0,2).forEach(function(ln,i){ text(ln,94,msgTop+20+i*11,COL.tx,9); });
-        const prompt=!enough?"기력이 부족하다.":!recoverable?"이미 충분히 회복했다.":"기력 "+actor.mp+" > "+(actor.mp-skill.mp);
-        text(prompt,94,msgTop+usedH-12,enough&&recoverable?COL.mpHi:COL.hpLo,9);
+        text(spellSummary(skill,actor),94,msgTop+6,COL.gold2,9);
+        wrapPx(skill.desc||"",88,9).slice(0,2).forEach(function(ln,i){ text(ln,94,msgTop+18+i*11,COL.tx,9); });
+        const prompt=!enough?"기력이 부족하다.":!recoverable?"이미 충분하다.":"기력 "+actor.mp+" > "+(actor.mp-skill.mp);
+        text(prompt,94,msgTop+usedH-14,enough&&recoverable?COL.mpHi:COL.hpLo,9);
       }
     } else if(kind==="syncs"){
       const options=b.syncList||[], selected=SPELLS[SYNC_SPELL_ID[options[b.syncIdx]]];
@@ -7128,11 +7161,11 @@ window.__galmuriBlit=function(ctx,s,x,y,col,sz,al){
       liveEnemies.forEach(function(enemy,i){
         const selected=enemy===target, row=b._battleRowTop+i*b._battleRowStep;
         if(selected) rr(8,row,menuRows.width-8,b._battleRowStep,"rgba(232,200,106,0.19)");
-        text((selected?"▶ ":"  ")+enemyLabel(enemy),10,row+2,selected?COL.gold:COL.tx,9);
+        text(fitPx((selected?"▶ ":"  ")+enemyLabel(enemy),menuRows.width-14,9),10,row+2,selected?COL.gold:COL.tx,9);
       });
       win(88,msgTop,100,usedH);
       if(target){
-        text(enemyLabel(target),94,msgTop+7,COL.gold2,9);
+        text(fitPx(enemyLabel(target),84,9),94,msgTop+7,COL.gold2,9);
         text("체력 "+target.hp+"/"+target.maxHp,94,msgTop+22,COL.hpHi,9);
         text("A 선택  ·  B 뒤로",94,msgTop+usedH-17,COL.dim,8);
       }
@@ -14293,7 +14326,7 @@ function trackedSideStory(){
       const items=alive.map(function(e,i){ const it=intentTxt(e,false); return it?{e,it,nm:alive.length>1?enemyLabel(e):""}:null; }).filter(Boolean);
       if(items.length){
         const warning=enemyRhythmWarning(alive[0]);
-        const left=LANE.x+6+(warning?mp(warning)+8:0), right=LANE.judgeX-10, room=right-left;
+        const tagOff=window.__LANE_TAG?window.__LANE_TAG.w+8:0, left=LANE.x+6+tagOff+(warning?mp(warning)+8:0), right=LANE.judgeX-10, room=right-left;   // 「도움 켬」 태그 자리만큼 비운다
         const opts=[
           items.map(function(o,i){ return (i===0?"다음 · ":"")+(o.nm?o.nm+" ":"")+o.it; }).join("  /  "),
           items.map(function(o,i){ return (i===0?"다음 · ":"")+o.it; }).join(" / "),
@@ -14429,6 +14462,11 @@ function trackedSideStory(){
     } else if(b.phase!=="win"&&b.phase!=="lose"&&RHY.combo>=2){ parts.push("연속 "+RHY.combo); }
     const cheerPop=RHY._cheerPop; // v21: 응원 구슬을 받은 마을 사람 이름도 읽어 준다
     if(cheerPop&&cheerPop.notes===RHY.notes&&RHY.t-cheerPop.t>=0&&RHY.t-cheerPop.t<1.2) parts.push(cheerPop.s);
+    if(b.phase!=="win"&&b.phase!=="lose"){   // v39: 일행·적 칸의 상태를 글 대신 점으로 그리므로 읽어 주는 글에 이름과 함께 적는다
+      const cond=function(m){ const t=[]; if(m.atkBuf>0) t.push("집중"); if(m.guard>0) t.push("막기"); if(m.stun>0) t.push("저림"); return t.length?(m.name||"적")+" "+t.join(" ")+" 상태":""; };
+      const conds=st.party.concat(ens).map(cond).filter(Boolean);
+      if(conds.length) parts.push(conds.join(", "));
+    }
     if((b.syncG||0)>=80 && syncReady()) parts.push("맞소리 준비");
     if(b._srPhase) parts.push(b._srPhase);
     if(ens.some(function(e){ return e.phase2; })) parts.push("소리가 달라졌다");
@@ -24007,7 +24045,11 @@ c.list.forEach(function(p,i){
 const y=44+i*26;
 text(p.name,18,y,TX(),10);
 text("수준 "+p.lv,176,y,GOLD(),10,"right");
-text("체력 +"+p.hp+"   기력 +"+p.mp+"   힘 +"+p.atk+"   방어 +"+p.def,18,y+13,NUM(),8);
+const statLine=function(sep){return "체력 +"+p.hp+sep+"기력 +"+p.mp+sep+"힘 +"+p.atk+sep+"방어 +"+p.def;};
+const statW=function(t){try{return window.__RPG.measurePx(t,8);}catch(e){return t.length*5;}};
+let sl=statLine("   ");if(statW(sl)>155)sl=statLine("  ");if(statW(sl)>155)sl=statLine(" ");
+if(statW(sl)>155) sl=sl.replace(/(체력|기력|힘|방어) \+/g,"$1+");
+text(sl,18,y+13,NUM(),8);
 });
 ctx.restore();
 }
@@ -27925,7 +27967,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
 (function(){
   const NAV=window.__SBJ_NAV, RQ=window.__SBJ_REQ;
   if(!NAV||!window.__RPG) return;
-  const BUILD="v38", SW_NAME="saebyeokjong-pwa-v38";
+  const BUILD="v39", SW_NAME="saebyeokjong-pwa-v39";
 
   /* ---------- 길잡이: 목표 글(goalText)에서 말투와 갈 곳을 고른다 ----------
      goalText가 진행 깃발을 읽어 만든 글을 기준으로 삼으므로, 목표 글이 바뀌어도 오래된 안내가 남지 않는다.
@@ -28567,23 +28609,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     return _label.apply(this,arguments);
   };
 
-  /* ---- 길 머리줄 위 오른쪽 「도움 켬」 표(「준비 N」·「지금!」 글 칸 오른쪽에 붙고, 위쪽 줄과는 가로세로로 떨어진다) ---- */
-  let lastMark=null;
-  function mark(){
-    lastMark=null;
-    if(!active()||typeof LANE==="undefined"||!LANE) return;
-    const label="도움 켬", L=LANE;
-    const w=Math.ceil(window.__RPG.measurePx(label,8))+8;
-    const x=186-w, y=Math.max(3,Math.round(L.y-11)), cx=x+w/2;   // 아래 모서리가 길 윗변에 닿고, 머리줄 글(L.y+3부터)과는 세로로 2px 이상 떨어짐
-    drawBattleBadge(label,cx,y,"#9fe0d0");
-    lastMark={x:Math.round(cx-w/2),y:y,w:w,h:11,lane:{x:L.x,y:L.y,w:L.w,h:L.h,judgeX:L.judgeX},label:label};
-  }
-  const _drawBattle=drawBattle;
-  drawBattle=function(){
-    const r=_drawBattle.apply(this,arguments);
-    try{ mark(); }catch(e){}
-    return r;
-  };
+  /* 「도움 켬」 글은 v39부터 길 머리줄 안(맨 왼쪽)에 길 그림 쪽 코드가 그린다. 자리는 window.__LANE_TAG에 남는다. */
 
   const _status=accessibleStatus;
   accessibleStatus=function(){
@@ -28595,7 +28621,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   window.__SBJ_ASSIST={
     on:function(){ return st.assist===true; }, active:active,
     autoHits:function(){ return (st.battle&&st.battle._assistAuto)||0; },
-    marker:function(){ return lastMark&&active()?Object.assign({},lastMark):null; },
+    marker:function(){ const t=window.__LANE_TAG; return t&&active()?Object.assign({},t):null; },
     lastAuto:function(){ return lastAuto?{i:lastAuto.n.i,t:lastAuto.t}:null; }
   };
 })();
