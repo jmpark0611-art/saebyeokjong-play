@@ -1,4 +1,4 @@
-const CACHE="saebyeokjong-pwa-v25";
+const CACHE="saebyeokjong-pwa-v26";
 const ASSETS=[
 "./",
 "./index.html",
@@ -97,6 +97,7 @@ const ASSETS=[
 "./assets/img/pass_over.webp?v=a82a554334",
 "./assets/img/peak_ground.webp?v=b88a3f2cbf",
 "./assets/img/peak_over.webp?v=b54f7ec4f1",
+"./assets/img/port_v26.webp?v=14d7ee5e98",
 "./assets/img/reedferry_ground.webp?v=a2a637906c",
 "./assets/img/reedferry_over.webp?v=d78a620b53",
 "./assets/img/scribe_ground.webp?v=bda39c9001",
