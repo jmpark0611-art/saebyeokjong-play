@@ -1142,7 +1142,8 @@ function validSavedFlags(flags){
     "ch6","ch6end","ch6intro","ch6gate","ch6story","ch6deep","ch6boss","_ch6bell","_ch6card","ch6after","tutWave",
     "ch7","ch7end","ch7intro","ch7story","ch7open","ch7fork","ch7weir","ch7naru","_ch7bank","_ch7weirIn","_ch7arena","ch7boss","_ch7card","ch7after","tutSplit",
     "ch8","ch8end","ch8intro","_ch8yard","ch8story","ch8cast","_ch8stairIn","ch8stair","_ch8arena","ch8boss","_ch8card","ch8after","tutCheer",
-    "pg1","pg2","pg3","pg4","pgDone","rhyS"];
+    "pg1","pg2","pg3","pg4","pgDone","rhyS",
+    "req1","req1Step","req1Done","req2","req2Step","req2Done","req3","req3Step","req3Done","req4","req4Step","req4Done","req5","req5Step","req5Done","req6","req6Step","req6Done","req7","req7Step","req7Done","req8","req8Step","req8Done"];
   const keys=bools.concat(["chests","lamps","ch2bells","ch3names","ch4bells","ch5tabs","ch5choice","ch6bells","ch6stones","ch7bells","ch7placed","ch8hands","ch8names"]);
   if(Object.keys(flags).some(k=>!keys.includes(k))) return false;
   if(bools.some(k=>Object.prototype.hasOwnProperty.call(flags,k) && typeof flags[k]!=="boolean")) return false;
@@ -8761,15 +8762,18 @@ function chapterFiveObjective(gateOpen, found, mapId, bossDefeated){
   }
 })();
 
-function updateChapterBrand(){
-  const f=st.flags;
-  const title=f.ch8||f.ch8end?"8장 새벽종":
+function chapterBrandTitle(f){
+  f=f||{};
+  return f.ch8||f.ch8end?"8장 새벽종":
     f.ch7||f.ch7end?"7장 소리를 나누는 사람들":
     f.ch6||f.ch6end?"6장 물 아래의 종소리":
     f.ch5||f.ch5end?"5장 새벽이냐, 이슬이냐":
     f.ch4||f.ch4end?"4장 우리가 끈 종":
     f.ch3||f.ch3end?"3장 불리지 못한 이름":
     f.ch2||f.ch2end?"2장 안개 너머의 성":"1장 끝나지 않는 하루";
+}
+function updateChapterBrand(){
+  const title=chapterBrandTitle(st.flags);
   const chip=hudChipInfo();
   const label="<b>새벽종</b> · "+title+(chip?" · "+chip.t:"");
   const brand=document.getElementById("brand");
@@ -24890,7 +24894,9 @@ const saved=valid&&x.ai?sanitize(x,flags):null;
 const memory=saved?.ai;
 const delivery=memory?.favor.to?favorDestination(memory.favor.to):"";
 const replies=memory?pendingFavorReplies(memory):[];
-v={ch:valid?savedChapterLabel(flags,d.mapId):chapterOf(flags),place:(mp&&mp.name)||"",lv:d.party[0].lv,n:d.party.length,
+const df=["easy","normal","hard"].indexOf(d.diff)>=0?d.diff:(d.easy===true?"easy":(d.ng&&d.ng.hard===true?"hard":"normal"));
+v={brand:chapterBrandTitle(flags),diffName:df==="easy"?"쉬움":df==="hard"?"어려움":"",ngOn:!!(d.ng&&d.ng.on),
+ch:valid?savedChapterLabel(flags,d.mapId):chapterOf(flags),place:(mp&&mp.name)||"",lv:d.party[0].lv,n:d.party.length,
 play:Number.isFinite(x.play)?fmtPlay(x.play):"",at:Number.isFinite(x.savedAt)&&x.savedAt>0?fmtDate(x.savedAt):"",
 story:activeSideStory(x.trackedSideStory,flags,x.ai)?.title||"",arrival:arrival,
 resident:saved?.trackedResident?residentName(saved.trackedResident,memory):"",
@@ -24943,9 +24949,25 @@ return raw?a:fitSummary(a);
 }
 function titleOpts(){const a=st.hasSave?["새로 시작","이어하기"]:["새로 시작"];if(window.__SBJ_NG&&window.__SBJ_NG.showOpt())a.push("두 번째 새벽");a.push("기록 백업");return a;}
 function titleBoxY(opts){return opts.length>=4?106:(st.hasSave?124:134);}
+function titleBrandLabel(){
+const opts=titleOpts(),o=opts[st.titleIdx]||"";
+let title="1장 끝나지 않는 하루",chip=st.easy?"쉬움":"";
+if(st.hasSave&&(o==="이어하기"||o==="기록 백업")){
+const v=savedSummary();
+if(v&&v.brand){title=v.brand;chip=[v.ngOn?"두 번째 새벽":"",v.diffName].filter(Boolean).join(" · ");}
+}else if(o==="두 번째 새벽")chip=["두 번째 새벽",chip].filter(Boolean).join(" · ");
+return "<b>새벽종</b> · "+title+(chip?" · "+chip:"");
+}
+const _ucb30=updateChapterBrand;
+updateChapterBrand=function(){
+if(st.mode!=="title")return _ucb30.apply(this,arguments);
+const b=document.getElementById("brand"),l=titleBrandLabel();
+if(b&&b.innerHTML!==l)b.innerHTML=l;
+};
 const _dt=drawTitle;
 drawTitle=function(){
 _dt.apply(this,arguments);
+try{updateChapterBrand();}catch(e){}
 const opts=titleOpts();
 const boxY=titleBoxY(opts),boxH=14+opts.length*18;
 if(st.titleIdx>=opts.length)st.titleIdx=0;
@@ -25395,6 +25417,8 @@ const ACH=[
 ["noteAll","여섯 구슬","박자 구슬의 여섯 가지 모양을 모두 익혔다."],
 ["hidekeeper","숨은 종지기","결말 뒤, 굴 속 숨은 종지기의 종을 끝까지 들었다."],
 ["rhythmS","한 곡의 박자","박자 겨루기에서 S 등급을 받았다."],
+["req4","작은 부탁 넷","마을 사람들의 작은 부탁 넷을 들어주었다."],
+["reqAll","여덟 부탁","장마다 하나씩, 작은 부탁 여덟을 모두 들어주었다."],
 ["dawn","새벽을 연 손","종을 울린 결말을 보았다."],
 ["dusk","저녁을 지킨 손","종을 그대로 둔 결말을 보았다."],
 ["rush","종소리 시험","종소리 시험을 끝까지 버텼다."],
@@ -25443,6 +25467,8 @@ case "bossesAll": return bossIds().every(function(i){return x.beast[i]>0;});
 case "noteAll": return NOTES.every(function(n){return !!f[n[0]];});
 case "hidekeeper": return !!f.pgDone;
 case "rhythmS": return !!f.rhyS;
+case "req4": return !!(window.__SBJ_REQ&&window.__SBJ_REQ.count()>=4);
+case "reqAll": return !!(window.__SBJ_REQ&&window.__SBJ_REQ.count()>=window.__SBJ_REQ.list.length);
 case "dawn": return !!x.ends.dawn;
 case "dusk": return !!x.ends.dusk;
 case "rush": return !!x.rushClear;
@@ -25562,6 +25588,7 @@ BELLS.forEach(function(b){
 const done=chapDone(b[2]),c=done?b[1]:Math.min(b[1],cnt(f[b[0]]));
 out.push({k:"종",name:c>0||done?b[3]:"? ? ?",got:done,right:c+" / "+b[1],head:c>0||done?b[3]:"아직 깨우지 못한 종",lines:c>0||done?[b[4]]:["이 장에 가면 만날 수 있다."]});
 });
+if(window.__SBJ_REQ)window.__SBJ_REQ.book().forEach(function(e){out.push(e);});
 if(chapDone(8))JUKE.filter(function(s){return !s[2]||f[s[2]];}).forEach(function(s){
 out.push({k:"음악",name:s[1],got:true,right:"A 듣기",song:s[0],head:s[1],lines:["이야기를 마친 뒤 열린 곡.","A를 누르면 들려준다. B로 돌아간다."]});
 });
@@ -25616,6 +25643,15 @@ if(c.n!==5)return c.lines;
 const endings=[x.ends.dawn?"새벽":"",x.ends.dusk?"이슬":""].filter(Boolean);
 return endings.length?c.lines.concat("본 결말 · "+endings.join(" / ")):c.lines;
 }
+function fitLeft(s,x0,size,rightX,rightText,rightSize){
+const m=window.__RPG&&window.__RPG.measurePx;
+if(!s||!m)return s||"";
+const max=rightX-(rightText?m(rightText,rightSize||8):0)-8-x0;
+if(max<=0||m(s,size)<=max)return s;
+let u=s;
+while(u.length>1&&m(u+"…",size)>max)u=u.slice(0,-1);
+return u+"…";
+}
 function drawBook(m){
 const x=x9();
 win(6,6,180,276);
@@ -25633,41 +25669,45 @@ if(on){hbar(BOOK_ROW_LEFT,y-2,BOOK_ROW_RIGHT-BOOK_ROW_LEFT,rh-1);drawCursor(10,y
 if(m.tab===0){
 const r=BEAST[i],e=ENEMIES[r[0]],met=r[0]in x.beast;
 text(String(i+1).padStart(2,"0"),22,y+1,DIM(),8);
-text(met?e.name:"? ? ?",40,y,met?(on?GOLD():TX()):DIM(),10);
-if(met)text("물리침 "+(x.beast[r[0]]||0),176,y+1,NUM(),8,"right");
+const right=met?"물리침 "+(x.beast[r[0]]||0):"";
+text(fitLeft(met?e.name:"? ? ?",40,10,176,right,8),40,y,met?(on?GOLD():TX()):DIM(),10);
+if(right)text(right,176,y+1,NUM(),8,"right");
 }else if(m.tab===1){
 const a=ACH[i],got=!!x.ach[a[0]];
 ctx.save();ctx.globalAlpha=got?1:0.45;
 ctx.fillStyle=got?"#e8c86a":"#6a6070";ctx.beginPath();ctx.arc(26,y+5,3.2,0,Math.PI*2);ctx.fill();
 ctx.restore();
 const record=rushRecord(a[0],x),known=got||record;
-text(known?a[1]:"? ? ?",36,y,known?(on?GOLD():TX()):DIM(),10);
-if(record)text(rushProgress(x),176,y+1,x.rushClear?GOLD():NUM(),8,"right");
+const right=record?rushProgress(x):"";
+text(fitLeft(known?a[1]:"? ? ?",36,10,176,right,8),36,y,known?(on?GOLD():TX()):DIM(),10);
+if(right)text(right,176,y+1,x.rushClear?GOLD():NUM(),8,"right");
 }else if(m.tab===3){
 const e=collection()[i];
 text(e.k,18,y+1,DIM(),8);
-text(e.name,58,y,e.got?(on?GOLD():TX()):DIM(),10);
+text(fitLeft(e.name,58,10,176,e.right,8),58,y,e.got?(on?GOLD():TX()):DIM(),10);
 if(e.right)text(e.right,176,y+1,NUM(),8,"right");
 }else{
 const c=CHAP[i],done=chapDone(i+1);
 text(c.n+"장",22,y,GOLD2(),9);
-text(done?c.name:"아직 오지 않은 장",44,y,done?(on?GOLD():TX()):DIM(),10);
+text(fitLeft(done?c.name:"아직 오지 않은 장",44,10,176,"",8),44,y,done?(on?GOLD():TX()):DIM(),10);
 if(done){ const fd=chapFound(c); const parts=[]; if(fd.gt) parts.push("상자 "+fd.g+"/"+fd.gt); if(fd.tt) parts.push("자국 "+fd.t+"/"+fd.tt); text(parts.length?parts.join("  ·  "):c.lines[1], 44, y+13, DIM(), 8); }
 }
 }
 if(n>rows){ const sh=rows*rh, bh=Math.max(10,sh*rows/n), by=y0+(sh-bh)*(m.top/(n-rows)); rr(181,y0,2,sh,"rgba(255,255,255,0.08)"); rr(181,by,2,bh,"rgba(232,200,106,0.6)"); }
 rr(16,206,160,1,"rgba(201,165,90,0.35)");
 let lines=[],head="";
-if(m.tab===0){ const r=BEAST[m.idx], met=r[0] in x.beast; head=met?ENEMIES[r[0]].name:"아직 만나지 못했다"; lines=met?wrapPx(r[1],156,9).slice(0,3):["만나면 여기에 적힌다."]; text("도감 "+beastCount()+" / "+BEAST.length, 176, 212, DIM(), 8, "right"); }
+let count="";
+if(m.tab===0){ const r=BEAST[m.idx], met=r[0] in x.beast; head=met?ENEMIES[r[0]].name:"아직 만나지 못했다"; lines=met?wrapPx(r[1],156,9).slice(0,3):["만나면 여기에 적힌다."]; count="도감 "+beastCount()+" / "+BEAST.length; }
 else if(m.tab===1){
 const a=ACH[m.idx],record=rushRecord(a[0],x);
 head=x.ach[a[0]]||record?a[1]:"아직 남기지 않은 발자취";
 lines=wrapPx(record||a[2],156,9).slice(0,3);
-text(achCount()+" / "+ACH.length, 176, 212, DIM(), 8, "right");
+count=achCount()+" / "+ACH.length;
 }
-else if(m.tab===3){const e=collection()[m.idx];head=e.head;lines=e.lines.slice(0,3);text("모음 "+collectionCount(),176,212,DIM(),8,"right");}
+else if(m.tab===3){const e=collection()[m.idx];head=e.head;lines=e.lines.slice(0,3);count="모음 "+collectionCount();}
 else{const c=CHAP[m.idx],done=chapDone(m.idx+1);head=done?c.name:"?";lines=done?chapterRecordLines(c,x):["이야기를 이어 가면 열린다."];}
-text(head,18,212,GOLD(),9);
+if(count)text(count,176,212,DIM(),8,"right");
+text(fitLeft(head,18,9,176,count,8),18,212,GOLD(),9);
 lines.forEach(function(l,i){text(l,18,226+i*12,TX(),9);});
 text("터치/밀기 · B 돌아가기", 96, 263, DIM(), 8, "center");
 }
@@ -27170,6 +27210,368 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   }
 })();
 /* ===== v28 END ===== */
+/* ===== v30 START: 작은 부탁 여덟 가지 (tools/v30/v30_section.js → inject_v30.py) ===== */
+(function(){
+  // 장마다 마을 주민 한 명이 작은 부탁을 한다. 진행은 st.flags.reqN(받음)·reqNStep(가운데 단계)·reqNDone(마침)만 쓴다.
+  // 그 장에 들어서면 받을 수 있고, 장이 지나도 언제든 마칠 수 있다(두 번째 새벽에서도 다시 받을 수 있다).
+  const say=function(){ try{ if(typeof syncAccessibleStatus==="function") syncAccessibleStatus(); }catch(e){} };
+  const beep=function(k){ try{ audio.sfx[k](); }catch(e){} };
+  const REQ=[
+    {n:1,title:"떠내려간 노끈",ch:1,who:"sailor",name:"나룻배 아저씨",town:"물결목",type:"find",
+      avail:function(f){ return !!(f.elder||f.ch1end); },
+      spot:{map:"world",x:15,y:12,label:"이슬녘 들판 동쪽 풀숲",short:"들판 풀숲"},reward:{gold:40},
+      offer:["나룻배 아저씨: 하늬야, 작은 부탁 하나 들어줄래?","나룻배 아저씨: 바람에 노끈 꾸러미가 들판으로 날아갔어.","나룻배 아저씨: 이슬녘 들판 동쪽 풀숲 어디쯤일 거다."],
+      wait:["나룻배 아저씨: 노끈은 들판 동쪽 풀숲에 있을 거야. 반짝이는 데를 살펴봐."],
+      found:["풀숲 사이에서 젖은 노끈 꾸러미를 찾았다.","물결목 나룻배 아저씨에게 돌려주자."],
+      done:["나룻배 아저씨: 오, 이거야! 이제 배를 단단히 묶어 두겠다.","나룻배 아저씨: 고맙다. 얼마 안 되지만 받아 둬."],
+      goal:["이슬녘 들판 동쪽 풀숲에서 노끈 꾸러미를 찾자","물결목 나룻배 아저씨에게 노끈을 돌려주자"]},
+    {n:2,title:"초소의 안부",ch:2,who:"watch",name:"초소의 노인",town:"안개정",type:"talk",target:"kid2",targetName:"안개정 아이",
+      avail:function(f){ return !!(f.ch2||f.ch2end); },reward:{equip:"cloak3"},
+      offer:["초소의 노인: 밤마다 초소 불빛을 세는 아이가 있지.","초소의 노인: 오늘은 내가 지키니 푹 자라고 전해 주겠나?"],
+      wait:["초소의 노인: 아이는 마을 아래쪽 어딘가에서 놀고 있을 게야."],
+      meet:["아이: 할아버지가 그랬어요? …그럼 오늘은 일찍 잘래요.","아이: 이거, 할아버지께 드려요. 제가 접은 종이배예요.","종이배를 받았다. 초소의 노인에게 전하자."],
+      done:["초소의 노인: 종이배라… 허허, 초소 창가에 띄워 둬야겠군.","초소의 노인: 고맙네. 내가 입던 겉옷인데, 안개 바람엔 이만한 게 없지."],
+      goal:["안개정 아이에게 초소의 노인의 안부를 전하자","안개정 초소의 노인에게 종이배를 전하자"]},
+    {n:3,title:"두레박 박자",ch:3,who:"wellkeep",name:"우물지기",town:"메아리터",type:"rhythm",
+      avail:function(f){ return !!(f.ch3||f.ch3end); },reward:{gold:70},
+      beats:{normal:[0,1,2,2.5,3,4,5,6],easy:[0,1,2,3,4,5]},
+      offer:["우물지기: 두레박 줄을 당기는 박자를 잊어버렸소.","우물지기: 내가 박을 칠 테니 맞춰서 당겨 주겠소?","우물지기: 짧은 여덟 박이오. 시작하지."],
+      retry:["우물지기: 다시 한번 맞춰 보겠소? 이번엔 천천히 치리다."],
+      fail:["우물지기: 조금 어긋났군. 다시 말을 걸면 또 쳐 드리리다."],
+      done:["우물지기: 그래, 이 박자였소! 물이 고르게 올라오는구려.","우물지기: 우물 삯으로 모은 것이오. 받아 주시오."],
+      goal:["메아리터 우물지기의 두레박 박자를 맞추자"]},
+    {n:4,title:"잃어버린 이름 목록",ch:4,who:"attendant",name:"남은 시종",town:"노을성 내정",type:"find",
+      avail:function(f){ return !!(f.ch4||f.ch4end); },
+      spot:{map:"climb",x:12,y:7,label:"종루 오르는 길 동쪽 돌계단",short:"오르는 길"},reward:{equip:"cloak4"},
+      offer:["남은 시종: 성에 남은 이들의 이름을 적은 목록이 있었는데….","남은 시종: 종루 오르는 길에서 바람에 날려 버렸어요.","남은 시종: 동쪽 돌계단 쪽이었어요. 찾아 주시겠어요?"],
+      wait:["남은 시종: 종루 오르는 길, 동쪽 돌계단 근처예요."],
+      found:["돌계단 틈에 끼인 종이 한 장을 찾았다. 이름이 빼곡하다.","내정의 남은 시종에게 가져가자."],
+      done:["남은 시종: 이 이름들, 하나도 번지지 않았네요.","남은 시종: 종루에서 입던 겉옷이에요. 길 위에서 쓰세요."],
+      goal:["종루 오르는 길 동쪽 돌계단에서 이름 목록을 찾자","노을성 내정 남은 시종에게 이름 목록을 돌려주자"]},
+    {n:5,title:"마당의 종돌",ch:5,who:"yardkeeper",name:"마당지기",town:"종루 마당",type:"deliver",target:"widow",targetName:"위패를 둔 아낙",
+      avail:function(f){ return !!(f.ch5||f.ch5end); },reward:{gold:100},
+      offer:["마당지기: 마당 돌 틈에서 맑게 우는 종돌을 주웠소.","마당지기: 메아리터 위패 곁에 두면 이름들이 덜 쓸쓸할 거요.","마당지기: 위패를 둔 아낙에게 전해 주겠소?","맑은 종돌을 받았다."],
+      wait:["마당지기: 종돌은 메아리터 위패를 둔 아낙에게 전해 주시오."],
+      done:["위패를 둔 아낙: 종루 마당에서 온 돌이라고요?","위패를 둔 아낙: 흔들 때마다 맑은 소리가 나네요. 고마워요.","위패를 둔 아낙: 마당지기님이 맡기신 삯이에요. 받아 두세요."],
+      goal:["메아리터 위패를 둔 아낙에게 맑은 종돌을 전하자"]},
+    {n:6,title:"떠내려간 빨랫방망이",ch:6,who:"washgran",name:"빨래터 할머니",town:"갈숲나루",type:"find",
+      avail:function(f){ return !!(f.ch6||f.ch6end); },
+      spot:{map:"marsh",x:12,y:12,label:"물안개 늪길 동쪽 웅덩이",short:"늪길 웅덩이"},reward:{equip:"cloak5"},
+      offer:["빨래터 할머니: 아이고, 방망이가 물살에 떠내려갔어.","빨래터 할머니: 물안개 늪길 동쪽 웅덩이에 걸렸을 거야.","빨래터 할머니: 젊은이, 좀 찾아다 주겠니?"],
+      wait:["빨래터 할머니: 늪길 동쪽 웅덩이야. 물가를 잘 봐."],
+      found:["웅덩이 갈대에 걸린 빨랫방망이를 건졌다.","갈숲나루 빨래터 할머니에게 돌려주자."],
+      done:["빨래터 할머니: 이거야, 이거! 손때가 그대로네.","빨래터 할머니: 손주 주려고 지은 겉옷인데 너한테 더 맞겠다."],
+      goal:["물안개 늪길 동쪽 웅덩이에서 빨랫방망이를 찾자","갈숲나루 빨래터 할머니에게 방망이를 돌려주자"]},
+    {n:7,title:"방물 방울",ch:7,who:"forkpeddler",name:"방물장수",town:"강둑 갈림길",type:"deliver",target:"reedkid",targetName:"물새 아이",
+      avail:function(f){ return !!(f.ch7||f.ch7end); },reward:{gold:140},
+      offer:["방물장수: 갈숲나루 물새 아이가 방울을 맡겨 두었거든.","방물장수: 끈을 새로 꿰었는데, 내가 길을 비울 수가 없네.","방물장수: 대신 전해 주면 삯은 아이에게 맡겨 두지.","작은 방울을 받았다."],
+      wait:["방물장수: 방울은 갈숲나루 물새 아이에게 전해 주게."],
+      done:["물새 아이: 내 방울이다! 끈이 새것이 됐어.","물새 아이: 방물장수 아저씨가 심부름 삯을 맡겨 뒀어. 자!"],
+      goal:["갈숲나루 물새 아이에게 작은 방울을 전하자"]},
+    {n:8,title:"그물 추 박자",ch:8,who:"b8net",name:"그물지기",town:"새벽 종 마당",type:"rhythm",
+      avail:function(f){ return !!(f.ch8cast||f.ch8end); },reward:{gold:200},
+      beats:{normal:[0,1,1.5,2,3,4,4.5,5,6,7],easy:[0,1,2,3,4,5,6,7]},
+      offer:["그물지기: 새 종소리에 맞춰 그물 추를 흔들면 고기가 잘 든대.","그물지기: 내가 박을 셀 테니 같이 흔들어 보겠나?","그물지기: 열 박이야. 자, 시작!"],
+      retry:["그물지기: 한 번 더 흔들어 볼까? 이번엔 천천히 셀게."],
+      fail:["그물지기: 추가 조금 엇나갔네. 다시 말을 걸어 줘."],
+      done:["그물지기: 좋아, 그물이 고르게 펴졌어!","그물지기: 안개정 사람들이 모은 삯이야. 길 위에서 써."],
+      goal:["새벽 종 마당 그물지기와 그물 추 박자를 맞추자"]}
+  ];
+  const FLAGS=[]; REQ.forEach(function(r){ r.key="req"+r.n; FLAGS.push(r.key,r.key+"Step",r.key+"Done"); });
+  const F=function(){ return st.flags||{}; };
+  // -1 아직 못 받음 · 0 받을 수 있음 · 1 받음 · 2 가운데 단계 · 3 마침
+  function stage(r,ff){ const f=ff||F(); if(f[r.key+"Done"]) return 3; if(f[r.key+"Step"]) return 2; if(f[r.key]) return 1; return r.avail(f)?0:-1; }
+  function count(ff){ return REQ.filter(function(r){ return stage(r,ff)===3; }).length; }
+  function goalOf(r){ const s=stage(r); if(s===3) return "마침"; if(s===2) return r.goal[1]||r.goal[0]; return r.goal[0]; }
+  // 기록 목록 오른쪽에 쓰는 짧은 갈 곳
+  function shortOf(r,s){
+    if(r.type==="find") return s===1?r.spot.short:r.name;
+    if(r.type==="talk") return s===1?r.targetName:r.name;
+    if(r.type==="deliver") return r.targetName;
+    return r.name;
+  }
+  function rewardName(r){ const w=r.reward; return w.gold?"골드 "+w.gold:(EQUIPS[w.equip]?EQUIPS[w.equip].name:""); }
+  function josa(word,a,b){ const c=String(word).charCodeAt(String(word).length-1); if(c>=0xAC00&&c<=0xD7A3) return word+((c-0xAC00)%28?a:b); return word+a; }
+  function owns(id){ return (st.bag&&st.bag[id]>0)||(st.party||[]).some(function(p){ return p&&(p.armor===id||p.weapon===id); }); }
+  function giveReward(r){
+    const w=r.reward;
+    if(w.gold){ st.gold=(st.gold||0)+w.gold; return "골드 "+w.gold+"을 받았다."; }
+    const e=EQUIPS[w.equip]; if(!e) return "";
+    if(owns(w.equip)){ const g=Math.round((e.price||0)/2); st.gold=(st.gold||0)+g; return "이미 가진 "+e.name+" 대신 골드 "+g+"을 받았다."; }
+    st.bag[w.equip]=(st.bag[w.equip]||0)+1;
+    return josa(e.name,"을","를")+" 받았다.";
+  }
+  function finish(r){
+    st.flags[r.key]=true; st.flags[r.key+"Done"]=true;
+    const got=giveReward(r);
+    beep("charm");
+    const n=count();
+    startDialog(r.done.concat([got+" (작은 부탁 "+n+" / "+REQ.length+")"]),function(){ try{ if(typeof saveGame==="function") saveGame(); }catch(e){} say(); });
+  }
+  // 바로 앞 칸의 주민
+  function facingNpc(){ const d=DIRS[st.dir]||[0,1]; return npcAt(st.x+d[0],st.y+d[1])||null; }
+  // 주민의 이야기가 나아가는지 보는 눈금: 깃발과 주민 기억 전체(말 건 횟수·마지막 상대·들은 화제만 빼고).
+  // 믿음·만남·소문 같은 것이 바뀌었으면 원래 이야기가 이어질 수 있으므로 그때는 부탁을 꺼내지 않는다.
+  const MARK_SKIP={talk:1,last:1,lastName:1,heard:1};
+  function progressMark(){
+    let a=""; try{ a=JSON.stringify(st.flags||{}); const ai=(st.x8&&st.x8.ai)||{}; Object.keys(ai).sort().forEach(function(k){ if(!MARK_SKIP[k]&&!/Heard$/.test(k)) a+="|"+k+"="+JSON.stringify(ai[k]); }); }catch(e){}
+    return a;
+  }
+  const seen={}, alt={};
+  function favorTo(id){
+    try{
+      const mem=(st.x8&&st.x8.ai)||{}, fv=mem.favor;
+      if(fv&&(fv.to===id||fv.from===id)) return true;
+      const done=mem.favorDone||{}, thanks=mem.favorThanks||{};
+      return Object.keys(done).some(function(route){ return (route.startsWith(id+">")||route.slice(-id.length-1)===">"+id)&&!thanks[route]; });
+    }catch(e){ return false; }
+  }
+  // 지금 들을 수 있는 인연 이야기가 있으면 부탁·기다리는 말을 꺼내지 않는다.
+  // (RESIDENT_STORIES는 다른 IIFE 안에 있어 여기서 직접 부르지 못하고, 같은 조건만 다시 적는다.)
+  const STORY_READY={
+    villager:["townStory","kid"],dusk:["mistStory","kid2"],watch:["mistTrailStory","kid2","sideTrailDone"],
+    widow:["echoStory","pilgrim"],kid3:["wellEchoStory","widow","sideWellEchoDone"],
+    attendant:["innerStory","wallkeeper"],netkeeper:["ferryNetStory","pilgrim","sideFerryDone"],
+    pilgrim:["ferryPilgrimStory","netkeeper","sideFerryDone"]
+  };
+  function busyStory(id){
+    try{
+      const mem=(st.x8&&st.x8.ai)||{}, f=st.flags||{}, row=STORY_READY[id];
+      if(row&&!mem[row[0]]){
+        const comp=row[1], need=row[2]?2:5;
+        if((mem.trust&&mem.trust[id]||0)>=need&&(mem.trust&&mem.trust[comp]||0)>=need&&(!row[2]||f[row[2]])){
+          const link=(mem.links||{})[[id,comp].sort().join("~")];
+          if(!f.ch5end&&link>0) return true;
+        }
+      }
+    }catch(e){}
+    try{
+      const mem=(st.x8&&st.x8.ai)||{}, fv=mem.favor;
+      if(fv&&(fv.to===id||fv.from===id)) return true;
+      const done=mem.favorDone||{}, thanks=mem.favorThanks||{};
+      if(Object.keys(done).some(function(route){ return (route.startsWith(id+">")||route.slice(-id.length-1)===">"+id)&&!thanks[route]; })) return true;
+    }catch(e){}
+    return false;
+  }
+  function nearSpot(r){
+    const s=r.spot; if(!s||st.mapId!==s.map) return false;
+    const dx=st.x-s.x, dy=st.y-s.y; if(dx===0&&dy===0) return true;
+    if(Math.abs(dx)+Math.abs(dy)!==1) return false;
+    const d=DIRS[st.dir]||[0,1]; return st.x+d[0]===s.x&&st.y+d[1]===s.y;
+  }
+  function talkTo(lines,cb){ beep("talk"); startDialog(lines.slice(),cb); say(); }
+
+  /* --- 작은 박자 겨루기 (박자 연습 바위를 빌려 쓴다) --- */
+  function startTiny(r){
+    if(!window.__RPG||!window.__RPG.startPractice) return;
+    window.__RPG.startPractice("tap");
+    const b=st.battle; if(!b) return;
+    b._v30={n:r.n};
+    if(b.enemies&&b.enemies[0]) b.enemies[0].name=r.name+"의 박자";
+    b.phase="beats";
+    RHY.actor=Math.max(0,rhyNextAlive(0));
+    rhyStartPhrase(st.party[RHY.actor],"attack",false);
+    const tpl=RHY.notes[0], beat=rhyBeat(), offs=st.easy?r.beats.easy:r.beats.normal;
+    RHY.notes=offs.map(function(o,i){ return Object.assign({},tpl,{i:i,judged:null,hitAt:tpl.hitAt+o*beat,typ:undefined,hush:false,wave:false,split:0,cheer:undefined}); });
+    b.msg=r.name+"의 박자 "+offs.length+"번 · B 그만두기";
+    say();
+  }
+  function tinyResult(){
+    let p=0,g=0; const t=RHY.notes.length||1;
+    RHY.notes.forEach(function(n){ if(n.judged==="perfect") p++; else if(n.judged==="good") g++; });
+    return {perfect:p,good:g,miss:t-p-g,total:t,acc:(p+g*0.6)/t};
+  }
+  const PASS=0.5;
+  const _rp30=rhyResolveParty;
+  rhyResolveParty=function(){
+    const b=st.battle;
+    if(b&&b._v30){
+      const r=REQ[b._v30.n-1], res=tinyResult(), sv=b._pracSave;
+      if(sv){
+        st.party.forEach(function(p,i){ if(sv.party[i]){ p.hp=sv.party[i].hp; p.mp=sv.party[i].mp; } });
+        Object.keys(sv.flags||{}).forEach(function(k){ st.flags[k]=sv.flags[k]; });
+      }
+      st.battle=null; RHY.phase="idle"; RHY.tutStep=0; st.mode="play";
+      try{ musicForMap(); }catch(e){}
+      st._v30last=res;
+      const head="정확 "+res.perfect+" · 좋음 "+res.good+" · 놓침 "+res.miss;
+      if(res.acc>=PASS){ startDialog([head],function(){ finish(r); }); }
+      else { startDialog([head].concat(r.fail)); }
+      say();
+      return;
+    }
+    return _rp30.apply(this,arguments);
+  };
+
+  /* --- 말 걸기 --- */
+  // 7장·8장 모듈이 setTimeout으로 가장 바깥에서 interact를 감싸므로, 이 부탁도 그 뒤(같은 차례의 다음 setTimeout)에 건다.
+  function v30Interact(_int30,self,args){
+    try{
+      const at=(st.mapId||"")+":"+st.x+","+st.y;
+      if(st._v30at!==at){ forgetHeard(); st._v30at=at; }
+    }catch(e){}
+    if(st.mode==="play"&&!st.dialog&&!st.battle){
+      const nn=facingNpc(), id=nn&&nn.id;
+      for(let i=0;i<REQ.length;i++){
+        const r=REQ[i], s=stage(r);
+        if(s<=0||s===3) continue;
+        // 받은 부탁: 찾을 자리
+        if(r.type==="find"&&s===1&&!id&&nearSpot(r)){ beep("charm"); st.flags[r.key+"Step"]=true; startDialog(r.found.slice()); say(); return; }
+        // 받은 부탁: 전할 사람·만날 사람
+        if(id&&r.target===id&&s===1){
+          if(r.type==="deliver"){ finish(r); return; }
+          if(r.type==="talk"){ talkTo(r.meet,function(){ st.flags[r.key+"Step"]=true; say(); }); return; }
+        }
+        if(id&&r.who===id){
+          if(s===2||(r.type==="find"&&s===2)){ finish(r); return; }
+          if(r.type==="rhythm"&&s===1){ talkTo(r.retry,function(){ startTiny(r); }); return; }
+          // 기다리는 말은 번갈아 (주민의 원래 이야기도 들을 수 있게). 인연 이야기가 준비되어 있으면 양보한다.
+          if(!busyStory(id)){
+            alt[id]=!alt[id];
+            if(alt[id]&&!favorTo(id)){ talkTo(r.wait); return; }
+          }
+        }
+      }
+      // 받을 수 있는 부탁: 한 번 원래 이야기를 들은 뒤, 그 이야기가 더 나아가지 않을 때 꺼낸다.
+      if(id){
+        const r=REQ.find(function(q){ return q.who===id&&stage(q)===0; });
+        if(r&&!favorTo(id)&&!busyStory(id)){
+          const mark=progressMark();
+          if(seen[id]!==undefined&&seen[id]===mark&&st._v30map===st.mapId){
+            delete seen[id];
+            talkTo(r.offer,function(){
+              st.flags[r.key]=true;
+              if(r.type==="rhythm") startTiny(r);
+              else toast("작은 부탁 · "+goalOf(r),150);
+              say();
+            });
+            return;
+          }
+          const ret=_int30.apply(self,args);
+          seen[id]=progressMark(); st._v30map=st.mapId;
+          return ret;
+        }
+      }
+    }
+    return _int30.apply(self,args);
+  }
+  setTimeout(function(){
+    const _late30=interact;
+    interact=function(){ return v30Interact(_late30,this,arguments); };
+  },0);
+  // 자리를 옮기거나 지도를 바꾸면 「한 번 들음」을 지운다. 같은 자리에서 두 번 말 걸어야 부탁이 나온다(다른 이야기가 가로채이지 않게).
+  function forgetHeard(){ Object.keys(seen).forEach(function(k){ delete seen[k]; }); }
+  const _em30=enterMap;
+  enterMap=function(){ forgetHeard(); return _em30.apply(this,arguments); };
+
+  /* --- 표시: 부탁을 가진 주민 머리 위 둥근 빛, 찾을 자리의 반짝임 --- */
+  function glow(x,y,r,c){ const g=ctx.createRadialGradient(x,y,0,x,y,r); g.addColorStop(0,c); g.addColorStop(1,"rgba(255,220,140,0)"); ctx.fillStyle=g; ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.fill(); }
+  function marks(){
+    if(st.mode!=="play"||st.dialog||st.battle) return;
+    const m=map(); if(!m||m.typ==="interior") return;
+    const cam=camera(), t=(st.tick||0), pulse=0.55+0.25*Math.sin(t/9);
+    const want={};
+    REQ.forEach(function(r){
+      const s=stage(r);
+      if(s===0) want[r.who]="offer";
+      else if(s===1&&r.target) want[r.target]="turn";
+      else if(s===2&&r.type!=="rhythm") want[r.who]="turn";
+      if(r.type==="find"&&s===1&&r.spot.map===st.mapId){
+        const sx=(r.spot.x+0.5)*TS-cam.camX, sy=(r.spot.y+0.5)*TS-cam.camY;
+        if(sx<-14||sx>W+14||sy<30||sy>H+14) return;
+        glow(sx,sy,13,"rgba(255,226,150,"+Math.min(1,0.95*pulse+0.1).toFixed(3)+")");
+        glow(sx,sy,5,"rgba(255,252,236,1)");
+        // 반짝이는 네 점이 천천히 돈다
+        ctx.fillStyle="rgba(255,250,225,"+Math.min(1,pulse+0.25).toFixed(3)+")";
+        for(let k=0;k<4;k++){ const a=t/20+k*Math.PI/2; ctx.fillRect(Math.round(sx+Math.cos(a)*7)-1,Math.round(sy+Math.sin(a)*7)-1,2,2); }
+      }
+    });
+    (npcsHere()||[]).forEach(function(n){
+      const k=n&&want[n.id]; if(!k) return;
+      const sx=Math.round((n.x+0.5)*TS-cam.camX), sy=Math.round((n.y-1.3)*TS-cam.camY+Math.sin(t/12)*1.2);
+      if(sx<10||sx>W-10||sy<46||sy>H-12) return;   // 화면 밖·윗단 위에는 그리지 않는다
+      glow(sx,sy,10,k==="turn"?"rgba(160,230,210,0.6)":"rgba(255,214,120,0.6)");
+      ctx.fillStyle="rgba(18,14,30,0.82)"; ctx.beginPath(); ctx.arc(sx,sy,5.5,0,Math.PI*2); ctx.fill();
+      ctx.strokeStyle=k==="turn"?"#9bd6c7":"#e8c86a"; ctx.lineWidth=1; ctx.beginPath(); ctx.arc(sx,sy,5.5,0,Math.PI*2); ctx.stroke();
+      text(k==="turn"?"…":"!",sx,sy-5,k==="turn"?"#c8f0e4":"#ffe3a0",9,"center");
+    });
+  }
+  const _dw30=drawWorld;
+  drawWorld=function(){ _dw30.apply(this,arguments); try{ marks(); }catch(e){ window.__v30err=String(e&&e.message||e); } };
+  // 찾을 자리 곁에 서면 한 번 알려 준다(화면 읽기에도)
+  let nearAt="";
+  const _up30=update;
+  update=function(){
+    try{
+      const at=(st.mapId||"")+":"+st.x+","+st.y;
+      if(st._v30at!==at){ forgetHeard(); st._v30at=at; }
+    }catch(e){}
+    const r0=_up30.apply(this,arguments);
+    try{
+      if(st.mode==="play"&&!st.dialog){
+        const r=REQ.find(function(q){ return q.type==="find"&&stage(q)===1&&q.spot.map===st.mapId&&Math.abs(st.x-q.spot.x)+Math.abs(st.y-q.spot.y)<=1; });
+        const k=r?r.key+st.x+","+st.y:"";
+        if(r&&k!==nearAt){ toast("무언가 반짝인다 · A 살펴보기",90); say(); }
+        nearAt=k;
+      }
+    }catch(e){}
+    return r0;
+  };
+
+  /* --- 기록(곁가지 이야기)에 받은 부탁을 적는다 --- */
+  function noteEntries(){
+    return REQ.filter(function(r){ return stage(r)>=1; }).map(function(r){
+      const s=stage(r), done=s===3;
+      const clue=[r.offer[0]].concat(done?[r.done[0],"받은 것 · "+rewardName(r)]:["할 일 · "+goalOf(r)]);
+      return {id:"req"+r.n,title:"부탁 · "+r.title,done:done,pending:false,hasDetail:true,
+        state:done?"완료":shortOf(r,s),clues:clue,reviewLabel:"기록"};
+    });
+  }
+  const _onm30=openNotesMenu;
+  openNotesMenu=function(){
+    const r=_onm30.apply(this,arguments);
+    const m=st.menu;
+    if(m&&m.kind==="notes"&&m.entries){
+      const add=noteEntries();
+      if(add.length){
+        add.forEach(function(e){ m.entries.push(e); });
+        m.entries.sort(function(a,b){ return Number(a.done)-Number(b.done)||Number(b.pending)-Number(a.pending); });
+        if(m.filter===0||m.filter===1){
+          m.list=m.filter===0?m.entries:m.entries.filter(function(it){ return !it.done; });
+          m.opts=m.list.length?m.list.map(function(it){ return it.title+"  ·  "+it.state; }):m.opts;
+          if(m.idx>=m.list.length) m.idx=0;
+          m.visibleRows=null;
+        }
+        say();
+      }
+    }
+    return r;
+  };
+
+  /* --- 저장: 참인 부탁 깃발만 싣는다 --- */
+  const _snap30=snapshot;
+  snapshot=function(){
+    const d=_snap30.apply(this,arguments);
+    d.flags=d.flags||{};
+    FLAGS.forEach(function(k){ if(st.flags&&st.flags[k]===true) d.flags[k]=true; });
+    return d;
+  };
+
+  /* --- 수첩 모음 「부탁」 줄 --- */
+  function book(){
+    return REQ.map(function(r){
+      const s=stage(r), known=s>=1;
+      return {k:"부탁",name:known?r.title:"? ? ?",got:s===3,right:s===3?"마침":(s>=1?"하는 중":(s===0?"받을 수 있음":"")),
+        head:known?r.title:(r.ch+"장 · "+r.town+"의 부탁"),
+        lines:known?[r.town+" "+r.name+"의 부탁.",s===3?"마침 · "+rewardName(r):goalOf(r)]:
+          [s===0?r.town+"의 "+r.name+"에게 두 번 말을 걸어 보자.":r.ch+"장에 가면 들을 수 있다."]};
+    });
+  }
+  window.__SBJ_REQ={list:REQ,flags:FLAGS,stage:stage,count:count,book:book,goal:goalOf,start:function(n){ const r=REQ[n-1]; st.flags[r.key]=true; if(r.type==="rhythm") startTiny(r); },
+    tiny:startTiny,lines:function(){ const o=[]; REQ.forEach(function(r){ ["offer","wait","found","meet","retry","fail","done"].forEach(function(k){ if(r[k]) o.push.apply(o,r[k]); }); }); return o; }};
+  if(window.__RPG) window.__RPG.req=window.__SBJ_REQ;
+})();
+/* ===== v30 END ===== */
 
 })();
 })();
