@@ -9558,7 +9558,7 @@ function updateChapterBrand(){
     if(!(a>=0)||a>AMAX) return false;
     const rdw=Math.round(dw), rdh=Math.round(dh);
     if(rdw<1||rdh<1||Math.abs(rdw-dw)>0.01||Math.abs(rdh-dh)>0.01) return false;
-    const key=layers.length+"|"+rdw+"|"+rdh+"|"+sc+"|"+layers.map(function(L){ return L.join(","); }).join(";");
+    const key=layers.length+"|"+rdw+"|"+rdh+"|"+sc+"|"+layers.map(function(L){ return L.join(","); }).join(";")+"|"+((window.__SBJ_FILTER&&!window.__SBJ_FILTER.supported())?"b":"f");   // v48: 필터 길과 대체 길의 캐시를 섞지 않는다
     let mp=_auraCache.get(im); if(!mp){ mp=new Map(); _auraCache.set(im,mp); }
     let ent=mp.get(key);
     if(!ent){
@@ -9573,7 +9573,7 @@ function updateChapterBrand(){
       const o=oc.getContext("2d");
       o.setTransform(sc,0,0,sc,-x0*sc,-y0*sc);
       o.globalCompositeOperation="lighter"; o.imageSmoothingEnabled=true;
-      layers.forEach(function(L){ o.filter="blur("+L[0]+"px)"; o.globalAlpha=Math.min(1,L[1]*AMAX); o.drawImage(im, L[2], L[3], rdw+L[4], rdh+L[5]); });
+      layers.forEach(function(L){ o.globalAlpha=Math.min(1,L[1]*AMAX); if(window.__SBJ_FILTER){ window.__SBJ_FILTER.blurDraw(o, im, L[2], L[3], rdw+L[4], rdh+L[5], L[0]); } else { o.filter="blur("+L[0]+"px)"; o.drawImage(im, L[2], L[3], rdw+L[4], rdh+L[5]); } });
       o.filter="none";
       ent={oc:oc,x0:x0,y0:y0,w:oc.width/sc,h:oc.height/sc};
       mp.set(key,ent);
@@ -9596,12 +9596,10 @@ function updateChapterBrand(){
     ctx.save();
     ctx.globalCompositeOperation="lighter";
     ctx.imageSmoothingEnabled=true;
-    ctx.filter="blur(8px)";
     ctx.globalAlpha=a*0.55;
-    ctx.drawImage(im, dx-10, dy-10, dw+20, dh+20);
-    ctx.filter="blur(3px)";
+    if(window.__SBJ_FILTER) window.__SBJ_FILTER.blurDraw(ctx, im, dx-10, dy-10, dw+20, dh+20, 8); else { ctx.filter="blur(8px)"; ctx.drawImage(im, dx-10, dy-10, dw+20, dh+20); }
     ctx.globalAlpha=a*0.4;
-    ctx.drawImage(im, dx-4, dy-4, dw+8, dh+8);
+    if(window.__SBJ_FILTER) window.__SBJ_FILTER.blurDraw(ctx, im, dx-4, dy-4, dw+8, dh+8, 3); else { ctx.filter="blur(3px)"; ctx.drawImage(im, dx-4, dy-4, dw+8, dh+8); }
     ctx.filter="none";
     ctx.restore();
   };
@@ -11978,12 +11976,10 @@ function wideChoiceLayout(m){
       ctx.save();
       ctx.globalCompositeOperation="lighter";
       ctx.imageSmoothingEnabled=true;
-      ctx.filter="blur(16px)";
       ctx.globalAlpha=a*0.72;
-      ctx.drawImage(im, dx-16, dy-18, dw+32, dh+22);
-      ctx.filter="blur(8px)";
+      if(window.__SBJ_FILTER) window.__SBJ_FILTER.blurDraw(ctx, im, dx-16, dy-18, dw+32, dh+22, 16); else { ctx.filter="blur(16px)"; ctx.drawImage(im, dx-16, dy-18, dw+32, dh+22); }
       ctx.globalAlpha=a*0.36;
-      ctx.drawImage(im, dx-6, dy-8, dw+12, dh+8);
+      if(window.__SBJ_FILTER) window.__SBJ_FILTER.blurDraw(ctx, im, dx-6, dy-8, dw+12, dh+8, 8); else { ctx.filter="blur(8px)"; ctx.drawImage(im, dx-6, dy-8, dw+12, dh+8); }
       ctx.filter="none";
       ctx.restore();
       return;
@@ -25279,11 +25275,14 @@ if(f.ch5epilogue)return EPILOGUE_LABELS[f.ch5choice];
 if(f.ch5end)return f.ch5choice==="dawn"?"새벽 결말":"이슬 결말";
 return chapterOf(f);
 }
-function fmtPlay(sec){
-sec=Math.max(0,Math.floor(sec||0));
+function fmtPlayTime(sec){
+sec=Math.max(0,Math.floor(Number(sec)||0));
+if(sec<60)return "1분 미만";
 const h=Math.floor(sec/3600), m=Math.floor((sec%3600)/60);
 return h>0?h+"시간 "+m+"분":m+"분";
 }
+window.__SBJ_PLAYFMT=fmtPlayTime;
+function fmtPlay(sec){return fmtPlayTime(sec);}
 function fmtDate(ms){
 if(!ms)return "";
 const d=new Date(ms);
@@ -25860,7 +25859,7 @@ const CHAP=[
 function x9(){const x=X();if(!x.beast)x.beast={};if(!x.ach)x.ach={};if(!x.ends)x.ends={};if(!x.cards)x.cards={};if(!x.wins)x.wins=0;if(!x.combo)x.combo=0;if(!x.rushBest)x.rushBest=0;return x;}
 function beastCount(){const x=x9();return BEAST.filter(function(r){return x.beast[r[0]]>0;}).length;}
 function achCount(){const x=x9();return ACH.filter(function(a){return x.ach[a[0]];}).length;}
-function fmtPlay(sec){ const m=Math.floor((sec||0)/60); return Math.floor(m/60)+"시간 "+(m%60)+"분"; }
+function fmtPlay(sec){ return window.__SBJ_PLAYFMT(sec); }   // v48: 놀이 시간 글은 v8의 한 곳(__SBJ_PLAYFMT)만 쓴다
 function chapDone(n){return !!(st.flags&&st.flags["ch"+n+"end"]);}
 function chapFound(c){
 const x=X();let g=0,gt=0,t=0,tt=0;
@@ -28118,7 +28117,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
 (function(){
   const NAV=window.__SBJ_NAV, RQ=window.__SBJ_REQ;
   if(!NAV||!window.__RPG) return;
-  const BUILD="v47", SW_NAME="saebyeokjong-pwa-v47";
+  const BUILD="v48", SW_NAME="saebyeokjong-pwa-v48";
 
   /* ---------- 길잡이: 목표 글(goalText)에서 말투와 갈 곳을 고른다 ----------
      goalText가 진행 깃발을 읽어 만든 글을 기준으로 삼으므로, 목표 글이 바뀌어도 오래된 안내가 남지 않는다.
@@ -28364,6 +28363,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   };
   function playText(){
     const s=Math.floor((st.playFrames|0)/60), h=Math.floor(s/3600), m=Math.floor(s%3600/60);
+    if(window.__SBJ_PLAYFMT) return window.__SBJ_PLAYFMT(s);   // v48: 한 곳(v8)에서 쓴다
     return h>0?h+"시간 "+m+"분":(m>0?m+"분":s+"초");
   }
 
@@ -29960,6 +29960,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   // 한 칸의 요약(장·장소·놀이 시간·난이도·두 번째 새벽·맡긴 때). 그 칸을 잠깐 「보는 칸」으로 두고 v8 요약을 그대로 쓴다.
   // v46: 놀이 시간은 맡긴 기록의 초(x8.play)로 직접 적는다 — 한 시간 아래는 분만, 1분이 안 되면 「1분 미만」.
   function fmtSlotPlay(sec){
+    if(window.__SBJ_PLAYFMT) return window.__SBJ_PLAYFMT(sec);   // v48: 한 곳(v8)에서 쓴다
     sec=Math.max(0,Math.floor(Number(sec)||0));
     if(sec<60) return "1분 미만";
     const h=Math.floor(sec/3600), m=Math.floor((sec%3600)/60);
@@ -30578,6 +30579,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     const _hb=hdBlit;
     hdBlit=function(group){
       const f=tintOn(group); if(!f) return _hb.apply(this,arguments);
+      if(window.__SBJ_FILTER){ const a=arguments, me=this; return window.__SBJ_FILTER.tintCall(ctx,f,function(){ return _hb.apply(me,a); }); }   // v48: ctx.filter가 안 되는 사파리는 물들인 그림 캐시
       ctx.save(); try{ ctx.filter=f; }catch(e){} try{ return _hb.apply(this,arguments); } finally{ ctx.restore(); }
     };
   }
@@ -30585,6 +30587,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     const _bl=blit;
     blit=function(group){
       const f=tintOn(group); if(!f) return _bl.apply(this,arguments);
+      if(window.__SBJ_FILTER){ const a=arguments, me=this; return window.__SBJ_FILTER.tintCall(ctx,f,function(){ return _bl.apply(me,a); }); }   // v48: ctx.filter가 안 되는 사파리는 물들인 그림 캐시
       ctx.save(); try{ ctx.filter=f; }catch(e){} try{ return _bl.apply(this,arguments); } finally{ ctx.restore(); }
     };
   }
@@ -30760,6 +30763,131 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   window.__SBJ_CAM={hudCoversTop:hudCoversTop, voidPx:voidPx, HUD:38};
 })();
 /* ===== v47 END ===== */
+/* ===== v48 START: canvas ctx.filter 대체 길(사파리 18 아래) — 한 번 재고, 흐림·빛깔 바꾸기를 캐시로 (tools/v48/v48_section.js → inject_v48.py) ===== */
+(function(){
+  /* 쓰는 곳(모두 canvas ctx.filter): ① 여음·삼킨그늘 등 둘레 빛(흐림, 캐시 판 만들 때와 곧바로 그릴 때) ② 메아리 탑 상대 빛깔 바꾸기(hue-rotate·saturate·brightness).
+     CSS `filter`(.pill.idle)는 DOM 속성이라 사파리도 되므로 건드리지 않는다.
+     ctx.filter가 안 되면(사파리 18 아래) ①은 한 번 흐려 둔 그림(캐시)을 쓰고, ②는 그림 조각마다 한 번만 물들인 그림(캐시)을 쓴다. 프레임마다 픽셀을 만지지 않는다.
+     끄기: window.__SBJ_FORCE_NOFILTER=1 또는 주소 ?nofilter=1 (시험에서 크로미움으로 대체 길을 지나가게 한다). */
+  const F={};
+  function detect(){
+    try{
+      const c=document.createElement("canvas"); c.width=1; c.height=1;
+      const x=c.getContext("2d"); if(!x||!("filter" in x)) return false;
+      x.filter="invert(1)"; x.fillStyle="#000"; x.fillRect(0,0,1,1);
+      const d=x.getImageData(0,0,1,1).data;
+      return d[0]>200&&d[1]>200&&d[2]>200;
+    }catch(e){ return false; }
+  }
+  const NATIVE=detect();
+  let URLOFF=false; try{ URLOFF=/[?&]nofilter=1(&|$)/.test(location.search); }catch(e){}
+  function supported(){ return NATIVE&&!URLOFF&&!window.__SBJ_FORCE_NOFILTER; }
+  const stats={native:NATIVE, tintBuilt:0, tintHits:0, blurBuilt:0, blurHits:0};
+
+  /* --- 흐림: 상자 흐림 세 번(가우스에 가까움). 미리 곱한 색으로 해서 가장자리 색 번짐이 없다. --- */
+  function boxPass(src,dst,w,h,r,horiz){
+    const n=horiz?w:h, m=horiz?h:w, d=2*r+1, inv=1/d;
+    for(let line=0;line<m;line++){
+      for(let ch=0;ch<4;ch++){
+        let sum=0;
+        const at=function(i){ return horiz?((line*w+i)*4+ch):((i*w+line)*4+ch); };
+        for(let i=-r;i<=r;i++){ const j=i<0?0:(i>=n?n-1:i); sum+=(i<0||i>=n)?0:src[at(j)]; }
+        for(let i=0;i<n;i++){
+          dst[at(i)]=sum*inv;
+          const out=i-r, inn=i+r+1;
+          if(out>=0) sum-=src[at(out)];
+          if(inn<n) sum+=src[at(inn)];
+        }
+      }
+    }
+  }
+  const BL=new Map(), BLMAX=24;
+  function blurCanvas(im,w,h,sigma){
+    const key=w+"x"+h+"@"+sigma;
+    let mp=BL.get(im); if(!mp){ mp=new Map(); BL.set(im,mp); }
+    let e=mp.get(key); if(e){ stats.blurHits++; return e; }
+    const pad=Math.ceil(sigma*3), W=w+2*pad, H=h+2*pad;
+    const cv=document.createElement("canvas"); cv.width=W; cv.height=H;
+    const c=cv.getContext("2d"); c.imageSmoothingEnabled=true; c.drawImage(im,pad,pad,w,h);
+    const id=c.getImageData(0,0,W,H), px=id.data, N=W*H*4;
+    let a=new Float32Array(N), b=new Float32Array(N);
+    for(let i=0;i<N;i+=4){ const al=px[i+3]/255; a[i]=px[i]*al; a[i+1]=px[i+1]*al; a[i+2]=px[i+2]*al; a[i+3]=px[i+3]; }
+    const bw=Math.max(1,Math.round(Math.sqrt(12*sigma*sigma/3+1))), r=Math.max(0,(bw-1)>>1);
+    if(r>0) for(let k=0;k<3;k++){ boxPass(a,b,W,H,r,true); boxPass(b,a,W,H,r,false); }
+    for(let i=0;i<N;i+=4){ const al=a[i+3]; if(al<=0.5){ px[i]=px[i+1]=px[i+2]=px[i+3]=0; continue; } const k=255/al; px[i]=Math.min(255,a[i]*k); px[i+1]=Math.min(255,a[i+1]*k); px[i+2]=Math.min(255,a[i+2]*k); px[i+3]=Math.min(255,al); }
+    c.putImageData(id,0,0);
+    e={cv:cv,pad:pad}; if(mp.size>=BLMAX) mp.clear(); mp.set(key,e); stats.blurBuilt++;
+    return e;
+  }
+  /* c에 이미 걸린 변환·globalAlpha·합성 방식 그대로 im을 (x,y,w,h)에 흐려 그린다. 반지름 r은 ctx.filter처럼 변환과 상관없는 화면 점 단위. */
+  F.blurDraw=function(c,im,x,y,w,h,r){
+    if(supported()){ c.filter="blur("+r+"px)"; c.drawImage(im,x,y,w,h); c.filter="none"; return; }
+    const m=c.getTransform(), s=Math.hypot(m.a,m.b)||1;
+    const rw=Math.max(1,Math.round(w*s)), rh=Math.max(1,Math.round(h*s));
+    if(rw>1400||rh>1400) return;   // 터무니없이 큰 그림은 건너뜀(시험에서 안 나옴)
+    const e=blurCanvas(im,rw,rh,r);
+    c.drawImage(e.cv, x-e.pad/s, y-e.pad/s, e.cv.width/s, e.cv.height/s);
+  };
+
+  /* --- 빛깔: CSS hue-rotate·saturate·brightness를 그대로 따른 행렬(sRGB). 그림 조각 하나당 한 번만 물들인다. --- */
+  function parseTint(f){
+    const ops=[], re=/(hue-rotate|saturate|brightness)\(\s*(-?[\d.]+)(deg)?\s*\)/g; let m;
+    while((m=re.exec(f))) ops.push([m[1],parseFloat(m[2])]);
+    return ops;
+  }
+  function matOf(op){
+    const t=op[0], v=op[1];
+    if(t==="brightness") return [v,0,0, 0,v,0, 0,0,v];
+    if(t==="saturate") return [0.213+0.787*v,0.715-0.715*v,0.072-0.072*v, 0.213-0.213*v,0.715+0.285*v,0.072-0.072*v, 0.213-0.213*v,0.715-0.715*v,0.072+0.928*v];
+    const a=v*Math.PI/180, co=Math.cos(a), si=Math.sin(a);
+    return [0.213+co*0.787-si*0.213, 0.715-co*0.715-si*0.715, 0.072-co*0.072+si*0.928,
+            0.213-co*0.213+si*0.143, 0.715+co*0.285+si*0.140, 0.072-co*0.072-si*0.283,
+            0.213-co*0.213-si*0.787, 0.715-co*0.715+si*0.715, 0.072+co*0.928+si*0.072];
+  }
+  const TC=new WeakMap(), PARSED=new Map();
+  function tinted(im,f,sx,sy,sw,sh){
+    sx=Math.floor(sx); sy=Math.floor(sy); sw=Math.ceil(sw); sh=Math.ceil(sh);
+    const key=f+"|"+sx+","+sy+","+sw+","+sh;
+    let mp=TC.get(im); if(!mp){ mp=new Map(); TC.set(im,mp); }
+    let cv=mp.get(key); if(cv){ stats.tintHits++; return cv; }
+    cv=document.createElement("canvas"); cv.width=sw; cv.height=sh;
+    const c=cv.getContext("2d"); c.imageSmoothingEnabled=false; c.drawImage(im,sx,sy,sw,sh,0,0,sw,sh);
+    let mats=PARSED.get(f); if(!mats){ mats=parseTint(f).map(matOf); PARSED.set(f,mats); }
+    const id=c.getImageData(0,0,sw,sh), p=id.data;
+    for(let i=0;i<p.length;i+=4){
+      if(p[i+3]===0) continue;
+      let r=p[i], g=p[i+1], b=p[i+2];
+      for(let k=0;k<mats.length;k++){ const M=mats[k]; const R=M[0]*r+M[1]*g+M[2]*b, G=M[3]*r+M[4]*g+M[5]*b, B=M[6]*r+M[7]*g+M[8]*b; r=R<0?0:R>255?255:R; g=G<0?0:G>255?255:G; b=B<0?0:B>255?255:B; }
+      p[i]=r; p[i+1]=g; p[i+2]=b;
+    }
+    c.putImageData(id,0,0); mp.set(key,cv); stats.tintBuilt++;
+    return cv;
+  }
+  /* fn을 부르는 동안 c.drawImage가 그림 조각을 물들인 사본으로 바꿔 그린다(변환·알파·합성은 그대로). */
+  F.tintCall=function(c,f,fn){
+    if(supported()){ c.save(); try{ c.filter=f; }catch(e){} try{ return fn(); } finally{ c.restore(); } }
+    if(c.__x48tint) return fn();
+    const orig=CanvasRenderingContext2D.prototype.drawImage;
+    c.__x48tint=1;
+    c.drawImage=function(im,a,b,cc,d,e,g,h,i){
+      const n=arguments.length, iw=im&&(im.naturalWidth||im.width), ih=im&&(im.naturalHeight||im.height);
+      if(!iw||!ih||n<3) return orig.apply(c,arguments);
+      if(n>=9){
+        if(!(a>=0&&b>=0&&cc>0&&d>0&&a+cc<=iw+0.5&&b+d<=ih+0.5)) return orig.apply(c,arguments);
+        return orig.call(c,tinted(im,f,a,b,cc,d),0,0,Math.ceil(cc),Math.ceil(d),e,g,h,i);
+      }
+      const t=tinted(im,f,0,0,iw,ih);
+      return n>=5?orig.call(c,t,a,b,cc,d):orig.call(c,t,a,b);
+    };
+    c.save();
+    try{ return fn(); } finally{ c.restore(); delete c.drawImage; delete c.__x48tint; }
+  };
+
+  F.supported=supported; F.native=NATIVE; F.stats=stats; F.tint=tinted; F.parseTint=parseTint;
+  F.reset=function(){ stats.tintBuilt=stats.tintHits=stats.blurBuilt=stats.blurHits=0; };
+  window.__SBJ_FILTER=F;
+})();
+/* ===== v48 END ===== */
 
 })();
 })();
