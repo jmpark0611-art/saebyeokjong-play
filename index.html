@@ -6925,18 +6925,35 @@ window.__galmuriBlit=function(ctx,s,x,y,col,sz,al){
       return;
     }
     // 적 칸: 이름(칸 안으로 줄임) + 상태 표 · 하트+막대+숫자
-    const nameMax=colR-INKR-1-x-(pipsW?pipsW+GAP:0);
-    const nm=fitPx(name,nameMax,9);
-    text(nm, x, y, nameCol, 9); uiBox("name",x+2,y+2,tw(nm,9)-1,9);
-    if(pipsW) drawPips(colR-INKR, y+3);
+    // v47: 네 자리 체력(1500/1500)이 막대를 밀어내지 않게, 숫자는 이름 줄에 두고 막대는 둘째 줄 전체를 쓴다.
     const gx=x+10;
     const num=hp+"/"+maxHp;
     const numW=tw(num,8);
-    const gw=Math.max(10, (colR-INKR-numW-GAP)-gx);
-    if(typeof iconHeart==="function") iconHeart(x, y+13);
-    uiBox("heart",x,y+13,7,6);
-    gauge(gx, y+14, gw, 5, hp/Math.max(1,maxHp), "hp"); uiBox("gauge",gx,y+14,gw,5);
-    text(num, colR, y+12, COL.tx, 8, "right"); uiBox("hp",colR-INKR-numW,y+14,numW,9);
+    const MIN_G=40;
+    const room=colR-INKR-gx;
+    const stacked=numW+GAP+MIN_G>room;
+    if(stacked){
+      // 이름이 네 자리 숫자와 한 줄에 안 들어가므로, 이름은 그대로 두고 숫자는 막대 아래에 둔다.
+      const nameMax=colR-INKR-1-x-(pipsW?pipsW+GAP:0);
+      const nm=fitPx(name,Math.max(9,nameMax),9);
+      text(nm, x, y, nameCol, 9); uiBox("name",x+2,y+2,tw(nm,9)-1,9);
+      if(pipsW) drawPips(colR-INKR, y+3);
+      if(typeof iconHeart==="function") iconHeart(x, y+13);
+      uiBox("heart",x,y+13,7,6);
+      const gw=Math.max(MIN_G, (colR-INKR)-gx);
+      gauge(gx, y+14, gw, 5, hp/Math.max(1,maxHp), "hp"); uiBox("gauge",gx,y+14,gw,5);
+      text(num, colR, y+20, COL.tx, 8, "right"); uiBox("hp",colR-INKR-numW,y+22,numW,9);
+    } else {
+      const nameMax=colR-INKR-1-x-(pipsW?pipsW+GAP:0);
+      const nm=fitPx(name,nameMax,9);
+      text(nm, x, y, nameCol, 9); uiBox("name",x+2,y+2,tw(nm,9)-1,9);
+      if(pipsW) drawPips(colR-INKR, y+3);
+      const gw=Math.max(10, (colR-INKR-numW-GAP)-gx);
+      if(typeof iconHeart==="function") iconHeart(x, y+13);
+      uiBox("heart",x,y+13,7,6);
+      gauge(gx, y+14, gw, 5, hp/Math.max(1,maxHp), "hp"); uiBox("gauge",gx,y+14,gw,5);
+      text(num, colR, y+12, COL.tx, 8, "right"); uiBox("hp",colR-INKR-numW,y+14,numW,9);
+    }
   }
 
   drawBattleHud=function(){
@@ -6949,7 +6966,8 @@ window.__galmuriBlit=function(ctx,s,x,y,col,sz,al){
     const party=st.party||[];
     const nP=Math.max(1, party.length);
     const rowH=18, lineH=16;
-    const statusH=Math.max(38, 8+nP*rowH+1);   // v40: 마지막 줄 막대 아래 여백 4→1(길을 4px 키운 만큼 돌려받음)
+    const needStack=e0&&String(e0.maxHp||0).length>=4;
+    const statusH=Math.max(needStack?48:38, 8+nP*rowH+1);   // v40: 마지막 줄 막대 아래 여백 4→1(길을 4px 키운 만큼 돌려받음). v47: 네 자리 체력 숫자를 막대 아래에 둘 자리.
     const boxX=4, boxW=184;
     const bottomPad=3;
     const laneH=(typeof LANE!=="undefined" && LANE && LANE.h)?LANE.h:28;
@@ -26415,7 +26433,11 @@ drawWorld=function(){_dw9.apply(this,arguments);try{drawAmbient();drawDoorLabels
 const _db9=drawBattle;
 drawBattle=function(){
 _db9.apply(this,arguments);
-if(rushOn())text(rushStageLabel(),14,147,GOLD2(),8);
+if(rushOn()){
+const e0=st.battle&&st.battle.enemies&&st.battle.enemies[0];
+const y=e0&&String(e0.maxHp||0).length>=4?158:147;   // v47: 네 자리 체력 숫자가 막대 아래에 오면 한 줄 내린다
+text(rushStageLabel(),14,y,GOLD2(),8);
+}
 };
 if(window.__RPG){
 window.__RPG.openBook=openBook;
@@ -28096,7 +28118,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
 (function(){
   const NAV=window.__SBJ_NAV, RQ=window.__SBJ_REQ;
   if(!NAV||!window.__RPG) return;
-  const BUILD="v46", SW_NAME="saebyeokjong-pwa-v46";
+  const BUILD="v47", SW_NAME="saebyeokjong-pwa-v47";
 
   /* ---------- 길잡이: 목표 글(goalText)에서 말투와 갈 곳을 고른다 ----------
      goalText가 진행 깃발을 읽어 만든 글을 기준으로 삼으므로, 목표 글이 바뀌어도 오래된 안내가 남지 않는다.
@@ -30684,6 +30706,60 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   };
 })();
 /* ===== v46 END ===== */
+/* ===== v47 START: 메뉴에서 지도 위쪽 빈 띠를 카메라로 가리고, 네 자리 체력 막대를 넓힘 (tools/v47/v47_section.js → inject_v47.py) ===== */
+(function(){
+  if(!window.__RPG||typeof camera!=="function") return;
+
+  /* 길 머리줄(38px)이 보일 때는 카메라가 지도 위쪽으로 HUD 높이만큼 올라간다(머리줄 뒤에 빈 칸).
+     메뉴·고르기 창이 열려 머리줄이 숨으면 그 빈 칸이 어두운 띠로 보였다. 머리줄이 없을 때는
+     카메라를 지도 안으로 고정한다(짧은 지도는 화면 가운데). */
+  function hudCoversTop(){
+    return !(st.mode==="menu"&&st.menu&&st.menu.kind!=="root");
+  }
+
+  const _cam=camera;
+  camera=function(){
+    const c=_cam.apply(this,arguments);
+    if(hudCoversTop()) return c;
+    const m=typeof map==="function"?map():null;
+    if(m&&m.typ==="interior"&&typeof interiorBounds==="function"){
+      const b=interiorBounds(m);
+      const viewW=384/3, viewH=576/3;
+      const rw=(b.x1-b.x0)*TS, rh=(b.y1-b.y0)*TS;
+      return Object.assign({},c,{
+        camX:b.x0*TS-(viewW-rw)/2,
+        camY:b.y0*TS-(viewH-rh)/2
+      });
+    }
+    const camY=c.mh<=H?-(H-c.mh)/2:Math.max(0,Math.min(c.camY,c.mh-H));
+    return Object.assign({},c,{camY:camY});
+  };
+
+  function voidPx(){
+    const c=camera(), m=typeof map==="function"?map():null;
+    if(m&&m.typ==="interior"&&typeof interiorBounds==="function"){
+      const b=interiorBounds(m), viewW=384/3, viewH=576/3, k=1.5;
+      const x0=b.x0*TS, y0=b.y0*TS, x1=b.x1*TS, y1=b.y1*TS;
+      return {
+        typ:"interior",
+        top:Math.max(0,y0-c.camY)*k,
+        left:Math.max(0,x0-c.camX)*k,
+        bottom:Math.max(0,c.camY+viewH-y1)*k,
+        right:Math.max(0,c.camX+viewW-x1)*k
+      };
+    }
+    return {
+      typ:(m&&m.typ)||"",
+      top:Math.max(0,-c.camY),
+      left:Math.max(0,-c.camX),
+      bottom:Math.max(0,c.camY+H-c.mh),
+      right:Math.max(0,c.camX+W-c.mw)
+    };
+  }
+
+  window.__SBJ_CAM={hudCoversTop:hudCoversTop, voidPx:voidPx, HUD:38};
+})();
+/* ===== v47 END ===== */
 
 })();
 })();
