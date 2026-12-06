@@ -21083,7 +21083,7 @@ const SPEEDS=["느리게","보통","빠르게","바로"];
 const SKIPS=["끔","길게 눌러","자동"];
 function loadSet(){
 let s=null;try{s=JSON.parse(localStorage.getItem(SET_KEY)||"null");}catch(e){}
-const o={text:1,mus:3,sfx:4,vib:true,shape:false,skip:1};
+const o={text:1,mus:3,sfx:4,vib:true,shape:false,skip:1,recap:true};
 if(s&&typeof s==="object"){
 if(Number.isInteger(s.text)&&s.text>=0&&s.text<=3)o.text=s.text;
 if(Number.isInteger(s.mus)&&s.mus>=0&&s.mus<=4)o.mus=s.mus;
@@ -21091,6 +21091,7 @@ if(Number.isInteger(s.sfx)&&s.sfx>=0&&s.sfx<=4)o.sfx=s.sfx;
 if(typeof s.vib==="boolean")o.vib=s.vib;
 if(typeof s.shape==="boolean")o.shape=s.shape;
 if(Number.isInteger(s.skip)&&s.skip>=0&&s.skip<=2)o.skip=s.skip;
+if(typeof s.recap==="boolean") o.recap=s.recap;   // v43: 「지난 이야기」(오래 쉰 뒤 이어 할 때 줄거리), 옛 설정에는 없으면 켬
 }
 return o;
 }
@@ -21106,7 +21107,7 @@ function setOpts(){
 const motionOff=!!(window.__RPG&&window.__RPG.lessMotion&&window.__RPG.lessMotion());
 return["글 속도  "+SPEEDS[SET.text],"음악  "+pips(SET.mus),"효과음  "+pips(SET.sfx),
 "난이도  "+((window.__SBJ_NG&&window.__SBJ_NG.diffName)?window.__SBJ_NG.diffName():(st.easy?"쉬움":"보통")),"흔들림  "+(motionOff?"끔":"켬"),"진동  "+(SET.vib?"켬":"끔"),
-"구슬 모양 구분  "+(SET.shape?"켬":"끔"),"본 대사 넘기기  "+SKIPS[SET.skip],"자동 박자 돕기  "+(st.assist?"켬":"끔"),"기록 백업  코드 백업·복원","의견 보내기  정보 복사","돌아가기"];
+"구슬 모양 구분  "+(SET.shape?"켬":"끔"),"본 대사 넘기기  "+SKIPS[SET.skip],"자동 박자 돕기  "+(st.assist?"켬":"끔"),"지난 이야기  "+(SET.recap?"켬":"끔"),"기록 백업  코드 백업·복원","의견 보내기  정보 복사","돌아가기"];
 }
 function openSettings(idx){
 st.mode="menu";
@@ -21123,12 +21124,13 @@ else if(i===5){SET.vib=!SET.vib;if(SET.vib)vib(15);}
 else if(i===6){SET.shape=!SET.shape;}
 else if(i===7){SET.skip=(SET.skip+(dir||1)+3)%3;}
 else if(i===8){if(window.__RPG&&window.__RPG.assistMode)window.__RPG.assistMode(!window.__RPG.assistMode());}
+else if(i===9){SET.recap=!SET.recap;}
 saveSet();
 sfx("menu");
 st.menu.opts=setOpts();
 sr();
 }
-const SET_HELP=["대사가 나오는 빠르기","배경 음악의 크기","효과음의 크기","적이 약해지고 박자 여백이 넓다","화면 흔들림과 번쩍임","박자·타격의 짧은 진동","구슬에 흰 모양을 더해 색 없이 구분","본 대사는 빨리, 새 대사는 멈춤","박자를 가깝게 자동으로 쳐 줌","다른 기기로 기록을 옮긴다","버전·장·기록 코드를 글로 복사","메뉴로 돌아간다"];
+const SET_HELP=["대사가 나오는 빠르기","배경 음악의 크기","효과음의 크기","적이 약해지고 박자 여백이 넓다","화면 흔들림과 번쩍임","박자·타격의 짧은 진동","구슬에 흰 모양을 더해 색 없이 구분","본 대사는 빨리, 새 대사는 멈춤","박자를 가깝게 자동으로 쳐 줌","오래 쉰 뒤 이어 할 때 줄거리를 봄","다른 기기로 기록을 옮긴다","버전·장·기록 코드를 글로 복사","메뉴로 돌아간다"];
 const ROOT_ORDER=["도구","마법","장비","상태","차림","인연","기록","지도","여행","수첩","박자 연습","설정","닫기"];
 function normRoot(m){
 if(!m||m.kind!=="root"||!m.opts)return;
@@ -21304,13 +21306,13 @@ return;
 }
 if(m&&m.kind==="x8set"){
 updateVerticalMenu(m);
-if(tapped("left")&&m.idx<=8)changeSet(m.idx,-1);
-if(tapped("right")&&m.idx<=8)changeSet(m.idx,1);
+if(tapped("left")&&m.idx<=9)changeSet(m.idx,-1);
+if(tapped("right")&&m.idx<=9)changeSet(m.idx,1);
 if(tapped("b")){sfx("cancel");backToRoot("설정");return;}
 if(tapped("a")){
-if(m.idx>=11){sfx("cancel");backToRoot("설정");return;}
-if(m.idx===9){sfx("menu");openBackupModal();return;}
-if(m.idx===10){sfx("menu");if(window.__SBJ_REPORT)window.__SBJ_REPORT.open();return;}
+if(m.idx>=12){sfx("cancel");backToRoot("설정");return;}
+if(m.idx===10){sfx("menu");openBackupModal();return;}
+if(m.idx===11){sfx("menu");if(window.__SBJ_REPORT)window.__SBJ_REPORT.open();return;}
 changeSet(m.idx,0);
 }
 return;
@@ -21443,12 +21445,12 @@ if(transfer)text(transfer,20,dy+pos.ch+changeLines.length*10+1,TX(),8);
 text(action,20,dy+pos.act,DIM(),8);
 }
 function drawSettings(m){
-const n=m.opts.length, step=15;   // v38: 12줄이 되어 줄 간격 15(아래 알림 띠 위 264를 넘지 않음)
+const n=m.opts.length, step=14;   // v43: 13줄이 되어 줄 간격 14(v38에서 12줄=15). 아래 알림 띠 위 264를 넘지 않음
 win(10,22,172,Math.min(36+n*step+30,242));
 text("설정",18,28,GOLD(),11);
 m.opts.forEach(function(o,i){
 const y=48+i*step;
-if(i===m.idx){hbar(14,y-2,164,14);drawCursor(12,y);}
+if(i===m.idx){hbar(14,y-2,164,13);drawCursor(12,y);}
 const parts=String(o).split("  ");
 text(parts[0],28,y,i===m.idx?GOLD():TX(),10);
 if(parts[1]){
@@ -23740,16 +23742,16 @@ if(idx!==m.idx){m.idx=idx;sfx("menu");sr();}
 else if(activate)activate(m,idx,point);
 return true;
 }
-const SET_ROWS={left:14,top:46,width:164,height:14,step:15};
+const SET_ROWS={left:14,top:46,width:164,height:13,step:14};
 function selectSetPoint(m,point){
 const{left,top,width,height,step}=SET_ROWS;
 const offset=point.y-top;
 if(point.x<left||point.x>=left+width||offset<0||offset>=m.opts.length*step||offset%step>=height)return false;
 const idx=Math.floor(offset/step);
 if(idx!==m.idx){m.idx=idx;sfx("menu");sr();return true;}
-if(idx>=11){sfx("cancel");backToRoot("설정");return true;}
-if(idx===9){sfx("menu");openBackupModal();return true;}
-if(idx===10){sfx("menu");if(window.__SBJ_REPORT)window.__SBJ_REPORT.open();return true;}
+if(idx>=12){sfx("cancel");backToRoot("설정");return true;}
+if(idx===10){sfx("menu");openBackupModal();return true;}
+if(idx===11){sfx("menu");if(window.__SBJ_REPORT)window.__SBJ_REPORT.open();return true;}
 if(idx<=3||idx===7) changeSet(idx, point.x<(left+width/2)?-1:1);
 else changeSet(idx,0);
 return true;
@@ -23954,7 +23956,7 @@ const history=settledFavorContacts(a,id).map(favorDestination);
 return "주민 인연, "+residentName(id)+place+", 관계 "+relationOf(id)+", 대화 "+(a.talk[id]||0)+", 지난 선택, "+residentChoiceSummary(a,id)+", "+residentRoutine(id)+hint+", "+residentStyleSummary(a,id)+(currentStyle?", "+currentStyle:"")+(details.length?", "+details.join(", "):"")+(history.length?", 나눈 안부 "+history.join(" · "):"")+(news.length?", 들은 안부 "+news.join(" · "):"")+(meetings.length?", 만난 주민 "+meetings.join(" · "):"")+", 주민 만남 "+Object.keys(a.links).length+f+", "+(m.idx+1)+" / "+m.opts.length+", 주민 목록 터치 또는 위아래 고르기"+story+marker+action;
 }
 if(m&&m.kind==="x8talk") return josa(m.name,"과","와")+" 이야기, 관계 "+relationOf(m.npc)+", "+m.opts[m.idx]+", "+(m.idx+1)+" / "+m.opts.length+", "+RESIDENT_CHOICE_NOTICE+", 항목 터치 또는 위아래 고르기, A 결정, B 돌아가기";
-if(m&&m.kind==="x8set") return "설정, "+String(m.opts[m.idx]||"").replace(/●/g,"").replace(/○/g,"")+(m.idx===1?", 크기 "+SET.mus+" / 4":m.idx===2?", 크기 "+SET.sfx+" / 4":m.idx===7?", 이미 본 대사를 B 길게 누르거나 자동으로 넘김":m.idx===8?", 켜면 박자 구슬을 가깝게 자동으로 쳐 줌, 직접 누르면 정박에 도전할 수 있음, 이 저장에만 적용":"")+", "+(m.idx+1)+" / "+m.opts.length+", 줄 터치 또는 위아래"+(m.idx>=9?", A 또는 같은 줄을 다시 눌러 선택":", 좌우 또는 같은 줄을 다시 눌러 바꾸기");
+if(m&&m.kind==="x8set") return "설정, "+String(m.opts[m.idx]||"").replace(/●/g,"").replace(/○/g,"")+(m.idx===1?", 크기 "+SET.mus+" / 4":m.idx===2?", 크기 "+SET.sfx+" / 4":m.idx===7?", 이미 본 대사를 B 길게 누르거나 자동으로 넘김":m.idx===8?", 켜면 박자 구슬을 가깝게 자동으로 쳐 줌, 직접 누르면 정박에 도전할 수 있음, 이 저장에만 적용":m.idx===9?", 켜 두면 열두 시간 넘게 쉬었다 이어 할 때 지난 이야기를 보여 줌":"")+", "+(m.idx+1)+" / "+m.opts.length+", 줄 터치 또는 위아래"+(m.idx>=10?", A 또는 같은 줄을 다시 눌러 선택":", 좌우 또는 같은 줄을 다시 눌러 바꾸기");
 if(m&&m.kind==="x8guard") return "엉긴 상자, "+m.opts[m.idx]+", "+(m.idx+1)+" / "+m.opts.length;
 if(m&&m.kind==="x8charm"){
 const{p,candidate,current,change,transfer}=charmComparison(m);
@@ -25930,7 +25932,10 @@ const done=chapDone(b[2]),c=done?b[1]:Math.min(b[1],cnt(f[b[0]]));
 out.push({k:"종",name:c>0||done?b[3]:"? ? ?",got:done,right:c+" / "+b[1],head:c>0||done?b[3]:"아직 깨우지 못한 종",lines:c>0||done?[b[4]]:["이 장에 가면 만날 수 있다."]});
 });
 if(window.__SBJ_REQ)window.__SBJ_REQ.book().forEach(function(e){out.push(e);});
-if(window.__SBJ_MUSIC)window.__SBJ_MUSIC.book().slice().reverse().forEach(function(e){out.unshift(e);});
+const top=[];
+if(window.__SBJ_MUSIC)window.__SBJ_MUSIC.book().forEach(function(e){top.push(e);});
+if(window.__SBJ_RECAP)window.__SBJ_RECAP.book().forEach(function(e){top.push(e);});
+top.slice().reverse().forEach(function(e){out.unshift(e);});
 NOTES.forEach(function(nn){
 const got=!!f[nn[0]];
 out.push({k:"구슬",name:got?nn[1]:"? ? ?",got:got,right:got?"익힘":"",head:got?nn[1]:"아직 만나지 못한 구슬",lines:got?[nn[2]]:["싸움에서 처음 만나면 알려 준다."]});
@@ -26291,7 +26296,7 @@ updateVerticalMenu(m,n);
 if(m.tab===3&&tapped("a")){
 const e=collection()[m.idx];
 if(e&&e.song){try{audio.gesture();audio.setSong(e.song);}catch(err){}sfx("menu");sr();return;}
-if(e&&e.room&&window.__SBJ_MUSIC){if(window.__SBJ_MUSIC.openEntry(e.room,m))return;sr();return;}
+if(e&&e.room){const hub=e.room==="recap"?window.__SBJ_RECAP:window.__SBJ_MUSIC;if(hub&&hub.openEntry(e.room,m))return;sr();return;}
 sfx("cancel");if(m.onClose)m.onClose();else backToRoot("수첩");return;
 }
 if(tapped("b")||tapped("a")||tapped("start")){
@@ -26371,6 +26376,7 @@ window.__RPG.openSettings=openSettings;window.__RPG.openBackup=openBackupModal;w
 window.__RPG.settings=function(){return Object.assign({},SET);};
 Object.defineProperty(window,"__SBJ_SHAPES",{get:function(){return !!SET.shape;},configurable:true});
 window.__RPG.seenSkipMode=function(v){if(v!==undefined){SET.skip=Math.max(0,Math.min(2,v|0));saveSet();if(st.menu&&st.menu.kind==="x8set")st.menu.opts=setOpts();}return SET.skip;};
+window.__RPG.recapMode=function(v){ if(v!==undefined){ SET.recap=!!v; saveSet(); if(st.menu&&st.menu.kind==="x8set") st.menu.opts=setOpts(); } return SET.recap!==false; };   // v43: 지난 이야기 켬/끔(기본 켬)
 window.__RPG.setShapes=function(v){SET.shape=!!v;saveSet();if(st.menu&&st.menu.kind==="x8set")st.menu.opts=setOpts();};
 window.__RPG.guards=function(){return GUARDS.map(function(g){return Object.assign({},g);});};
 window.__RPG.traces=function(){return TRACES.map(function(t){return{id:t.id,map:t.map,x:t.x,y:t.y};});};
@@ -28015,7 +28021,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
 (function(){
   const NAV=window.__SBJ_NAV, RQ=window.__SBJ_REQ;
   if(!NAV||!window.__RPG) return;
-  const BUILD="v42", SW_NAME="saebyeokjong-pwa-v42";
+  const BUILD="v43", SW_NAME="saebyeokjong-pwa-v43";
 
   /* ---------- 길잡이: 목표 글(goalText)에서 말투와 갈 곳을 고른다 ----------
      goalText가 진행 깃발을 읽어 만든 글을 기준으로 삼으므로, 목표 글이 바뀌어도 오래된 안내가 남지 않는다.
@@ -28869,14 +28875,17 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     rr(26,y,140,22,"rgba(14,10,22,0.88)"); rr(26,y,140,1,"rgba(232,200,106,0.7)"); rr(26,y+21,140,1,"rgba(232,200,106,0.35)");
     const g=ctx.createRadialGradient(40,y+11,1,40,y+11,12); g.addColorStop(0,"rgba(255,214,120,0.55)"); g.addColorStop(1,"rgba(255,214,120,0)");
     ctx.fillStyle=g; ctx.beginPath(); ctx.arc(40,y+11,12,0,Math.PI*2); ctx.fill();
-    rr(37,y+14,2,4,"#c0584a"); rr(41,y+14,2,4,"#6a8ac0");
-    ctx.fillStyle="#e8c86a"; ctx.beginPath(); ctx.arc(40,y+10,3.2,0,Math.PI*2); ctx.fill();
+    const song=toastName.indexOf("♪")===0;
+    if(!song){
+      rr(37,y+14,2,4,"#c0584a"); rr(41,y+14,2,4,"#6a8ac0");
+      ctx.fillStyle="#e8c86a"; ctx.beginPath(); ctx.arc(40,y+10,3.2,0,Math.PI*2); ctx.fill();
+    }
     const summary=toastName.indexOf("훈장 · ")!==0;
     const label=summary?"":"훈장", body=summary?toastName:toastName.slice(5);
     if(label) text(label, 50, y+6, "#c9a55a", 8);
-    const mp=window.__RPG.measurePx, room=summary?112:84;
+    const mp=window.__RPG.measurePx, room=song?120:(summary?112:84);
     let sz=10; if(mp&&mp(body,10)>room) sz=9;
-    text(body, summary?50:80, y+5, "#f4efe0", sz);
+    text(body, song?34:(summary?50:80), y+5, "#f4efe0", sz);
     ctx.restore();
   }
   const _up=update;
@@ -28912,6 +28921,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     retro:retro,
     carry:function(sd){ st.med=clean(sd&&sd.med,true); queue=[]; toastT=0; },
     counters:function(){ return JSON.parse(JSON.stringify(st.med.c)); },
+    notify:function(msg){ if(typeof msg!=="string"||!msg||msg.length>40) return false; if(queue.indexOf(msg)<0&&toastName!==msg) queue.push(msg); return true; },   // v43: 훈장 아닌 짧은 알림(새 곡)도 같은 줄에 선다
     toast:function(){ return {t:toastT,name:toastName,queue:queue.slice(),slot:slot()}; },
     flushToast:function(){ queue=[]; toastT=0; },
     tallyOf:function(b){ return b&&b._m40?Object.assign({},b._m40):null; },
@@ -29247,6 +29257,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   function retroFrom(f,m){
     f=f&&typeof f==="object"?f:{};
     let top=0; for(let n=1;n<=8;n++) if(f["ch"+n+"end"]) top=n;
+    for(let n=2;n<=8;n++) if(f["ch"+n]) top=Math.max(top,n);   // v43: 시작한 장의 곡도 이미 들었을 것이므로 조용히 열어 둔다(옛 저장을 이어 할 때 알림이 쏟아지지 않게)
     TRACKS.forEach(function(t){
       if(t.ch>=1&&t.ch<=8&&t.ch<=top) m.t[t.id]=1;
       if(t.id==="hidden"&&f.pgDone) m.t[t.id]=1;
@@ -29288,7 +29299,12 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     const s=audio.song;
     if(s!==lastSong){
       lastSong=s;
-      if(BYID[s]&&s!=="title") st.mus.t[s]=1;
+      if(BYID[s]&&s!=="title"){
+        const fresh1=!st.mus.t[s];
+        st.mus.t[s]=1;
+        // v43: 보통 놀이에서 처음 열린 곡만 알린다(되살린 곡·이어받은 곡·연습은 조용히)
+        if(fresh1){ try{ if(window.__SBJ_MEDALS&&window.__SBJ_MEDALS.notify) window.__SBJ_MEDALS.notify("♪ 새 곡 · "+BYID[s].name); }catch(e){} }
+      }
     }
     if(st.flags&&st.flags.ch8end&&!st.mus.c) st.mus.c=1;
   }
@@ -29565,6 +29581,239 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   };
 })();
 /* ===== v42 END ===== */
+/* ===== v43 START: 지난 이야기 (tools/v43/v43_section.js → inject_v43.py) ===== */
+(function(){
+  if(!window.__RPG||typeof loadGame!=="function"||typeof updateMenu!=="function"||typeof drawMenu!=="function"||typeof accessibleMenuStatus!=="function"||typeof goalText!=="function"||typeof window.__RPG.recapMode!=="function") return;
+  /* 지난 이야기: 오래 쉬었다 이어 할 때(저장 시각 savedAt에서 12시간 이상, 기기 시계 기준) 줄거리 한 장을 먼저 보여 준다.
+     - 장·마지막 큰 일·지금 할 일(goalText)·함께 걷는 이를 2~4줄로. 글은 진행 깃발(장·단계)마다 따로 쓴 것(아래 EVENT).
+     - 이어 하기마다 한 번. 설정 「지난 이야기 켬/끔」(기기 설정, 기본 켬)이 끔이면 안 보인다. savedAt이 없거나 시계가 거꾸로 가면 건너뛴다.
+     - 수첩 모음 셋째 줄 「지난 이야기」로 언제든 다시 본다(설정과 무관).
+     - 저장은 건드리지 않는다(읽기만; 시각을 새로 적지도 않음). 옛 저장과 같은 모양. */
+  const say=function(){ try{ if(typeof syncAccessibleStatus==="function") syncAccessibleStatus(); }catch(e){} };
+  const sfxm=function(k){ try{ audio.sfx[k](); }catch(e){} };
+  const GAP_MS=12*3600*1000;
+  const NAMES=["","끝나지 않는 하루","안개 너머의 성","불리지 못한 이름","우리가 끈 종","새벽이냐, 이슬이냐","물 아래의 종소리","소리를 나누는 사람들","새벽종"];
+  const PARTY_NAME={haneui:"하늬",soli:"솔이",dalgae:"달개"};
+  function cnt(v,max){ const n=Array.isArray(v)?v.length:(v&&typeof v==="object"?Object.keys(v).length:0); return Math.max(0,Math.min(max,n)); }
+  function chapterOf(f){
+    for(let n=8;n>=2;n--) if(f["ch"+n]||f["ch"+n+"end"]) return n;
+    return 1;
+  }
+  function pgStage(f){ return !f.ch8end?-1:f.pgDone?5:f.pg4?4:f.pg3?3:f.pg2?2:f.pg1?1:0; }
+  /* 마지막 큰 일(진행 깃발이 가장 앞선 것부터 처음 맞는 줄) */
+  function eventOf(f){
+    const n=chapterOf(f), pg=pgStage(f);
+    if(f.ch8end&&pg>=1){
+      return pg>=5?"숨은 종지기의 노래를 끝까지 받아 주었다.":pg===4?"숨은굴 맨 안쪽에 종지기가 있다고 들었다.":pg===3?"돌지기가 방울 끈의 글씨를 읽어 주었다.":pg===2?"그물지기가 글씨 새긴 방울 끈을 건넸다.":"밤마다 땅 밑에서 작은 종소리가 난다고 들었다.";
+    }
+    if(n===8){
+      if(f.ch8after) return "새벽마다 이름 하나가 불린다. 마을이 가벼워졌다.";
+      if(f.ch8end) return "새 종이 첫 울림을 냈다. 일곱 마을이 함께 들었다.";
+      if(f.ch8stair) return "이름 기둥에 이름을 새기고 오름길 끝에 닿았다.";
+      if(f.ch8cast){ const k=cnt(f.ch8names,4); return k>0?"새 종을 붓고, 이름 기둥에 이름 "+k+"개를 새겼다.":"일곱 마을의 종을 녹여 새 종을 부었다."; }
+      const k=cnt(f.ch8hands,6)+(f.ch8story?1:0);
+      if(k>=7) return "마을 종을 모두 모았다. 새 종을 부을 차례다.";
+      if(k>0) return "마당 사람들에게 마을 종을 받는 중이다 ("+k+"/7).";
+      return "일곱 마을의 종을 녹여 새 종을 붓기로 했다.";
+    }
+    if(n===7){
+      if(f.ch7after) return "엇갈리던 합창이 가라앉고 마을마다 종소리가 오간다.";
+      if(f.ch7end) return "갈림 종대에서 어긋난합창을 잠재웠다.";
+      if(f.ch7weir) return "받침마다 방울을 놓아 갈림 종대로 오를 길을 열었다.";
+      if(f.ch7fork){ const k=cnt(f.ch7placed,4); return k>0?"울림 둑방의 받침에 방울을 놓는 중이다 ("+k+"/4).":"갈림 등불을 밝혀 아랫물 둑방으로 내려왔다."; }
+      if(f.ch7open) return "갈숲나루 남쪽 아랫물 길이 열렸다.";
+      const k=cnt(f.ch7bells,4);
+      return k>0?"마을의 작은 종을 "+k+"개 모았다 ("+k+"/4).":"마을마다 작은 종을 모으기로 했다.";
+    }
+    if(n===6){
+      if(f.ch6after) return "건진 이름을 빨래터 할머니께 전했다.";
+      if(f.ch6end) return "잠긴울림을 가라앉히고 물 밑의 이름을 건졌다.";
+      if(f.ch6deep) return "이름 돌을 모두 읽고 물 밑 더 깊은 곳으로 내려왔다.";
+      if(f.ch6gate){ const k=cnt(f.ch6stones,3); return k>0?"잠김골의 이름 돌을 읽는 중이다 ("+k+"/3).":"늪의 종 셋을 울려 잠김골로 가는 길을 열었다."; }
+      const k=cnt(f.ch6bells,3);
+      return k>0?"물안개 늪의 종을 울리는 중이다 ("+k+"/3).":"물 아래에서 올라오는 종소리를 따라가기로 했다.";
+    }
+    if(n===5){
+      if(f.ch5end&&f.ch5epilogue) return "큰 종 앞에서 "+(f.ch5choice==="dawn"?"새벽":"이슬")+"의 길을 골랐다.";
+      if(f.ch5end) return "큰 종 앞에서 길을 골랐다. 마을 이야기를 들을 차례다.";
+      if(f.ch5boss) return "삼킨그늘을 쓰러뜨렸다. 큰 종 앞의 선택이 남았다.";
+      if(f.ch5gate) return "위패 셋을 모두 읽어 큰 종으로 오를 길이 열렸다.";
+      const k=cnt(f.ch5tabs,3);
+      return k>0?"종루 안길의 위패를 읽는 중이다 ("+k+"/3).":"종루 꼭대기가 가까워졌다. 마당에서 안길로 들어선다.";
+    }
+    if(n===4){
+      if(f.ch4end) return "종을 끈 그날 새벽의 이야기를 끝까지 들었다.";
+      if(f.ch4gate) return "층계참 종 셋을 울려 종루 문턱이 열렸다.";
+      const k=cnt(f.ch4bells,3);
+      return k>0?"종루 길 층계참의 종을 울리는 중이다 ("+k+"/3).":"노을성 내정에서 종루 길을 오르기 시작했다.";
+    }
+    if(n===3){
+      if(f.ch3end) return "빈 위패 앞에서 지워진 이름을 다시 불렀다.";
+      if(f.ch3gate) return "위패 차례를 풀어 낮은 회랑 안쪽이 열렸다.";
+      const k=cnt(f.ch3names,3);
+      return k>0?"메아리터의 위패 차례를 푸는 중이다 ("+k+"/3).":"서쪽 나루에서 배를 타고 메아리터에 닿았다.";
+    }
+    if(n===2){
+      if(f.ch2end) return "노을성의 큰 종을 마주했다. 서쪽 나루가 다음 길이다.";
+      if(f.ch2gate) return "작은 종 넷을 깨워 종루로 가는 문이 열렸다.";
+      const k=cnt(f.ch2bells,4);
+      return k>0?"노을성 마당의 작은 종을 깨우는 중이다 ("+k+"/4).":"안개정을 지나 노을성으로 가는 길에 올랐다.";
+    }
+    if(f.ch1end) return "그늘을 막고 종혀 조각을 들고 굴 밖으로 나왔다.";
+    if(f.boss) return "삼킨그늘을 막아 냈다. 굴 안의 소리가 달라졌다.";
+    if(f.dalgae) return "굴 안쪽에서 달개를 만나 함께 걷게 되었다.";
+    if(f.shard) return "굴 안에서 종혀 조각을 찾았다.";
+    if(f.gateOpen) return "굴의 등불 셋을 켜 안쪽 돌문을 열었다.";
+    const lamps=cnt(f.lamps,3);
+    if(f.soli&&lamps>0) return "숨은굴의 등불을 켜는 중이다 ("+lamps+"/3).";
+    if(f.soli) return "솔이를 만나 숨은굴로 향하는 길에 올랐다.";
+    if(f.tutDone) return "남쪽 들판에서 박자의 첫걸음을 익혔다.";
+    if(f.elder) return "촌장의 집에서 종의 여음 이야기를 들었다.";
+    return "저녁이 끝나지 않는 물결목에서 이야기가 시작되었다.";
+  }
+  function chapterLine(f){
+    const n=chapterOf(f), pg=pgStage(f);
+    let s=n+"장 「"+NAMES[n]+"」";
+    if(n===8&&(f.ch8after||pg>=0)&&f.ch8end&&(pg>=1||f.ch8after)) s+=pg>=1?" · 결말 뒤 이야기":" · 마친 뒤";
+    else if(f["ch"+n+"end"]) s+=" · 마친 뒤";
+    return s;
+  }
+  function partyLine(party){
+    const ps=(party||st.party||[]).filter(Boolean);
+    if(!ps.length) return "";
+    const names=ps.map(function(p,i){ const nm=p.name||PARTY_NAME[p.id]||"동료"; return i===0&&p.lv?nm+" 수준 "+p.lv:nm; });
+    return "함께 걷는 이 · "+names.join(" · ");
+  }
+  /* 줄거리 글: [장 줄, 큰 일 줄, 다음은 줄, 함께 걷는 이 줄] (빈 줄은 뺀다) */
+  function lines(flags,opt){
+    const f=flags&&typeof flags==="object"?flags:{}; opt=opt||{};
+    const out=[chapterLine(f), eventOf(f)];
+    let g=""; try{ g=goalText(f,opt.mapId||st.mapId); }catch(e){}
+    if(g) out.push("다음은 · "+g);
+    const p=partyLine(opt.party); if(p) out.push(p);
+    return out.filter(Boolean).slice(0,4);
+  }
+  function gapText(ms){
+    const h=Math.max(0,Math.floor(ms/3600000));
+    return h>=48?Math.floor(h/24)+"일 만에":h+"시간 만에";
+  }
+
+  /* ---- 화면 ---- */
+  const MAXROWS=2, WRAPW=154;
+  function rowsOf(s){
+    const r=wrapPx(s,WRAPW,9);
+    if(r.length<=MAXROWS) return r;
+    const o=r.slice(0,MAXROWS); o[MAXROWS-1]=o[MAXROWS-1].replace(/[ ,.·]*$/,"")+"…";
+    return o;
+  }
+  function layout(m){
+    const paras=m.lines.map(rowsOf);
+    let rows=0; paras.forEach(function(p){ rows+=p.length; });
+    const h=24+8+rows*12+Math.max(0,paras.length-1)*5+8+22;
+    return {paras:paras,rows:rows,h:h,y:Math.round((H-h)/2)-6};
+  }
+  function drawRecap(m){
+    const C=COL, L=layout(m), x=10, y=L.y;
+    win(x,y,172,L.h);
+    text("지난 이야기",18,y+7,C.gold,11,"left","title");
+    if(m.gap) text(m.gap,174,y+10,C.dim,8,"right");
+    rr(16,y+24,160,1,"rgba(201,165,90,0.35)");
+    let yy=y+32;
+    L.paras.forEach(function(p,pi){
+      p.forEach(function(row,ri){
+        const col=pi===0?C.gold:(pi===2?C.tx:C.tx);
+        text(row,18,yy,col,9);
+        yy+=12;
+      });
+      yy+=5;
+      if(pi===0) rr(16,yy-4,24,1,"rgba(201,165,90,0.35)");
+    });
+    rr(16,y+L.h-24,160,1,"rgba(201,165,90,0.35)");
+    text("A · B 계속",96,y+L.h-17,C.dim,8,"center");
+  }
+  function openRecap(opt){
+    opt=opt||{};
+    const f=st.flags||{};
+    st.mode="menu";
+    st.menu={kind:"x43recap",idx:0,opts:["계속"],lines:lines(f),gap:opt.gap||"",back:opt.back||null,auto:!!opt.auto};
+    sfxm("menu"); say();
+    return true;
+  }
+  function closeRecap(m){
+    const back=m.back;
+    st.menu=back||null; st.mode=back?"menu":"play";
+    sfxm("cancel"); say();
+  }
+  function recapSR(m){
+    return "지난 이야기, "+m.lines.join(", ")+(m.gap?", "+m.gap+" 돌아옴":"")+", A 또는 B로 계속";
+  }
+  const _um=updateMenu;
+  updateMenu=function(){
+    const m=st.menu;
+    if(m&&m.kind==="x43recap"){
+      if(tapped("a")||tapped("b")||tapped("start")) closeRecap(m);
+      if(typeof clearJust==="function") clearJust();
+      return;
+    }
+    return _um.apply(this,arguments);
+  };
+  const _dm=drawMenu;
+  drawMenu=function(){
+    const m=st.menu;
+    if(m&&m.kind==="x43recap"){ drawRecap(m); return; }
+    return _dm.apply(this,arguments);
+  };
+  const _ams=accessibleMenuStatus;
+  accessibleMenuStatus=function(){
+    const m=st.menu;
+    if(m&&m.kind==="x43recap") return recapSR(m);
+    return _ams.apply(this,arguments);
+  };
+  // 터치: 아무 곳이나 누르면 계속
+  (function wire(){
+    const cv=window.__RPG.canvas; if(!cv||cv.__v43Tap) return; cv.__v43Tap=true;
+    cv.addEventListener("pointerdown",function(e){
+      const m=st.menu;
+      if(st.mode==="menu"&&m&&m.kind==="x43recap"&&e.isPrimary&&e.button===0){ e.preventDefault(); just.a=1; }
+    },{passive:false});
+  })();
+
+  /* ---- 이어 하기 ---- */
+  function savedAtNow(){ try{ const x=(window.__SBJ_V8&&typeof window.__SBJ_V8.X==="function")?window.__SBJ_V8.X():null; return x&&Number.isFinite(x.savedAt)&&x.savedAt>0?x.savedAt:0; }catch(e){ return 0; } }
+  function shouldAuto(now){
+    if(!window.__RPG.recapMode()) return false;
+    const at=savedAtNow(); if(!at) return false;
+    const gap=(now==null?Date.now():now)-at;
+    return gap>=GAP_MS;
+  }
+  const _load=loadGame;
+  loadGame=function(){
+    const ok=_load.apply(this,arguments);
+    try{
+      if(ok&&st.mode==="play"&&!st.dialog&&!st.battle&&shouldAuto()){
+        openRecap({auto:true,gap:gapText(Date.now()-savedAtNow())});
+      }
+    }catch(e){}
+    return ok;
+  };
+
+  /* ---- 수첩 모음 셋째 줄(tools/v9_section.js가 불러간다) ---- */
+  function book(){
+    return [{k:"이야기",name:"지난 이야기",got:true,room:"recap",right:"A 보기",head:"지난 이야기",lines:["지금까지의 줄거리를 한 장으로 다시 본다.","A를 누르면 열린다. B로 돌아간다."]}];
+  }
+  function openEntry(which,prev){
+    if(which!=="recap") return false;
+    return openRecap({back:prev||null});
+  }
+
+  window.__SBJ_RECAP={
+    lines:lines, eventOf:eventOf, chapterLine:chapterLine, partyLine:partyLine, chapterOf:chapterOf, names:NAMES,
+    gapText:gapText, shouldAuto:shouldAuto, gapMs:GAP_MS, wrapW:WRAPW, maxRows:MAXROWS,
+    book:book, openEntry:openEntry, open:openRecap,
+    state:function(){ const m=st.menu; return m&&m.kind==="x43recap"?{open:true,lines:m.lines.slice(),gap:m.gap,auto:m.auto,back:!!m.back}:{open:false}; }
+  };
+})();
+/* ===== v43 END ===== */
 
 })();
 })();
