@@ -11965,8 +11965,13 @@ function wideChoiceLayout(m){
     // v27: 위쪽 상자는 상태 표시줄(y 3~35)과 「끊음/쉬운」 글자 아래에 둔다. 말하는 사람과 하늬가 서 있는
     // 자리를 가리는 쪽은 피해서 위·아래 중 덜 가리는 쪽에 놓는다.
     // v58: 위쪽 상자는 상태 표시줄(창 아래 그림자 2px 포함 y 35)·칩(y 46) 아래 약 4px 띄운 뒤, 테두리 장식(위로 3px)까지 쳐서 42 / 53에 둔다.
-    let topY=(st.muted||hudChipInfo())?53:42;
-    if(st.locBanner>0){ const hc=hudChipInfo(); topY=Math.max(topY,66); if(hc&&hc.dy) topY=Math.max(topY,36+hc.dy+10+7); }   // 장소 이름 띠(y 38~60)가 떠 있을 때 열린 대화는 그 아래로
+    // v65: 이름표·테두리 장식이 HUD 아래 6px 이상 뜨도록 __SBJ_V65.topY 가 있으면 그걸 쓴다.
+    let topY;
+    if(window.__SBJ_V65&&window.__SBJ_V65.topY) topY=window.__SBJ_V65.topY();
+    else {
+      topY=(st.muted||hudChipInfo())?53:42;
+      if(st.locBanner>0){ const hc=hudChipInfo(); topY=Math.max(topY,66); if(hc&&hc.dy) topY=Math.max(topY,36+hc.dy+10+7); }
+    }
     if(st.dialog._tY===undefined) st.dialog._tY=topY; topY=st.dialog._tY;   // 한 대화 안에서는 상자 자리가 띠가 사라져도 뛰지 않는다
     const focusY=focusScreenY();
     let atTop=focusY>H*0.40;
@@ -11984,19 +11989,23 @@ function wideChoiceLayout(m){
     let typ=boxY+10;
     if(pinfo&&window.__SBJ_PORTRAIT) window.__SBJ_PORTRAIT.draw(pinfo, 6, boxY+(hasWho?8:7));
     if(hasWho){
-      const tabW=Math.min(92, 16+sp.who.length*8);
       const tabX=46, tabY=boxY;
-      if(typeof imgTab!=="undefined" && imgTab.ok){
-        ctx.save();
-        ctx.setTransform(1,0,0,1,0,0);
-        ctx.imageSmoothingEnabled=true;
-        ctx.drawImage(imgTab.im, tabX*2-6, tabY*2-6, tabW*2+8, 36);
-        ctx.restore();
+      if(window.__SBJ_V65&&window.__SBJ_V65.drawName){
+        typ=window.__SBJ_V65.drawName(sp.who, tabX, tabY);
       } else {
-        win(tabX, tabY, tabW, 15, {slim:true});
+        const tabW=Math.min(92, 16+sp.who.length*8);
+        if(typeof imgTab!=="undefined" && imgTab.ok){
+          ctx.save();
+          ctx.setTransform(1,0,0,1,0,0);
+          ctx.imageSmoothingEnabled=true;
+          ctx.drawImage(imgTab.im, tabX*2-6, tabY*2-6, tabW*2+8, 36);
+          ctx.restore();
+        } else {
+          win(tabX, tabY, tabW, 15, {slim:true});
+        }
+        text(sp.who, tabX+8, tabY+2, (typeof COL!=="undefined"&&COL.gold)?COL.gold:"#efd089", 11, "left", "name");
+        typ=boxY+18;
       }
-      text(sp.who, tabX+8, tabY+2, (typeof COL!=="undefined"&&COL.gold)?COL.gold:"#efd089", 11, "left", "name");
-      typ=boxY+18;
     }
     lines.forEach((line,i)=>text(line,tx,typ+i*14,(typeof COL!=="undefined"&&COL.tx)?COL.tx:"#f4ead0",11));
     if(warning) text(warning,169,boxY+boxH-24,"#efd089",8,"right");
@@ -28263,7 +28272,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
 (function(){
   const NAV=window.__SBJ_NAV, RQ=window.__SBJ_REQ;
   if(!NAV||!window.__RPG) return;
-  const BUILD="v64", SW_NAME="saebyeokjong-pwa-v64";
+  const BUILD="v65", SW_NAME="saebyeokjong-pwa-v65";
 
   /* ---------- 길잡이: 목표 글(goalText)에서 말투와 갈 곳을 고른다 ----------
      goalText가 진행 깃발을 읽어 만든 글을 기준으로 삼으므로, 목표 글이 바뀌어도 오래된 안내가 남지 않는다.
@@ -34135,6 +34144,120 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   };
 })();
 /* ===== v64 END ===== */
+/* ===== v65 START: 이름표 세로 가운데 · 주민 초상 · 대화 상자 여백 (tools/v65/v65_section.js → inject_v65.py) ===== */
+(function(){
+  const FONT='11px Galmuri11Bold, Galmuri11, monospace';
+  const TAB_SRC_H=40, TAB_DEST_H=42, TAB_INNER0=5, TAB_INNER1=34, TAB_UP=3, ORN_UP=4, GAP=6;
+  const inkCache=new Map();
+
+  function gold(){ return (typeof COL!=="undefined"&&COL.gold)?COL.gold:"#efd089"; }
+
+  function tabWidth(who){
+    let mw=who.length*8;
+    try{ if(window.__RPG&&window.__RPG.measurePx) mw=Math.ceil(window.__RPG.measurePx(who,11)||mw); }catch(e){}
+    return Math.min(130, Math.max(36, mw+16));
+  }
+
+  function rasterName(who, color){
+    const key=who+"|"+color;
+    const hit=inkCache.get(key);
+    if(hit) return hit;
+    const c=document.createElement("canvas");
+    const g=c.getContext("2d");
+    g.font=FONT; g.textBaseline="top"; g.textAlign="left";
+    const w=Math.max(1, Math.ceil(g.measureText(who).width)+5), h=17;
+    c.width=w; c.height=h;
+    const gg=c.getContext("2d");
+    gg.imageSmoothingEnabled=false;
+    gg.font=FONT; gg.textBaseline="top"; gg.textAlign="left";
+    gg.fillStyle="rgba(10,6,12,0.80)"; gg.fillText(who, 3, 3);
+    gg.fillStyle=color; gg.fillText(who, 2, 2);
+    const d=gg.getImageData(0,0,w,h).data;
+    let t=h, b=-1;
+    for(let y=0;y<h;y++) for(let x=0;x<w;x++){
+      if(d[(y*w+x)*4+3]>40){ if(y<t) t=y; if(y>b) b=y; }
+    }
+    if(b<0){ t=2; b=12; }
+    const rec={c:c,w:w,h:h,t:t,b:b};
+    if(inkCache.size>80) inkCache.clear();
+    inkCache.set(key, rec);
+    return rec;
+  }
+
+  function drawName(who, tabX, tabY){
+    who=String(who||"");
+    const tabW=tabWidth(who);
+    const destX=tabX*2-6, destY=tabY*2-6, destW=tabW*2+8, destH=TAB_DEST_H;
+    if(typeof imgTab!=="undefined" && imgTab.ok){
+      ctx.save();
+      ctx.setTransform(1,0,0,1,0,0);
+      ctx.imageSmoothingEnabled=true;
+      ctx.drawImage(imgTab.im, destX, destY, destW, destH);
+      ctx.restore();
+    } else if(typeof win==="function"){
+      win(tabX, tabY, tabW, 16, {slim:true});
+    }
+    const scale=destH/TAB_SRC_H;
+    const innerTop=destY+Math.round(TAB_INNER0*scale);
+    const innerBot=destY+Math.round(TAB_INNER1*scale);
+    const color=gold();
+    const rec=rasterName(who, color);
+    // 글리프 잉크(그림자 포함)를 이름표 안쪽 채움의 세로 가운데에 둔다.
+    const inkH=(rec.b-rec.t+1)*2;
+    let py=Math.round((innerTop+innerBot)/2 - inkH/2 - rec.t*2);
+    py=py&~1;
+    ctx.save();
+    ctx.setTransform(1,0,0,1,0,0);
+    ctx.imageSmoothingEnabled=false;
+    ctx.drawImage(rec.c, 0, 0, rec.w, rec.h, (tabX+8)*2, py, rec.w*2, rec.h*2);
+    ctx.restore();
+    window.__SBJ_V65.lastTab={
+      who:who, tabX:tabX, tabY:tabY, tabW:tabW,
+      destX:destX, destY:destY, destW:destW, destH:destH,
+      innerTop:innerTop, innerBot:innerBot, py:py, inkT:rec.t, inkB:rec.b
+    };
+    return Math.ceil((destY+destH)/2)+2;
+  }
+
+  // 파란 그림자 초상 대신, 이미 있는 공용 픽셀 초상(촌로·아이·뱃사람·아낙·장인)을 역할에 맞춰 쓴다.
+  const GENERIC={"아이":"kid","물새 아이":"kid","아낙":"woman","빨래터 할머니":"elder","초소의 노인":"elder",
+    "순례객":"sailor","약초 순례객":"sailor","뱃사공":"sailor","방물장수":"smith","이슬잠 주인":"smith","위패집 주인":"smith"};
+  const P=window.__SBJ_PORTRAIT;
+  if(P&&!P._v65&&typeof P.info==="function"){
+    const _info=P.info;
+    P.info=function(sp){
+      const r=_info.apply(this,arguments);
+      if(r&&r.kind==="shadow"){
+        const key=GENERIC[r.name];
+        if(key) return {kind:"shared",key:key,name:r.name};
+      }
+      return r;
+    };
+    P._v65=true;
+  }
+
+  // 상태 표시줄(창 그림자 포함)·칩·장소 띠 아래 6px, 그리고 이름표가 상자보다 3px 위로 나온 것까지 쳐서 둔다.
+  // 살아 있는 HUD는 win(3,3,186,32), 칩은 hudChips(38).
+  function topY(){
+    let bot=3+32+2;
+    if(st.muted||(typeof hudChipInfo==="function"&&hudChipInfo())) bot=Math.max(bot,38-1+11);
+    if(st.locBanner>0){
+      bot=Math.max(bot,40+22+2);
+      const hc=typeof hudChipInfo==="function"?hudChipInfo():null;
+      if(hc&&hc.dy) bot=Math.max(bot,36+hc.dy+10);
+    }
+    return bot+GAP+Math.max(TAB_UP,ORN_UP);
+  }
+
+  window.__SBJ_V65={
+    drawName:drawName,
+    tabWidth:tabWidth,
+    topY:topY,
+    gap:GAP,
+    tabUp:TAB_UP
+  };
+})();
+/* ===== v65 END ===== */
 
 })();
 })();
