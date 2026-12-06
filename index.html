@@ -28239,7 +28239,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
 (function(){
   const NAV=window.__SBJ_NAV, RQ=window.__SBJ_REQ;
   if(!NAV||!window.__RPG) return;
-  const BUILD="v62", SW_NAME="saebyeokjong-pwa-v62";
+  const BUILD="v63", SW_NAME="saebyeokjong-pwa-v63";
 
   /* ---------- 길잡이: 목표 글(goalText)에서 말투와 갈 곳을 고른다 ----------
      goalText가 진행 깃발을 읽어 만든 글을 기준으로 삼으므로, 목표 글이 바뀌어도 오래된 안내가 남지 않는다.
@@ -33922,6 +33922,160 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   };
 })();
 /* ===== v62 END ===== */
+/* ===== v63 START: 안내줄 한 줄 · 짚 허수아비 종 ===== */
+(function(){
+  "use strict";
+
+  const JUDGE=/^(정박!?|가깝게(?: · .+)?|빗나감|놓침|입력 없음|유지 부족|유지 짧음|잘 들었어요|듣기 완료|먼저 눌렀어요|늦게 눌렀어요|가깝게 · 한 번만 입력|어두운 숨을 넘겼어요|어두운 숨에 눌렀어요)$/;
+  const SHORT=[
+    ["음표가 등불에 닿을 때 A","등불에 닿을 때 A"],
+    ["등불에 닿을 때 A","닿을 때 A"],
+    ["마름모가 등불에 닿을 때 A","마름모가 닿을 때 A"],
+    ["B 연습 목록","B 뒤로"]
+  ];
+
+  function hintFont(){
+    const el=document.getElementById("hint");
+    if(el){
+      const cs=getComputedStyle(el);
+      if(cs&&cs.font) return cs.font;
+    }
+    return '14px Galmuri11, "Galmuri", sans-serif';
+  }
+  function hintMaxW(){
+    const el=document.getElementById("hint");
+    if(!el) return 382;
+    const cs=getComputedStyle(el);
+    const pad=(parseFloat(cs.paddingLeft)||0)+(parseFloat(cs.paddingRight)||0);
+    const w=el.clientWidth||el.getBoundingClientRect().width||390;
+    return Math.max(120, w-pad);
+  }
+  const _mctx=document.createElement("canvas").getContext("2d");
+  function hintW(s){
+    _mctx.font=hintFont();
+    return _mctx.measureText(String(s||"")).width;
+  }
+  function shorten(line, max){
+    let s=String(line||"");
+    if(hintW(s)<=max) return s;
+    for(let i=0;i<SHORT.length;i++){
+      const a=SHORT[i][0], b=SHORT[i][1];
+      if(s.indexOf(a)>=0){
+        s=s.split(a).join(b);
+        if(hintW(s)<=max) return s;
+      }
+    }
+    return s;
+  }
+  function tidyHint(value){
+    const raw=String(value==null?"":value);
+    let lines=raw.split("\n").map(function(s){ return s.replace(/[ \t]+$/g,"").replace(/^[ \t]+/g,""); });
+    while(lines.length && lines[lines.length-1]==="") lines.pop();
+    const max=hintMaxW();
+    while(lines.length>=2 && JUDGE.test(lines[lines.length-1])){
+      const last=lines[lines.length-1], prev=lines[lines.length-2];
+      const merged=prev+" · "+last;
+      if(hintW(merged)<=max){ lines[lines.length-2]=merged; lines.pop(); }
+      else break;
+    }
+    for(let i=0;i<lines.length;i++) lines[i]=shorten(lines[i], max);
+    return lines.join("\n");
+  }
+
+  if(typeof updateControlHint==="function"){
+    const _uch=updateControlHint;
+    updateControlHint=function(value){ return _uch(tidyHint(value)); };
+  }
+  if(typeof rhythmControlHint==="function"){
+    const _rch=rhythmControlHint;
+    rhythmControlHint=function(mode){ return tidyHint(_rch.apply(this, arguments)); };
+  }
+
+  window.__SBJ_HTIDY={
+    tidy:tidyHint,
+    width:hintW,
+    maxW:hintMaxW,
+    isJudge:function(s){ return JUDGE.test(String(s||"")); }
+  };
+
+  // 짚 허수아비의 작은 종: 연습장에서 정박하면 잠깐 흔들린다 (전투 수치에는 손대지 않음)
+  const DUMMY_ID="x62dummy";
+  const RING_MS=420;
+  function inPracRoom(){
+    const b=st&&st.battle;
+    return !!(b&&b._practice&&b._x25&&b._x25.room);
+  }
+  function ringBell(){
+    const b=st&&st.battle;
+    if(!b) return;
+    b._x63ringT=(typeof performance!=="undefined"?performance.now():Date.now());
+  }
+  function ringAge(){
+    const b=st&&st.battle;
+    if(!b||!b._x63ringT) return 1e9;
+    return (typeof performance!=="undefined"?performance.now():Date.now())-b._x63ringT;
+  }
+  if(typeof rhyJudgeShow==="function"){
+    const _rjs=rhyJudgeShow;
+    rhyJudgeShow=function(kind){
+      const r=_rjs.apply(this, arguments);
+      if(inPracRoom() && kind==="perfect") ringBell();
+      return r;
+    };
+  }
+
+  function paintSwingingBell(x,y,w,h){
+    const age=ringAge();
+    if(age>RING_MS) return;
+    if(typeof ctx==="undefined"||!ctx) return;
+    const sx=w/24, sy=h/35;
+    const cx=x+13.5*sx, cy=y+26.2*sy;
+    const k=1-age/RING_MS;
+    const ang=Math.sin(age/38)*0.55*k;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(ang);
+    // 종 몸통을 살짝 더 밝게 겹쳐 흔들림이 보이게
+    ctx.fillStyle="#ffe56a";
+    ctx.fillRect((-3*sx)|0, (-2.2*sy)|0, Math.max(4,(6*sx)|0), Math.max(4,(5*sy)|0));
+    ctx.fillStyle="#fff8d0";
+    ctx.fillRect((-1.4*sx)|0, (-1*sy)|0, Math.max(2,(2.6*sx)|0), Math.max(2,(2*sy)|0));
+    ctx.fillStyle="#fff1b4";
+    ctx.fillRect((-0.7*sx)|0, (2.6*sy)|0, Math.max(2,(1.4*sx)|0), Math.max(2,(3.2*sy)|0));
+    if(k>0.35){
+      ctx.globalAlpha=Math.min(1,k*1.2);
+      ctx.fillStyle="#fff6c8";
+      ctx.fillRect((4*sx)|0, (-3*sy)|0, 2, 2);
+      ctx.fillRect((-6*sx)|0, (-1*sy)|0, 2, 2);
+    }
+    ctx.restore();
+  }
+
+  const _hd=typeof hdBlit==="function"?hdBlit:null;
+  if(_hd) hdBlit=function(group,name,x,y,opt){
+    const r=_hd.apply(this, arguments);
+    if(group==="mons"&&name===DUMMY_ID){
+      try{ paintSwingingBell(x,y,(opt&&opt.w)||56,(opt&&opt.h)||82); }catch(e){}
+    }
+    return r;
+  };
+  const _bl=typeof blit==="function"?blit:null;
+  if(_bl) blit=function(group,name,x,y,w,h){
+    const r=_bl.apply(this, arguments);
+    if(group==="mons"&&name===DUMMY_ID){
+      try{ paintSwingingBell(x,y,w||56,h||82); }catch(e){}
+    }
+    return r;
+  };
+
+  window.__SBJ_BELL={
+    ring:ringBell,
+    age:ringAge,
+    active:function(){ return ringAge()<RING_MS; },
+    ms:RING_MS
+  };
+})();
+/* ===== v63 END ===== */
 
 })();
 })();
