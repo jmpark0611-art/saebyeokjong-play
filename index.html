@@ -14502,8 +14502,12 @@ function trackedSideStory(){
     };
     TF.forEach(function(k){ sv.flags[k]=!!st.flags[k]; });
     st.menu=null;
+    // v41: 연습 상대가 도감에 「만난 적」으로 남지 않게, 시작 전 상태를 기억해 둔다.
+    const bk=(window.__SBJ_BOOK&&window.__SBJ_BOOK.x9)?window.__SBJ_BOOK.x9():null;
+    const hadMoss=!!(bk&&bk.beast&&("moss" in bk.beast));
     startBattle(["moss"], false, false);
     const b=st.battle;
+    if(bk&&bk.beast&&!hadMoss) delete bk.beast.moss;
     if(!b) return;
     b._practice=true; b._practiceMode=mode||"all"; b._pracTurn=0; b._pracSave=sv; b._pracResult=previousResult;
     b.phase="command"; b.syncG=0;
@@ -14547,12 +14551,20 @@ function trackedSideStory(){
     "마름모가 등불에 닿을 때 A."
   ];
   function practiceMenuHint(menu){
-    if(menu.opts[menu.idx]==="종소리 시험") return menu.rushHint||"끝낸 장의 우두머리들과 잇달아 맞선다.";
-    if(menu.opts[menu.idx]==="박자 겨루기") return "한 곡 박자에 점수를 매긴다. 최고 기록이 남는다.";
+    if(menu.opts[menu.idx]==="종소리 시험") return menu.rushHint||"끝낸 장 우두머리와 잇달아 맞선다.";
+    if(menu.opts[menu.idx]==="박자 겨루기") return "한 곡에 점수를 매긴다. 기록이 남는다.";
+    if(menu.opts[menu.idx]==="오늘의 박자") return window.__SBJ_DAILY?window.__SBJ_DAILY.hint():"하루 한 곡 박자에 점수를 매긴다.";
     return PRAC_HINTS[menu.idx]||"메뉴로 돌아간다.";
   }
+  // v41: 안내 한 줄이 창(안쪽 12~180) 밖으로 나가지 않게 폭에 맞춰 줄인다(…).
+  function fitPracticeHint(s){
+    const mp=window.__RPG&&window.__RPG.measurePx;
+    if(!mp||!s) return s;
+    let u=s; while(u.length>1&&20+mp(u,8)>166) u=u.slice(0,-1);
+    return u===s?s:u+"…";
+  }
   function practiceDrillResult(menu){
-    return menu.opts[menu.idx]==="종소리 시험"||menu.opts[menu.idx]==="박자 겨루기"?null:menu.result;
+    return menu.opts[menu.idx]==="종소리 시험"||menu.opts[menu.idx]==="박자 겨루기"||menu.opts[menu.idx]==="오늘의 박자"?null:menu.result;
   }
   const PRACTICE_NOTE_LABEL={perfect:"정박",good:"가깝게",miss:"빗나감",earlyRelease:"유지 부족",shortHold:"유지 짧음",noInput:"입력 없음",
     singleTap:"한 번 입력",earlyTap:"박자 앞",lateTap:"박자 뒤"};
@@ -14692,7 +14704,7 @@ function trackedSideStory(){
         const resultHeight=notesHeight+(retry?12:0);
         win(12,26,168,58+n*step+resultHeight+(result.length?4:0));   // v26: 아래 안내 줄 여백
         text("박자 연습", 20, 32, (typeof COL!=="undefined"&&COL.gold)||"#e8c86a", 11);
-        text(practiceMenuHint(m), 20, 47, (typeof COL!=="undefined"&&COL.dim)||"#b8c0d4", 8);
+        text(fitPracticeHint(practiceMenuHint(m)), 20, 47, (typeof COL!=="undefined"&&COL.dim)||"#b8c0d4", 8);
         opts.forEach(function(o,i){
           const rowY=top+i*step;
           const y=rowY+2;
@@ -25877,7 +25889,7 @@ if(lead){text(lead.name+" 수준",26,y,GOLD2(),8);text(String(lead.lv),166,y,NUM
 text(chapterCardHint(m),96,219,chapterCardCanContinue(m)?GOLD2():DIM(),8,"center");
 ctx.restore();
 }
-const TABS=["도감","발자취","장 기록","모음","훈장"];
+const TABS=["도감","발자취","장기록","모음","훈장"];
 function rushProgress(x){
 syncRush();
 const cleared=Math.min(RUSH.length,x.rushClear?Math.max(5,x.rushBest||0):(x.rushBest||0)),full=x.rushClear&&cleared>=RUSH.length;
@@ -25927,7 +25939,7 @@ return out;
 }
 const JUKE=[["title","첫 종소리"],["town","물결목의 저녁"],["field","들길"],["cave","숨은굴"],["castle","노을성"],["mist","안개정"],["echo","메아리터"],["spire","종루"],["reed","갈숲나루"],["fork","갈림길"],["dawn","새벽 마당"],["ending","새벽종"],["hidden","숨은 종지기","pgDone"]];
 function collectionCount(){ const c=collection().filter(function(e){ return !e.song; }); return c.filter(function(e){ return e.got; }).length+" / "+c.length; }
-const BOOK_TAB_LEFT=12,BOOK_TAB_TOP=12,BOOK_TAB_WIDTH=32,BOOK_TAB_STEP=34,BOOK_TAB_HEIGHT=16;
+const BOOK_TAB_LEFT=13,BOOK_TAB_TOP=12,BOOK_TAB_WIDTH=30,BOOK_TAB_STEP=34,BOOK_TAB_HEIGHT=16;
 const BOOK_ROW_TOP=34,BOOK_ROW_LEFT=12,BOOK_ROW_RIGHT=180;
 const BOOK_ROWS=[9,9,5,9,9],BOOK_ROW_HEIGHT=[15,15,32,15,15];
 function selectBookTab(m,tab){
@@ -25937,9 +25949,9 @@ sfx("page");sr();
 }
 function selectBookPoint(m,{x,y}){
 if(y>=BOOK_TAB_TOP&&y<BOOK_TAB_TOP+BOOK_TAB_HEIGHT){
-const offset=x-BOOK_TAB_LEFT;
+const offset=x-BOOK_TAB_LEFT+(BOOK_TAB_STEP-BOOK_TAB_WIDTH)/2;
 const tab=Math.floor(offset/BOOK_TAB_STEP);
-if(tab<0||tab>=TABS.length||offset%BOOK_TAB_STEP>=BOOK_TAB_WIDTH)return false;
+if(offset<0||tab<0||tab>=TABS.length)return false;
 selectBookTab(m,tab);
 return true;
 }
@@ -25984,7 +25996,9 @@ const x=x9();
 win(6,6,180,276);
 TABS.forEach(function(t,i){
 const tx=BOOK_TAB_LEFT+i*BOOK_TAB_STEP;
-if(i===m.tab){rr(tx,BOOK_TAB_TOP,BOOK_TAB_WIDTH,BOOK_TAB_HEIGHT,"rgba(232,200,106,0.18)");rr(tx,BOOK_TAB_TOP+BOOK_TAB_HEIGHT-1,BOOK_TAB_WIDTH,1,"#e8c86a");}
+const on=i===m.tab,ec=on?"rgba(232,200,106,0.95)":"rgba(255,255,255,0.14)";
+if(on)rr(tx,BOOK_TAB_TOP,BOOK_TAB_WIDTH,BOOK_TAB_HEIGHT,"rgba(232,200,106,0.18)");
+rr(tx,BOOK_TAB_TOP,BOOK_TAB_WIDTH,1,ec);rr(tx,BOOK_TAB_TOP,1,BOOK_TAB_HEIGHT,ec);rr(tx+BOOK_TAB_WIDTH-1,BOOK_TAB_TOP,1,BOOK_TAB_HEIGHT,ec);rr(tx,BOOK_TAB_TOP+BOOK_TAB_HEIGHT-1,BOOK_TAB_WIDTH,on?2:1,on?"#e8c86a":ec);
 text(t, tx+BOOK_TAB_WIDTH/2, 15, i===m.tab?GOLD():DIM(), 9, "center");
 });
 const n=bookLen(m),rows=BOOK_ROWS[m.tab],rh=BOOK_ROW_HEIGHT[m.tab];
@@ -27999,7 +28013,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
 (function(){
   const NAV=window.__SBJ_NAV, RQ=window.__SBJ_REQ;
   if(!NAV||!window.__RPG) return;
-  const BUILD="v40", SW_NAME="saebyeokjong-pwa-v40";
+  const BUILD="v41", SW_NAME="saebyeokjong-pwa-v41";
 
   /* ---------- 길잡이: 목표 글(goalText)에서 말투와 갈 곳을 고른다 ----------
      goalText가 진행 깃발을 읽어 만든 글을 기준으로 삼으므로, 목표 글이 바뀌어도 오래된 안내가 남지 않는다.
@@ -28661,7 +28675,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
 /* ===== v40 START: 훈장 (tools/v40/v40_section.js → inject_v40.py) ===== */
 (function(){
   if(!window.__RPG||!window.__SBJ_BOOK||typeof snapshot!=="function"||typeof applySnap!=="function"||typeof newGame!=="function"||typeof update!=="function"||typeof beginWin!=="function"||typeof rhyJudge!=="function"||typeof updateBattle!=="function"||typeof drawBattle!=="function"||typeof drawWorld!=="function"||typeof accessibleStatus!=="function") return;
-  /* 훈장 = 이야기·솜씨·걸음·부탁·두 번째 새벽·연습에서 받는 20개의 작은 기록.
+  /* 훈장 = 이야기·솜씨·걸음·부탁·두 번째 새벽·연습에서 받는 23개의 작은 기록(v41에서 오늘의 박자 3개 추가).
      「발자취(수첩 2번째 칸)」는 한 번 해 보면 남는 일기이고, 「훈장」은 그 위에 얹는 더 어려운 목표(솜씨·모두 모으기·연습)다.
      저장: 맨 위 열쇠 med(받은 훈장 + 작은 셈) — 옛 저장에는 없으며, 없으면 불러올 때 지금 상태로 조용히 채운다(알림은 한 번만).
      솜씨 훈장의 약속: 「자동 박자 돕기」를 한 번이라도 켠 싸움은 셈에 넣지 않는다(정박은 직접 눌러야 하므로 자연스럽게 직접 친 박자만 센다).
@@ -28696,8 +28710,17 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     {id:"mAgain", name:"다시 걷는 새벽", kind:KIND_NG, desc:"두 번째 새벽에서 새 종을 다시 울렸다.", test:function(){ return !!(F().ch8end&&st.ng&&st.ng.on); }, retro:1},
     {id:"mHeavy", name:"무거운 박",      kind:KIND_NG, skill:1, hidden:1, hint:"한층 버거운 박자 속에서, 도움 없이.", desc:"어려움에서 우두머리 한 명을 도움 없이 쓰러뜨렸다.", test:function(){ return C().hard>=1; }},
     {id:"mPrac",  name:"연습하는 손",    kind:KIND_PRAC, desc:"박자 연습을 다섯 번 마쳤다.", test:function(){ return C().prac>=5; }},
-    {id:"mKinds", name:"다섯 갈래 연습", kind:KIND_PRAC, desc:"모두·두드리기·긴음·두 번·엇박 연습을 한 번씩 해 보았다.", test:function(){ return PRAC_KINDS.every(function(k){ return !!C().kinds[k]; }); }}
+    {id:"mKinds", name:"다섯 갈래 연습", kind:KIND_PRAC, desc:"모두·두드리기·긴음·두 번·엇박 연습을 한 번씩 해 보았다.", test:function(){ return PRAC_KINDS.every(function(k){ return !!C().kinds[k]; }); }},
+    /* v41: 오늘의 박자(별도 저장 칸 saebyeokjong_daily)에서 받는 훈장 — 기록은 그 칸이 갖고, 훈장은 이 저장에 남는다 */
+    {id:"mDay3", name:"사흘 이은 박자", kind:KIND_PRAC, desc:"오늘의 박자를 사흘 이어서 끝까지 쳤다.", test:function(){ return dailyBest().streak>=3; }},
+    {id:"mDay7", name:"이레의 박자", kind:KIND_PRAC, desc:"오늘의 박자를 이레 이어서 끝까지 쳤다.", test:function(){ return dailyBest().streak>=7; }},
+    {id:"mDayS", name:"오늘의 새벽종", kind:KIND_PRAC, desc:"오늘의 박자에서 새벽종 등급(S)을 받았다.", test:function(){ return dailyBest().s; }}
   ];
+  function dailyBest(){
+    const D=window.__SBJ_DAILY; if(!D) return {streak:0,s:false};
+    let s; try{ s=D.load(); }catch(e){ return {streak:0,s:false}; }
+    return {streak:s.streak.best,s:Object.keys(s.days).some(function(k){ return s.days[k].grade==="S"; })};
+  }
   const BYID={}; MED.forEach(function(q){ BYID[q.id]=q; });
 
   /* ---- 저장소 ---- */
@@ -28815,7 +28838,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   };
   /* 연습: 박자 네 번 넘게 친 연습 한 번 = 1회, 갈래별 기록 */
   function pracDone(b){
-    if(!b||!b._practice||b._wallTrial||b._passTrial||b._galleryTrial) return;
+    if(!b||!b._practice||b._x25||b._x41||b._wallTrial||b._passTrial||b._galleryTrial) return;
     const s=b.rStats; if(!s||s.perfect+s.good+s.miss<4) return;
     const c=C(); c.prac=num(c.prac+1);
     const k=PRAC_KINDS.indexOf(b._practiceMode)>=0?b._practiceMode:"all"; c.kinds[k]=1;
@@ -28895,6 +28918,284 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   };
 })();
 /* ===== v40 END ===== */
+/* ===== v41 START: 오늘의 박자 (tools/v41/v41_section.js → inject_v41.py) ===== */
+(function(){
+  if(!window.__RPG||!window.__RPG.startPractice||typeof RHY==="undefined"||typeof updateMenu!=="function"||typeof drawMenu!=="function"||typeof rhyResolveParty!=="function"||typeof rhyBpm!=="function"||typeof openFieldChoice!=="function"||typeof update!=="function") return;
+  /* 오늘의 박자: 박자 연습 목록의 한 줄. 기기 날짜(YYYYMMDD)를 씨앗으로 하루 한 곡(약 35초)을 정해진 방식으로 짠다.
+     - 같은 날·같은 열린 박자 종류면 늘 같은 곡, 날이 다르면 다른 곡. 주말(토·일)은 박이 조금 빠르고(104) 반박이 더 낀다.
+     - 연습 전투 위에서 돌므로 자동 박자 돕기는 받지 않고, 체력·깃발·경험치·도감에 영향이 없다(이야기·균형 무관).
+     - 기록은 따로 둔 저장 칸 saebyeokjong_daily(날마다 최고, 이어 온 날). 옛 저장·기록 코드(SBJ2)와 무관, 네트워크 안 씀.
+     - 끝까지 친 판만 기록하고 이어 온 날을 셈한다(B로 그만두면 기록 없음). */
+  const say=function(){ try{ if(typeof syncAccessibleStatus==="function") syncAccessibleStatus(); }catch(e){} };
+  const beep=function(k){ try{ audio.sfx[k](); }catch(e){} };
+  const KEY="saebyeokjong_daily", NAME="오늘의 박자";
+  const BPM_WEEKDAY=96, BPM_WEEKEND=104;
+  const WD=["일","월","화","수","목","금","토"];
+  const WAVE_COL="#7fe3e6", SPLIT_COL="#f2a0d0", HUSH_COL="#6a7380";
+  const CHEER_TAG=[{s:"등불",c:"#ffd9a0"},{s:"그물",c:"#a0e0b0"},{s:"돌",c:"#c0b0ff"},{s:"성벽",c:"#e8c86a"}];
+  /* 등급 이름(원래 말): 정확도 = (정박 + 가깝게×0.6) / 박 수 */
+  const RANKS=[["S","새벽종",0.95],["A","동틀녘",0.85],["B","푸른 새벽",0.7],["C","어스름",0.5],["D","저녁",0]];
+  const RANK_NAME={}; RANKS.forEach(function(r){ RANK_NAME[r[0]]=r[1]; });
+  function rankOf(acc){ for(const r of RANKS) if(acc>=r[2]) return r[0]; return "D"; }
+  function rankLabel(g){ return (RANK_NAME[g]||"저녁")+" ("+g+")"; }
+
+  /* ---- 날짜 ---- */
+  function pad(n){ return (n<10?"0":"")+n; }
+  function todayStr(){
+    if(typeof window.__V41_DATE==="string"&&/^\d{8}$/.test(window.__V41_DATE)) return window.__V41_DATE;
+    const d=new Date();
+    return d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate());
+  }
+  function parts(s){ return {y:+s.slice(0,4),m:+s.slice(4,6),d:+s.slice(6,8)}; }
+  function dayNum(s){ const p=parts(s); return Math.round(Date.UTC(p.y,p.m-1,p.d)/86400000); }
+  function validDate(s){
+    if(!/^\d{8}$/.test(String(s))) return false;
+    const p=parts(s), t=new Date(Date.UTC(p.y,p.m-1,p.d));
+    return p.y>=2000&&p.y<=2200&&t.getUTCFullYear()===p.y&&t.getUTCMonth()===p.m-1&&t.getUTCDate()===p.d;
+  }
+  function weekday(s){ const p=parts(s); return new Date(Date.UTC(p.y,p.m-1,p.d)).getUTCDay(); }
+  function isWeekend(s){ const w=weekday(s); return w===0||w===6; }
+  function dateLabel(s){ const p=parts(s); return p.m+"월 "+p.d+"일("+WD[weekday(s)]+")"; }
+
+  /* ---- 곡 짜기 ---- */
+  function mulberry(seed){
+    let a=seed>>>0;
+    return function(){ a=(a+0x6D2B79F5)>>>0; let t=a; t=Math.imul(t^(t>>>15),t|1); t^=t+Math.imul(t^(t>>>7),t|61); return ((t^(t>>>14))>>>0)/4294967296; };
+  }
+  // 마디(4박) 틀: [박, 종류, 길이]. h 길게, d 두 번, s 엇박, w 물결, p 갈림, c 응원, u 숨.
+  const TEMPL={
+    tap:[[[0],[1],[2],[3]],[[0],[2],[3]],[[0],[1],[2],[2.5],[3]],[[0],[1],[3]]],
+    h:[[[0,"h",1.5],[2],[3]],[[0],[1],[2,"h",1.5]],[[0],[1,"h",1],[3]]],
+    d:[[[0,"d"],[2],[3]],[[0],[1],[2,"d"]],[[0],[1,"d"],[3]]],
+    s:[[[0],[1.5,"s"],[2],[3.5,"s"]],[[0],[1],[2.5,"s"]],[[0.5,"s"],[2],[3]]],
+    w:[[[0],[1,"w"],[2],[3]],[[0,"w"],[2],[3,"w"]],[[0],[1],[2.5,"w"],[3]]],
+    p:[[[0,"p"],[1],[2,"p"],[3]],[[0],[1.5,"p"],[2],[3]],[[0],[1,"p"],[3,"p"]]],
+    c:[[[0],[1,"c"],[2],[3]],[[0,"c"],[2],[3]],[[0],[1],[2,"c"],[3]]],
+    u:[[[0],[1],[2,"u"],[3]],[[0],[1,"u"],[2],[3]],[[0,"u"],[1],[3]]]
+  };
+  const TYPE_NEED={h:"tutHold",d:"tutDouble",s:"tutSync",w:"tutWave",p:"tutSplit",c:"tutCheer",u:"_hush"};
+  const TYP={h:"hold",d:"dbl",s:"sync",w:"wave",p:"split",c:"cheer",u:"hush"};
+  function hushUnlocked(){ const f=st.flags||{}, x=st.x8||{}; return !!(f.ch2end||f.ch2boss||f.tutHush||(x.beast&&x.beast.echo)); }
+  function unlockedTypes(){
+    const f=st.flags||{};
+    return Object.keys(TYPE_NEED).filter(function(k){ return TYPE_NEED[k]==="_hush"?hushUnlocked():!!f[TYPE_NEED[k]]; });
+  }
+  // 열린 박자 종류(types)와 날짜만으로 정해진다. 돌려주는 곡: {date,weekend,bpm,bars,feature,notes:[{o,typ,len}]}
+  function buildChart(date,types){
+    const seed=(parseInt(date,10)*2654435761)>>>0;
+    const rng=mulberry(seed^0x9e3779b9);
+    const weekend=isWeekend(date), bars=weekend?15:14;
+    const feats=[], pool=types.slice();
+    while(feats.length<Math.min(2,types.length)){ const k=pool.splice(Math.floor(rng()*pool.length),1)[0]; feats.push(k); }
+    const cand=[]; TEMPL.tap.forEach(function(t,i){ cand.push({k:"tap",i:i}); cand.push({k:"tap",i:i}); });
+    feats.forEach(function(k){ TEMPL[k].forEach(function(t,i){ cand.push({k:k,i:i}); cand.push({k:k,i:i}); }); });
+    const endBar=types.indexOf("h")>=0?[[0],[1],[2,"h",1]]:[[0],[1],[2],[3]];
+    const notes=[]; let prev="";
+    for(let b=0;b<bars;b++){
+      let bar;
+      if(b===0) bar=TEMPL.tap[0];
+      else if(b===bars-1) bar=endBar;
+      else{
+        let pick, tries=0;
+        do{ pick=cand[Math.floor(rng()*cand.length)]; tries++; }while((pick.k+pick.i)===prev&&tries<8);
+        prev=pick.k+pick.i; bar=TEMPL[pick.k][pick.i];
+        if(b===1&&pick.k!=="tap") bar=TEMPL.tap[1+Math.floor(rng()*3)];   // 둘째 마디까지는 기본 박
+      }
+      const here=bar.map(function(n){ return {o:b*4+n[0],typ:TYP[n[1]]||undefined,len:n[2]||0,raw:n}; });
+      // 반박 일반 구슬 덧붙이기(주말이 더 자주). 다른 박·긴 막대와 겹치지 않는 자리만.
+      if(b>=2&&b<bars-1&&rng()<(weekend?0.55:0.15)){
+        const pos=b*4+(1+Math.floor(rng()*3))+0.5;
+        const ok=here.every(function(n){ return Math.abs(n.o-pos)>=0.5&&!(n.typ==="hold"&&pos>n.o-0.5&&pos<n.o+n.len+0.5); });
+        if(ok) here.push({o:pos,typ:undefined,len:0});
+      }
+      here.sort(function(a,c){ return a.o-c.o; });
+      here.forEach(function(n){ notes.push({o:n.o,typ:n.typ,len:n.len}); });
+    }
+    return {date:date,weekend:weekend,bpm:weekend?BPM_WEEKEND:BPM_WEEKDAY,bars:bars,feature:feats.slice(),notes:notes,
+      seconds:Math.round(bars*4*60/(weekend?BPM_WEEKEND:BPM_WEEKDAY)*10)/10};
+  }
+  function sig(chart){ return chart.notes.map(function(n){ return n.o+":"+(n.typ||"")+":"+n.len; }).join("|"); }
+
+  /* ---- 저장 칸(따로) ---- */
+  function emptyStore(){ return {v:1,days:{},streak:{cur:0,best:0,last:""}}; }
+  function num(v,max){ v=Number(v); return Number.isFinite(v)&&v>=0?Math.min(max,v):0; }
+  function cleanStore(o){
+    const s=emptyStore();
+    if(!o||typeof o!=="object"||Array.isArray(o)) return s;
+    const days=o.days&&typeof o.days==="object"&&!Array.isArray(o.days)?o.days:{};
+    Object.keys(days).filter(validDate).sort().slice(-120).forEach(function(k){
+      const d=days[k]; if(!d||typeof d!=="object") return;
+      const g=RANK_NAME[d.grade]?d.grade:"D";
+      s.days[k]={score:Math.round(num(d.score,1000)),grade:g,combo:Math.floor(num(d.combo,999)),perfect:Math.floor(num(d.perfect,999)),good:Math.floor(num(d.good,999)),miss:Math.floor(num(d.miss,999)),plays:Math.max(1,Math.floor(num(d.plays,9999)))};
+    });
+    const t=o.streak&&typeof o.streak==="object"?o.streak:{};
+    s.streak={cur:Math.floor(num(t.cur,9999)),best:Math.floor(num(t.best,9999)),last:validDate(t.last)?String(t.last):""};
+    if(s.streak.best<s.streak.cur) s.streak.best=s.streak.cur;
+    return s;
+  }
+  function load(){ try{ return cleanStore(JSON.parse(localStorage.getItem(KEY)||"null")); }catch(e){ return emptyStore(); } }
+  function save(s){ try{ localStorage.setItem(KEY,JSON.stringify(s)); return true; }catch(e){ return false; } }
+  // 오늘 기준으로 지금 이어지는 날 수: 마지막으로 친 날이 오늘이나 어제면 그 값, 아니면 끊김(0)
+  function streakNow(s,today){
+    s=s||load(); today=today||todayStr();
+    const l=s.streak.last; if(!l) return 0;
+    const gap=dayNum(today)-dayNum(l);
+    return gap===0||gap===1?s.streak.cur:(gap<0?s.streak.cur:0);
+  }
+  // 끝까지 친 판 기록: 날마다 최고(점수), 이어 온 날(어제 쳤으면 +1, 같은 날 또 치면 그대로, 하루 이상 건너뛰면 1부터, 시계가 뒤로 가면 그대로)
+  function record(date,r){
+    const s=load();
+    const old=s.days[date];
+    const isNew=!old||r.score>old.score;
+    const row={score:r.score,grade:r.grade,combo:r.maxCombo,perfect:r.perfect,good:r.good,miss:r.miss,plays:(old?old.plays:0)+1};
+    if(old&&!isNew){ old.plays=row.plays; if(r.maxCombo>old.combo) old.combo=r.maxCombo; }
+    else s.days[date]=row;
+    const last=s.streak.last;
+    if(!last) s.streak.cur=1;
+    else{
+      const gap=dayNum(date)-dayNum(last);
+      if(gap===1) s.streak.cur+=1;
+      else if(gap>1) s.streak.cur=1;
+      else if(gap===0&&s.streak.cur<1) s.streak.cur=1;
+    }
+    if(!last||dayNum(date)>dayNum(last)) s.streak.last=date;
+    if(s.streak.cur>s.streak.best) s.streak.best=s.streak.cur;
+    // 120일만 남김
+    const ks=Object.keys(s.days).sort(); while(ks.length>120) delete s.days[ks.shift()];
+    save(s);
+    return {isNew:isNew,best:s.days[date],streak:s.streak.cur,bestStreak:s.streak.best};
+  }
+  function hint(){
+    const s=load(), t=todayStr(), d=s.days[t], n=streakNow(s,t);
+    return d?d.score+"점 · "+RANK_NAME[d.grade]+(n?" · "+n+"일째":""):"하루 한 곡"+(n?" · "+n+"일째":"")+(isWeekend(t)?" · 주말":"");
+  }
+
+  /* ---- 시작·결과 ---- */
+  function startDaily(){
+    const date=todayStr(), types=unlockedTypes(), chart=buildChart(date,types);
+    window.__RPG.startPractice("tap");
+    const b=st.battle; if(!b) return null;
+    b._x41={date:date,bpm:chart.bpm,types:types,total:chart.notes.length,easy:!!st.easy};
+    if(b.enemies&&b.enemies[0]) b.enemies[0].name=NAME;
+    b.phase="beats";
+    RHY.actor=Math.max(0,rhyNextAlive(0));
+    rhyStartPhrase(st.party[RHY.actor],"attack",false);
+    const tpl=RHY.notes[0], beat=rhyBeat();
+    RHY.notes=chart.notes.map(function(n,i){
+      const note={...tpl,i,judged:null,hitAt:tpl.hitAt+n.o*beat,typ:undefined,kind:tpl.kind,color:tpl.color,hush:false,wave:false,split:0,cheer:undefined};
+      if(n.typ==="hold"){ note.typ="hold"; note.holdDur=n.len*beat*0.8; }
+      else if(n.typ==="dbl"){ note.typ="dbl"; note._taps=0; }
+      else if(n.typ==="sync"){ note.typ="sync"; }
+      else if(n.typ==="wave"){ note.wave=true; note.waveDir=i%2?-1:1; note.color=WAVE_COL; }
+      else if(n.typ==="split"){ note.split=i%2?-1:1; note.color=SPLIT_COL; }
+      else if(n.typ==="cheer"){ const h=CHEER_TAG[i%CHEER_TAG.length]; note.cheer=h.s; note.cheerCol=h.c; note.color=h.c; note.cheerAuto=false; }
+      else if(n.typ==="hush"){ note.hush=true; note.kind="hush"; note.color=HUSH_COL; }
+      return note;
+    });
+    b._x41.total=RHY.notes.length;
+    b.msg=dateLabel(date)+" · B 그만두기";
+    try{ audio.setSong(types.indexOf("s")>=0?"fork":"battle"); }catch(e){}
+    say();
+    return chart;
+  }
+  const _bpm=rhyBpm;
+  rhyBpm=function(){
+    if(st.battle&&st.battle._x41) return st.battle._x41.bpm;
+    return _bpm.apply(this,arguments);
+  };
+  function result(){
+    const notes=RHY.notes.slice().sort(function(a,b){ return a.hitAt-b.hitAt; });
+    let perfect=0,good=0,miss=0,run=0,maxCombo=0;
+    notes.forEach(function(n){
+      if(n.hush){ if(n.judged==="rest"){ perfect++; run++; } else { miss++; run=0; } }
+      else if(n.judged==="perfect"){ perfect++; run++; }
+      else if(n.judged==="good"){ good++; run++; }
+      else { miss++; run=0; }
+      if(run>maxCombo) maxCombo=run;
+    });
+    const total=notes.length||1, acc=(perfect+good*0.6)/total;
+    return {perfect:perfect,good:good,miss:miss,maxCombo:maxCombo,total:total,score:Math.round(acc*1000),grade:rankOf(acc)};
+  }
+  function restorePractice(b){
+    const sv=b&&b._pracSave;
+    if(sv){
+      st.party.forEach(function(p,i){ if(sv.party[i]){ p.hp=sv.party[i].hp; p.mp=sv.party[i].mp; } });
+      Object.keys(sv.flags||{}).forEach(function(k){ st.flags[k]=sv.flags[k]; });
+    }
+    st.battle=null; RHY.phase="idle"; RHY.tutStep=0;
+    try{ musicForMap(); }catch(e){}
+  }
+  const _rp=rhyResolveParty;
+  rhyResolveParty=function(){
+    const b=st.battle;
+    if(b&&b._x41){
+      const info=b._x41, r=result();
+      restorePractice(b);
+      const rec=record(info.date,r);
+      beep(r.grade==="S"||r.grade==="A"?"cheer":"menu");
+      showResult(info.date,r,rec);
+      return;
+    }
+    return _rp.apply(this,arguments);
+  };
+  function showResult(date,r,rec){
+    openFieldChoice(NAME+" · "+dateLabel(date),["다시 하기","마치기"],function(i){
+      if(i===0) startDaily();
+      else{ st.mode="play"; toast(NAME+"를 마쳤다.",65); }
+      say();
+    },function(){ st.mode="play"; },[
+      "점수 "+r.score+"점 · "+rankLabel(r.grade),
+      "정박 "+r.perfect+" · 가깝게 "+r.good+" · 빗나감 "+r.miss,
+      "가장 긴 이음 "+r.maxCombo+" · 이어 온 날 "+rec.streak+"일",
+      rec.isNew?"오늘 새 최고 기록!":"오늘 최고 "+rec.best.score+"점 · "+rankLabel(rec.best.grade)
+    ]);
+    st.menu.x41={r:r,rec:rec,date:date};
+    say();
+  }
+
+  /* ---- 박자 연습 목록에 한 줄 ---- */
+  function addOpt(m){
+    if(!m||m.kind!=="practice"||!m.opts) return;
+    if(m.opts.indexOf(NAME)>=0) return;
+    const at=m.opts.indexOf("돌아가기");
+    m.opts.splice(at<0?m.opts.length:at,0,NAME);
+  }
+  const _um=updateMenu;
+  updateMenu=function(){
+    const m=st.menu;
+    addOpt(m);
+    if(m&&m.kind==="practice"&&just.a&&m.opts[m.idx]===NAME){
+      tapped("a"); beep("menu");
+      st.menu=null; startDaily();
+      return;
+    }
+    const r=_um.apply(this,arguments);
+    addOpt(st.menu);
+    return r;
+  };
+  const _dm=drawMenu;
+  drawMenu=function(){ addOpt(st.menu); return _dm.apply(this,arguments); };
+  // 겨루는 중 B: 기록 없이 그만둔다
+  const _up=update;
+  update=function(){
+    const b=st.battle;
+    if(b&&b._x41&&st.mode==="battle"&&just.b){
+      tapped("b"); restorePractice(b); st.mode="play"; toast(NAME+"를 그만두었다.",65); say();
+      return;
+    }
+    return _up.apply(this,arguments);
+  };
+
+  window.__SBJ_DAILY={
+    name:NAME, today:todayStr, setDate:function(s){ window.__V41_DATE=s?String(s):undefined; },
+    weekday:weekday, isWeekend:isWeekend, validDate:validDate, dayNum:dayNum, dateLabel:dateLabel,
+    chart:function(date,types){ return buildChart(date||todayStr(),types||unlockedTypes()); },
+    sig:sig, types:unlockedTypes, rankOf:rankOf, rankLabel:rankLabel, ranks:RANKS.map(function(r){ return r.slice(); }),
+    load:load, save:save, clean:cleanStore, record:record, streakNow:streakNow, reset:function(){ try{ localStorage.removeItem(KEY); }catch(e){} },
+    hint:hint, start:startDaily, key:KEY
+  };
+})();
+/* ===== v41 END ===== */
 
 })();
 })();
