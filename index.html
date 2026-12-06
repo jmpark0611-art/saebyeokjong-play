@@ -2083,7 +2083,7 @@ function interact(){
   if(npc){
     audio.sfx.talk();
     if(npc.talk) talkSpecial(npc.talk);
-    else startDialog((npc.lines||["…"]).slice());
+    else startDialog((npc.lines||["…"]).slice(), null, npc.name);
     return;
   }
   // sign
@@ -9573,7 +9573,7 @@ function updateChapterBrand(){
       if(n){
         audio.sfx.talk();
         if(n.talk) talkSpecial(n.talk);
-        else startDialog((n.lines||["…"]).slice());
+        else startDialog((n.lines||["…"]).slice(), null, n.name);
         return;
       }
     }
@@ -11905,7 +11905,7 @@ function wideChoiceLayout(m){
         if(n){
           audio.sfx.talk();
           if(n.talk) talkSpecial(n.talk);
-          else startDialog((n.lines||["…"]).slice());
+          else startDialog((n.lines||["…"]).slice(), null, n.name);
           return;
         }
       }
@@ -24823,7 +24823,8 @@ drawOrnPx(sx+(dir==="left"?4:10),sy-1,ornNow(),1);
 }
 if(!x9drew)GUARDS.forEach(function(g){if(g.map!==mapId)return;drawGuardChest(g,g.x*TS-cam.camX,g.y*TS-cam.camY,!!x.guard[g.id]);});
 if(!x9drew)TRACES.forEach(function(tr){if(tr.map!==mapId||x.traces[tr.id])return;if(tr.x===st.x&&tr.y===st.y)return;drawTrace(tr,tr.x*TS-cam.camX,tr.y*TS-cam.camY);});
-const goalLines=goalBannerVisible()?wrapPx(goalShown,122,9).slice(0,2):[];
+const goalPack=(window.__SBJ_V66&&window.__SBJ_V66.wrapBanner)?window.__SBJ_V66.wrapBanner(goalShown,122,9):null;
+const goalLines=goalBannerVisible()?(goalPack?goalPack.lines:wrapPx(goalShown,122,9)).slice(0,2):[];
 const goalHeight=goalLines.length&&14+goalLines.length*12;
 const[dx,dy]=DIRS[dir],fx=st.x+dx,fy=st.y+dy;
 const point=mode==="play"?fieldCluePoint():null;
@@ -24889,11 +24890,15 @@ const pairedSaveRoute=saveLabel&&nearRoute&&extraHint.startsWith(mapId==="mist"?
 const lampProgress=point?.symbol==="lantern"&&fieldHint===actionHint&&caveLampProgress();
 const routePair=(mapId==="climb"||mapId==="pass"&&!warning&&trackedHint)&&extraHint.startsWith(MAIN_ROUTE_PREFIX);
 const sideRoute=routePair&&fieldControlHint().split("\n").slice(1,mapId==="climb"||passReturnHint()?undefined:2).join("\n");
-const fieldLines=fieldHint?wrapPx(sideRoute||(lampProgress?lampProgress+" · "+fieldHint:fieldHint),164,8):[];
+const fieldSrc=sideRoute||(lampProgress?lampProgress+" · "+fieldHint:fieldHint);
+const fieldPack=(window.__SBJ_V66&&window.__SBJ_V66.wrapBanner)?window.__SBJ_V66.wrapBanner(fieldSrc,164,8):null;
+const fieldLines=fieldHint?(fieldPack?fieldPack.lines:wrapPx(fieldSrc,164,8)):[];
 const held=warning&&heldEncounterHint();
 if(held)fieldLines.push(held);
 const saveBeforeDetour=pairedSave&&((mapId==="mist"||mapId==="welltown"||yard)&&fieldHint.startsWith("탐색 · ")||mapId==="inner"&&trackedFieldExploration())&&extraHint===mainRoute+"\n"+pairedSave;
-const extraLines=extraHint&&!(caveRoute&&caveRoute.endsWith(extraHint))?wrapPx(saveBeforeDetour?pairedSave+"\n"+mainRoute:extraHint,164,8):[];
+const extraSrc=saveBeforeDetour?pairedSave+"\n"+mainRoute:extraHint;
+const extraPack=(extraHint&&!(caveRoute&&caveRoute.endsWith(extraHint))&&window.__SBJ_V66&&window.__SBJ_V66.wrapBanner)?window.__SBJ_V66.wrapBanner(extraSrc,164,8):null;
+const extraLines=extraHint&&!(caveRoute&&caveRoute.endsWith(extraHint))?(extraPack?extraPack.lines:wrapPx(extraSrc,164,8)):[];
 const hintCount=fieldLines.length+extraLines.length+Number(!!evaded);
 const pairedMainRoute=extraHint.startsWith(MAIN_ROUTE_PREFIX);
 const pairedSaveRows=pairedSave&&extraHint.endsWith("\n"+pairedSave)?wrapPx(pairedSave,164,8).length:0;
@@ -28272,7 +28277,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
 (function(){
   const NAV=window.__SBJ_NAV, RQ=window.__SBJ_REQ;
   if(!NAV||!window.__RPG) return;
-  const BUILD="v65", SW_NAME="saebyeokjong-pwa-v65";
+  const BUILD="v66", SW_NAME="saebyeokjong-pwa-v66";
 
   /* ---------- 길잡이: 목표 글(goalText)에서 말투와 갈 곳을 고른다 ----------
      goalText가 진행 깃발을 읽어 만든 글을 기준으로 삼으므로, 목표 글이 바뀌어도 오래된 안내가 남지 않는다.
@@ -34258,6 +34263,93 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   };
 })();
 /* ===== v65 END ===== */
+/* ===== v66 START: 안내 줄 외톨이 막기 · 주민 초상 (tools/v66/v66_section.js → inject_v66.py) ===== */
+(function(){
+  function orphanLines(lines){
+    if(!lines||lines.length<2) return false;
+    const last=String(lines[lines.length-1]||"").trim();
+    const toks=last.split(/\s+/).filter(Boolean);
+    const bare=last.replace(/[·\s]/g,"");
+    return toks.length===1 && bare.length>0 && bare.length<=4;
+  }
+  function wrap(s,maxPx,size){
+    if(window.__RPG&&window.__RPG.wrapPx) return window.__RPG.wrapPx(s,maxPx,size);
+    if(typeof wrapPx==="function") return wrapPx(s,maxPx,size);
+    return [s];
+  }
+  function meas(s,size){
+    if(window.__RPG&&window.__RPG.measurePx) return window.__RPG.measurePx(s,size);
+    return String(s||"").length*9;
+  }
+  function rebalance(lines,maxPx,size){
+    const out=(lines||[]).slice();
+    while(out.length>=2 && orphanLines(out)){
+      const prev=out[out.length-2].split(/\s+/).filter(Boolean);
+      if(prev.length<2) break;
+      const word=prev.pop();
+      const trial=word+" "+out[out.length-1];
+      if(meas(trial,size)>maxPx) break;
+      out[out.length-2]=prev.join(" ");
+      out[out.length-1]=trial;
+      if(!out[out.length-2]) out.splice(out.length-2,1);
+    }
+    return out.filter(Boolean);
+  }
+  function fitBanner(s,maxPx,size){
+    s=String(s||"");
+    if(!s) return s;
+    maxPx=maxPx||164; size=size||8;
+    if(wrap(s,maxPx,size).length<=1) return s;
+    // 한 줄에 들어가면 그걸 쓰고, 안 되면 원래 글을 두 줄로 다시 나눈다.
+    const cands=[
+      s.replace(/쪽으로 이동/g,"쪽").replace(/로 이동/g,"로"),
+      s.replace(/ · /g,"·"),
+      s.replace(/쪽으로 들어가기/g,"쪽").replace(/로 들어가기/g,"로"),
+      s.replace(/쪽으로 이동/g,"쪽").replace(/로 이동/g,"로").replace(/ · /g,"·"),
+      s.replace(/쪽으로 들어가기/g,"쪽").replace(/로 들어가기/g,"로").replace(/ · /g,"·"),
+      s.replace(/쪽으로 이동/g,"쪽").replace(/로 이동/g,"로").replace(/쪽으로 들어가기/g,"쪽").replace(/로 들어가기/g,"로").replace(/ · /g,"·")
+    ];
+    for(let i=0;i<cands.length;i++){
+      const t=cands[i];
+      if(t!==s && wrap(t,maxPx,size).length<=1) return t;
+    }
+    return s;
+  }
+  function wrapBanner(s,maxPx,size){
+    maxPx=maxPx||164; size=size||8;
+    const parts=String(s||"").split("\n");
+    const texts=[], lines=[];
+    parts.forEach(function(part){
+      if(!part) return;
+      const fit=fitBanner(part,maxPx,size);
+      texts.push(fit);
+      rebalance(wrap(fit,maxPx,size),maxPx,size).forEach(function(ln){ lines.push(ln); });
+    });
+    return {text:texts.join("\n"), lines:lines};
+  }
+
+  const _start=startDialog;
+  startDialog=function(lines,cb,who){
+    _start(lines,cb);
+    if(st.dialog&&who) st.dialog.who=who;
+  };
+  const _line=lineText;
+  lineText=function(raw){
+    const sp=_line?_line(raw):(typeof speakerOf==="function"?speakerOf(raw):{who:null,text:String(raw||"")});
+    if(sp&&!sp.who&&st.dialog&&st.dialog.who) sp.who=st.dialog.who;
+    return sp;
+  };
+
+  window.__SBJ_V66={
+    fitBanner:fitBanner,
+    wrapBanner:wrapBanner,
+    rebalance:rebalance,
+    orphanLines:orphanLines,
+    wrap:wrap,
+    fieldW:164, fieldSz:8, goalW:122, goalSz:9
+  };
+})();
+/* ===== v66 END ===== */
 
 })();
 })();
