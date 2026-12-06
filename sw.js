@@ -1,4 +1,4 @@
-const CACHE="saebyeokjong-pwa-v45";
+const CACHE="saebyeokjong-pwa-v46";
 const ASSETS=[
 "./",
 "./index.html",

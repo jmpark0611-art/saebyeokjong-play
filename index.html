@@ -27370,6 +27370,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     x.eq={};
     try{ if(window.__SBJ_MEDALS) window.__SBJ_MEDALS.carry(sd); }catch(e){}   // v40: 훈장은 두 번째 새벽으로 이어 받는다
     try{ if(window.__SBJ_MUSIC) window.__SBJ_MUSIC.carry(sd); }catch(e){}   // v42: 들은 곡과 결말을 본 기록도 이어 받는다
+    try{ if(window.__SBJ_TOWER) window.__SBJ_TOWER.carry(sd); }catch(e){}   // v46: 메아리 탑 기록도 이어 받는다
     if(carry.party.haneui&&carry.party.haneui.charm) wearCharm("haneui",carry.party.haneui.charm);
     setDiff(hard?"hard":"normal");
     st.hasSave=saveGame()||st.hasSave;
@@ -28095,7 +28096,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
 (function(){
   const NAV=window.__SBJ_NAV, RQ=window.__SBJ_REQ;
   if(!NAV||!window.__RPG) return;
-  const BUILD="v45", SW_NAME="saebyeokjong-pwa-v45";
+  const BUILD="v46", SW_NAME="saebyeokjong-pwa-v46";
 
   /* ---------- 길잡이: 목표 글(goalText)에서 말투와 갈 곳을 고른다 ----------
      goalText가 진행 깃발을 읽어 만든 글을 기준으로 삼으므로, 목표 글이 바뀌어도 오래된 안내가 남지 않는다.
@@ -28764,7 +28765,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
      연습·벽/여울/난간 시험·처음 박자 안내는 솜씨 셈에서 빼고(연습은 연습 셈에만 들어감), 알림은 싸움 중에는 쌓아 두었다가 결과 화면(승리·패배)에서 보인다. */
   const B=window.__SBJ_BOOK;
   const PRAC_KINDS=["all","tap","hold","dbl","sync"];
-  const KIND_STORY="이야기", KIND_SKILL="솜씨", KIND_WALK="걸음", KIND_REQ="부탁", KIND_NG="새 새벽", KIND_PRAC="연습";
+  const KIND_STORY="이야기", KIND_SKILL="솜씨", KIND_WALK="걸음", KIND_REQ="부탁", KIND_NG="새 새벽", KIND_PRAC="연습", KIND_TOWER="탑";
   function F(){ return st.flags||{}; }
   function C(){ return st.med.c; }
   function pureN(){ return Object.keys(C().pure).length; }
@@ -28796,8 +28797,13 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     /* v41: 오늘의 박자(별도 저장 칸 saebyeokjong_daily)에서 받는 훈장 — 기록은 그 칸이 갖고, 훈장은 이 저장에 남는다 */
     {id:"mDay3", name:"사흘 이은 박자", kind:KIND_PRAC, desc:"오늘의 박자를 사흘 이어서 끝까지 쳤다.", test:function(){ return dailyBest().streak>=3; }},
     {id:"mDay7", name:"이레의 박자", kind:KIND_PRAC, desc:"오늘의 박자를 이레 이어서 끝까지 쳤다.", test:function(){ return dailyBest().streak>=7; }},
-    {id:"mDayS", name:"오늘의 새벽종", kind:KIND_PRAC, desc:"오늘의 박자에서 새벽종 등급(S)을 받았다.", test:function(){ return dailyBest().s; }}
+    {id:"mDayS", name:"오늘의 새벽종", kind:KIND_PRAC, desc:"오늘의 박자에서 새벽종 등급(S)을 받았다.", test:function(){ return dailyBest().s; }},
+    /* v46: 메아리 탑(결말 뒤 열 층 도전) — 기록은 이 저장의 tower 열쇠가 갖는다 */
+    {id:"mTower5", name:"다섯째 메아리", kind:KIND_TOWER, desc:"메아리 탑 5층에 올라섰다.", test:function(){ return tower("reach5"); }, retro:1},
+    {id:"mTower10", name:"열 층의 메아리", kind:KIND_TOWER, desc:"메아리 탑 꼭대기, 10층의 겹메아리를 울렸다.", test:function(){ return tower("top"); }, retro:1},
+    {id:"mTowerPure", name:"맨손의 메아리", kind:KIND_TOWER, skill:1, hidden:1, hint:"탑 꼭대기까지, 도움 없이.", desc:"자동 박자 돕기 없이 메아리 탑 10층을 울렸다.", test:function(){ return tower("pure"); }, retro:1}
   ];
+  function tower(k){ const T=window.__SBJ_TOWER; return !!(T&&T.medal&&T.medal[k]()); }
   function dailyBest(){
     const D=window.__SBJ_DAILY; if(!D) return {streak:0,s:false};
     let s; try{ s=D.load(); }catch(e){ return {streak:0,s:false}; }
@@ -29930,13 +29936,24 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   const mpx=function(s,z){ try{ return window.__RPG.measurePx(s,z); }catch(e){ return String(s).length*z; } };
   function fit(cands,max,z){ for(let i=0;i<cands.length;i++) if(cands[i]&&mpx(cands[i],z)<=max) return cands[i]; let s=cands[cands.length-1]||""; while(s.length>1&&mpx(s+"…",z)>max) s=s.slice(0,-1); return s+(s===(cands[cands.length-1]||"")?"":"…"); }
   // 한 칸의 요약(장·장소·놀이 시간·난이도·두 번째 새벽·맡긴 때). 그 칸을 잠깐 「보는 칸」으로 두고 v8 요약을 그대로 쓴다.
+  // v46: 놀이 시간은 맡긴 기록의 초(x8.play)로 직접 적는다 — 한 시간 아래는 분만, 1분이 안 되면 「1분 미만」.
+  function fmtSlotPlay(sec){
+    sec=Math.max(0,Math.floor(Number(sec)||0));
+    if(sec<60) return "1분 미만";
+    const h=Math.floor(sec/3600), m=Math.floor((sec%3600)/60);
+    return h>0?h+"시간 "+m+"분":m+"분";
+  }
+  function playOf(n,fb){
+    try{ const d=JSON.parse(raw(n,0)||"null"); const sec=d&&d.x8&&d.x8.play; if(Number.isFinite(sec)) return fmtSlotPlay(sec); }catch(e){}
+    return fb;
+  }
   function info(n){
     if(!has(n)) return null;
     let v=null; view=n;
     try{ v=window.__SBJ_V8&&window.__SBJ_V8.savedInfo?window.__SBJ_V8.savedInfo():null; }catch(e){ v=null; }
     view=0; clearCaches();
     if(!v) return {bad:true};
-    return {ch:v.ch||"", place:v.place||"", play:v.play||"", diff:v.diffName||"보통", ng:!!v.ngOn, at:v.at||"", lv:v.lv};
+    return {ch:v.ch||"", place:v.place||"", play:playOf(n,v.play||""), diff:v.diffName||"보통", ng:!!v.ngOn, at:v.at||"", lv:v.lv};
   }
   function tag(){ return (used()>1||active!==1)?active+"번 칸":""; }
 
@@ -30171,12 +30188,502 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     try{ return _dw45.apply(this,arguments); } finally{ st.locBanner=lb; }
   };
   window.__SBJ_OVL={quiet:quiet};
-  window.__SBJ_SLOT={N:N,active:function(){ return active; },setActive:setActive,has:has,any:any,used:used,info:info,tag:tag,raw:raw,keyOf:keyOf,PER:PER.slice(),SLOT_KEY:SLOT_KEY,
+  window.__SBJ_SLOT={N:N,fmtPlay:fmtSlotPlay,active:function(){ return active; },setActive:setActive,has:has,any:any,used:used,info:info,tag:tag,raw:raw,keyOf:keyOf,PER:PER.slice(),SLOT_KEY:SLOT_KEY,
     pointer:pointer,restoreUI:restoreUI,restoreSlot:function(n){ if(n>=1&&n<=N){ restoreSlot=n; const b=document.getElementById("bk-slots"); if(b) paintRestore(b.__sum||""); } return restoreSlot; },
     pick:function(){ return pick?{mode:pick.mode,idx:pick.idx,confirm:pick.confirm?{n:pick.confirm.n,idx:pick.confirm.idx}:null,note:pick.note,lines:[1,2,3].map(function(n){ return slotLines(n,pick.info[n],pick.mode); })}:null; },
     openPick:function(m){ openPick(m==="new"?"new":"cont"); }, closePick:closePick, geom:function(){ return {pk:PK,g:geom(),cf:CF,rows:cfRows()}; }, refresh:function(){ hasCache=null; }};
 })();
 /* ===== v45 END ===== */
+/* ===== v46 START: 메아리 탑 — 결말 뒤 열 층 박자 도전 (tools/v46/v46_section.js → inject_v46.py) ===== */
+(function(){
+  if(!window.__RPG||typeof startBattle!=="function"||typeof finishWin!=="function"||typeof finishLose!=="function"||typeof rhyStartPhrase!=="function"||typeof snapshot!=="function"||typeof applySnap!=="function") return;
+  /* 메아리 탑: 결말(8장 끝)을 보았거나 두 번째 새벽을 걷는 기록에서, 물결목 북동쪽 숲가 돌문으로 들어간다.
+     열 층을 잇달아 오르고, 층마다 규칙 하나가 바뀐다. 지면 잃는 것 없이 문 앞으로 돌아온다(오르기 전 체력·기력 그대로).
+     보상은 훈장(셋)과 조금의 골드뿐 — 경험치·물건은 없다. 이야기 싸움의 세기에는 손대지 않는다.
+     저장: 이 기록(칸) 안의 맨 위 열쇠 tower(가장 높이 오른 층 · 도움 받은 기록 · 꼭대기 · 오른 횟수) — 새 localStorage 열쇠는 없다. */
+  const say=function(){ try{ if(typeof syncAccessibleStatus==="function") syncAccessibleStatus(); }catch(e){} };
+  const beep=function(k){ try{ audio.sfx[k](); }catch(e){} };
+  const mpx=function(s,z){ try{ return window.__RPG.measurePx(String(s),z); }catch(e){ return String(s).length*z; } };
+
+  /* --- 1. 층과 규칙 --- */
+  const GATE={map:"town",x:23,y:2}, STAND={x:23,y:3,dir:"up"}, KEEPER={id:"x46keeper",x:23,y:4,dir:"left",spr:"keeper",name:"메아리지기"};
+  const MODS={
+    tempo:{name:"빠른 장단",tag:"빠른 장단",desc:["박자가 한결 빨라진다.","등불에 닿는 때를 서둘러 잡자."]},
+    sync:{name:"엇박 바람",tag:"엇박",desc:["박 둘에 하나꼴로 엇박이 온다.","마름모는 박 사이에서 누른다."]},
+    hold:{name:"겹긴음",tag:"겹긴음",desc:["구절마다 긴음이 둘씩 온다.","끝까지 누르고 있다가 뗀다."]},
+    fog:{name:"안개",tag:"안개",desc:["박이 등불 앞에서 흐려진다.","사라진 자리를 기억해 누르자."]},
+    hush:{name:"숨 고르기",tag:"숨",desc:["누르면 안 되는 숨 박이 섞인다.","잿빛 박은 그냥 흘려보낸다."]},
+    noheal:{name:"닫힌 약손",tag:"닫힌 약손",desc:["체력을 되찾을 수 없다.","약도 치유 기술도 듣지 않는다."]},
+    dry:{name:"마른 샘",tag:"마른 샘",desc:["기력 절반이 묶여 늘지 않는다.","이기면 묶인 기력이 돌아온다."]},
+    onbeat:{name:"정박 잔치",tag:"정박 잔치",desc:["정박 비율만큼 피해가 더 든다.","모두 정박이면 피해 4할 더."]},
+    shield:{name:"이음 방패",tag:"이음 방패",desc:["연속 박자 3 아래로 친 구절은","방패에 막혀 반만 들어간다."]},
+    remix:{name:"뒤섞인 메아리",tag:"뒤섞임",desc:["구절마다 앞 층의 규칙 하나가","돌아온다(엇박·겹긴음·안개·숨)."]}
+  };
+  const REMIX=["sync","hold","fog","hush"];
+  /* 층: 지난 길의 상대를 빛깔만 바꾸어 다시 세운다. hp·atk는 보통 기준(쉬움·어려움은 아래 DIFF로 곱한다). */
+  const FLOORS=[
+    {id:"reedcry",  mod:"tempo",  hp:480, atk:30, tint:"hue-rotate(150deg) saturate(1.15)"},
+    {id:"drownlamp",mod:"sync",   hp:540, atk:32, tint:"hue-rotate(205deg) saturate(1.1)"},
+    {id:"silthand", mod:"hold",   hp:600, atk:34, tint:"hue-rotate(250deg) saturate(1.1)"},
+    {id:"twinchime",mod:"fog",    hp:660, atk:36, tint:"hue-rotate(115deg) saturate(1.2)"},
+    {id:"rustbell", mod:"hush",   hp:720, atk:38, tint:"hue-rotate(185deg) saturate(1.15)"},
+    {id:"strayecho",mod:"noheal", hp:780, atk:40, tint:"hue-rotate(300deg) saturate(1.15)"},
+    {id:"ashbell",  mod:"dry",    hp:840, atk:42, tint:"hue-rotate(95deg) saturate(1.2)"},
+    {id:"moltecho", mod:"onbeat", hp:900, atk:44, tint:"hue-rotate(230deg) saturate(1.2)"},
+    {id:"nightrope",mod:"shield", hp:920, atk:46, tint:"hue-rotate(160deg) saturate(1.25)"},
+    {id:"discord",  mod:"remix",  hp:1500, atk:48, tint:"hue-rotate(45deg) saturate(1.35) brightness(1.06)", boss:true, name:"겹메아리"}
+  ];
+  const DIFF={easy:{hp:0.8,atk:0.8},normal:{hp:1,atk:1},hard:{hp:1.1,atk:1.06}};
+  const SHIELD_COMBO=3, REST_PCT=40, BUFF_ATK=0.15, BUFF_DEF=0.12, BUFF_MAX=3;
+  const GOLD_FLOOR=function(f){ return 10+f*4; }, GOLD_TOP=120;
+  const INTRO=[
+    "메아리지기: 새 종이 울린 뒤로, 이 숲가 돌문에서 지난 소리들이 되울려 온다네.",
+    "메아리지기: 안은 열 층이야. 층마다 박자의 규칙이 하나씩 바뀌지.",
+    "메아리지기: 쓰러져도 다치지 않아. 문 앞으로 돌려보낼 뿐이니 마음껏 올라 보게.",
+    "하늬: 지난 박자들을, 다시 한 번 들어 보자."
+  ];
+  const AGAIN=["메아리지기: 또 오르겠나? 돌문은 언제든 열려 있다네."];
+  function diffKey(){ return st.easy?"easy":(st.diff==="hard"?"hard":"normal"); }
+  function unlocked(){ const f=st.flags||{}; return !!(f.ch8end||f.pgDone||(st.ng&&st.ng.on)); }
+  function floorName(f){ const F=FLOORS[f-1]; return F.name||((ENEMIES[F.id]&&ENEMIES[F.id].name)||F.id); }
+
+  /* --- 2. 기록(이 칸의 저장 안) --- */
+  function fresh(){ return {best:0,bestA:0,reach:0,reachA:0,clear:false,clearA:false,runs:0,intro:false}; }
+  function clean(r){
+    const t=fresh(); if(!r||typeof r!=="object") return t;
+    const n=function(v){ v=Math.floor(Number(v)); return Number.isFinite(v)&&v>0?Math.min(10,v):0; };
+    t.best=n(r.best); t.bestA=n(r.bestA); t.reach=Math.max(n(r.reach),t.best); t.reachA=Math.max(n(r.reachA),t.bestA);
+    t.clear=r.clear===true; t.clearA=r.clearA===true; if(t.clear) t.best=10; if(t.clearA) t.bestA=10;
+    const runs=Math.floor(Number(r.runs)); t.runs=Number.isFinite(runs)&&runs>0?Math.min(99999,runs):0;
+    t.intro=r.intro===true;
+    return t;
+  }
+  function worth(t){ return !!(t&&(t.runs>0||t.intro||t.best||t.bestA)); }
+  st.x46=fresh();
+  function rec(){ if(!st.x46||typeof st.x46!=="object") st.x46=fresh(); return st.x46; }
+  const _snap=snapshot;
+  snapshot=function(){
+    const d=_snap.apply(this,arguments);
+    try{
+      if(d&&worth(rec())) d.tower=JSON.parse(JSON.stringify(rec()));
+      const R=st._tower;
+      if(d&&R&&R.keep&&Array.isArray(d.party)) d.party.forEach(function(p,i){ const k=R.keep[i]; if(k&&p){ p.hp=k.hp; p.mp=k.mp; } });   // 오르는 중에 맡겨도 오르기 전 체력·기력으로 남긴다
+    }catch(e){}
+    return d;
+  };
+  const _apply=applySnap;
+  applySnap=function(d){
+    const r=_apply.apply(this,arguments);
+    st._tower=null;
+    st.x46=clean(d&&d.tower);
+    return r;
+  };
+  const _new=newGame;
+  newGame=function(){ const r=_new.apply(this,arguments); st._tower=null; st.x46=fresh(); return r; };
+  function carry(sd){ st.x46=clean(sd&&sd.tower); }
+
+  /* --- 3. 돌문과 메아리지기 --- */
+  const _npc=npcsHere;
+  npcsHere=function(){
+    const list=_npc.apply(this,arguments)||[];
+    if(st.mapId===GATE.map&&unlocked()&&!list.some(function(n){ return n&&n.id===KEEPER.id; }))
+      return list.concat([{id:KEEPER.id,x:KEEPER.x,y:KEEPER.y,dir:KEEPER.dir,spr:KEEPER.spr,name:KEEPER.name}]);
+    return list;
+  };
+  function drawGate(open,t){
+    // 32칸 단위, 원점 = 돌문 아래 가운데
+    ctx.fillStyle="rgba(20,16,30,0.5)"; ctx.beginPath(); ctx.ellipse(0,1,15,4,0,0,Math.PI*2); ctx.fill();
+    if(open){
+      const a=0.32+0.12*Math.sin(t/14);
+      const g=ctx.createRadialGradient(0,-16,1,0,-16,26);
+      g.addColorStop(0,"rgba(150,230,225,"+(a+0.2).toFixed(3)+")"); g.addColorStop(0.5,"rgba(120,170,230,"+a.toFixed(3)+")"); g.addColorStop(1,"rgba(110,120,220,0)");
+      ctx.fillStyle=g; ctx.beginPath(); ctx.arc(0,-16,26,0,Math.PI*2); ctx.fill();
+    }
+    ctx.fillStyle="#2e2a38";
+    ctx.beginPath(); ctx.moveTo(-13,1); ctx.lineTo(-13,-20); ctx.quadraticCurveTo(-13,-33,0,-34); ctx.quadraticCurveTo(13,-33,13,-20); ctx.lineTo(13,1); ctx.closePath(); ctx.fill();
+    ctx.fillStyle="#6c6676";
+    ctx.beginPath(); ctx.moveTo(-11,0); ctx.lineTo(-11,-20); ctx.quadraticCurveTo(-11,-31,0,-32); ctx.quadraticCurveTo(11,-31,11,-20); ctx.lineTo(11,0); ctx.lineTo(7,0); ctx.lineTo(7,-19); ctx.quadraticCurveTo(7,-27,0,-27); ctx.quadraticCurveTo(-7,-27,-7,-19); ctx.lineTo(-7,0); ctx.closePath(); ctx.fill();
+    ctx.fillStyle="#8d8796"; ctx.fillRect(-11,-21,2,18); ctx.fillRect(-3,-32,6,2);
+    ctx.fillStyle="#4b6b58"; ctx.fillRect(-12,-6,3,3); ctx.fillRect(9,-13,3,2); ctx.fillRect(-6,-30,4,2);
+    ctx.fillStyle=open?"#1a2340":"#221d28";
+    ctx.beginPath(); ctx.moveTo(-7,0); ctx.lineTo(-7,-19); ctx.quadraticCurveTo(-7,-27,0,-27); ctx.quadraticCurveTo(7,-27,7,-19); ctx.lineTo(7,0); ctx.closePath(); ctx.fill();
+    if(open){
+      ctx.strokeStyle="rgba(170,240,235,0.85)"; ctx.lineWidth=1;
+      for(let k=0;k<3;k++){ const r=2+((t/10+k*3)%9); ctx.globalAlpha=Math.max(0,1-r/11); ctx.beginPath(); ctx.arc(0,-13,r,0,Math.PI*2); ctx.stroke(); }
+      ctx.globalAlpha=1;
+      ctx.fillStyle="#e8fff8"; ctx.fillRect(-1,-14,2,2);
+    }
+  }
+  const _spr=window.__x9sprs;
+  window.__x9sprs=function(m,cx,cy,TW,sprs){
+    if(_spr) _spr.apply(this,arguments);
+    try{
+      if(st.mapId!==GATE.map||!unlocked()) return;
+      const sc=TW/32, px=Math.round((GATE.x+0.5)*TW-cx), py=Math.round((GATE.y+0.95)*TW-cy);
+      sprs.push({y:GATE.y*TS+4,draw:function(){ ctx.save(); ctx.translate(px,py); ctx.scale(sc,sc); drawGate(true,st.tick||0); ctx.restore(); }});
+    }catch(e){}
+  };
+  function facing(){ const d=DIRS[st.dir]||[0,1]; return {x:st.x+d[0],y:st.y+d[1]}; }
+  const _int=interact;
+  interact=function(){
+    if(st.mode==="play"&&st.mapId===GATE.map){
+      const f=facing();
+      const n=npcAt(f.x,f.y);
+      if(n&&n.id===KEEPER.id){ talk(); return; }
+      if(f.x===GATE.x&&f.y===GATE.y&&unlocked()){ beep("bell"); talk(true); return; }   // 결말 전에는 돌문도 메아리지기도 없다(숲 그대로)
+    }
+    return _int.apply(this,arguments);
+  };
+  function talk(atGate){
+    const t=rec();
+    if(!t.intro){ startDialog(INTRO.slice(),function(){ rec().intro=true; openGate(); }); say(); return; }
+    if(atGate){ openGate(); return; }
+    startDialog(AGAIN.slice(),openGate); say();
+  }
+  function bestLine(){
+    const t=rec();
+    const a=t.clear?"꼭대기(10층)":t.best?t.best+"층":"아직 없음";
+    return "가장 높이 · "+a+(t.bestA>t.best?" · 도움 "+t.bestA+"층":"");
+  }
+  function openGate(){
+    openFieldChoice("메아리 탑",["1층부터 오른다","기록을 본다","돌아선다"],function(i){
+      if(i===0) startRun();
+      else if(i===1) openRecord();
+      else { st.mode="play"; say(); }
+    },function(){ st.mode="play"; say(); },[bestLine(),"열 층 · 지면 문 앞으로 돌아온다"]);
+    say();
+  }
+  function openRecord(){
+    const t=rec();
+    openFieldChoice("메아리 탑 기록",["돌아간다"],function(){ openGate(); },function(){ openGate(); },[
+      "가장 높이 · "+(t.best?t.best+"층":"없음")+(t.clear?" · 꼭대기":""),
+      "도움 받고 · "+(t.bestA?t.bestA+"층":"없음")+(t.clearA?" · 꼭대기":""),
+      "오른 횟수 · "+t.runs+"번",
+      "난이도 · "+(diffKey()==="easy"?"쉬움":diffKey()==="hard"?"어려움":"보통")+"(이 기록을 따른다)"
+    ]);
+    say();
+  }
+
+  /* --- 4. 오르기 --- */
+  function vit(){ return (st.party||[]).map(function(p){ return {hp:p.hp,mp:p.mp,dead:!!p.dead}; }); }
+  function on(){ return !!(st._tower&&st._tower.active); }
+  function tb(){ const b=st.battle; return b&&b._tower?b:null; }
+  function startRun(){
+    st._tower={active:true,floor:1,keep:vit(),buffs:{atk:0,def:0},assisted:!!st.assist,gold:0,cleared:0,diff:diffKey()};
+    rec().runs=Math.min(99999,rec().runs+1);
+    showCard();
+  }
+  function cardDetails(f){
+    const F=FLOORS[f-1], M=MODS[F.mod];
+    return ["상대 · "+floorName(f)+(F.boss?" (꼭대기)":""),"규칙 · "+M.name].concat(M.desc);
+  }
+  function showCard(){
+    const R=st._tower, f=R.floor;
+    if(f>=5) noteReach(f);
+    openFieldChoice("메아리 탑 "+f+"층"+(R.assisted?" · 도움":""),["오른다","내려간다"],function(i){
+      if(i===0) fight(f); else endRun("quit");
+    },showCard,cardDetails(f));
+    say();
+  }
+  function noteReach(f){
+    const t=rec(), R=st._tower;
+    if(R.assisted) t.reachA=Math.max(t.reachA,f); else t.reach=Math.max(t.reach,f);
+    medals();
+  }
+  function fight(f){
+    const R=st._tower, F=FLOORS[f-1], D=DIFF[R.diff]||DIFF.normal;
+    noteReach(f);
+    st.mode="play";
+    startBattle([F.id],!!F.boss);
+    const b=st.battle; if(!b) return;
+    b._tower=f; b._ngChecked=true; b._x46mix=0;
+    const e=b.enemies[0];
+    if(e){
+      if(F.name) e.name=F.name;
+      e.maxHp=Math.max(1,Math.round(F.hp*D.hp)); e.hp=e.maxHp; e._hpScaled=true; e._ngScaled=true;
+      e.atk=Math.max(1,Math.round(F.atk*D.atk)); e.xp=0; e.gold=GOLD_FLOOR(f)+(f===10?GOLD_TOP:0);
+    }
+    if(st.assist) R.assisted=true;
+    b._x46base={hp:(st.party||[]).map(function(p){ return p.hp; }),mp:(st.party||[]).map(function(p){ return p.mp; })};
+    if(F.mod==="dry"){
+      b._x46held=(st.party||[]).map(function(p){ const h=Math.floor((p.mp||0)/2); p.mp-=h; return h; });
+      b._x46base.mp=(st.party||[]).map(function(p){ return p.mp; });
+    }
+    b.msg="메아리 탑 "+f+"층 · "+MODS[F.mod].name+"\n"+josa(e?e.name:"메아리","이","가")+" 되울려 온다!";
+    say();
+  }
+  function modNow(){ const b=tb(); if(!b) return null; return FLOORS[b._tower-1].mod; }
+  function phraseMod(){ const b=tb(); if(!b) return null; const m=modNow(); return m==="remix"?(b._x46cur||null):m; }
+
+  // 박자 빠르기
+  const _bpm=rhyBpm;
+  rhyBpm=function(){ const v=_bpm.apply(this,arguments); const m=modNow(); return m==="tempo"?Math.round(v*1.15):m==="remix"?Math.round(v*1.06):v; };
+
+  // 구절 규칙: 엇박·겹긴음·안개·숨
+  function plain(n){ return n&&!n.typ&&!n.hush&&!n.listen&&!n.decoy&&!n._rest&&!n.cheer&&!n.wave&&!n.split&&!n.swallow&&!n.veil; }
+  function applyPhrase(kind){
+    const notes=RHY.notes; if(!notes||!notes.length) return;
+    const beat=(typeof rhyBeat==="function"?rhyBeat():0.5);
+    const order=notes.slice().sort(function(a,b){ return a.hitAt-b.hitAt; });
+    const gapAfter=function(n){ const i=order.indexOf(n); const nx=order[i+1]; return nx?nx.hitAt-n.hitAt:99; };
+    if(kind==="sync"){
+      let k=0;
+      order.filter(plain).forEach(function(n){ if((k++)%2===1&&gapAfter(n)>=beat*0.9){ n.hitAt+=beat*0.42; n.typ="sync"; } });
+      if(!notes.some(function(n){ return n.typ==="sync"; })){ const last=order.filter(plain).pop(); if(last){ last.hitAt+=beat*0.42; last.typ="sync"; } }
+    } else if(kind==="hold"){
+      const dur=(st.easy?0.30:0.38)*beat*2;
+      const c=order.filter(plain); let got=notes.filter(function(n){ return n.typ==="hold"; }).length;
+      for(let i=c.length-1;i>=0&&got<2;i--){ const n=c[i]; if(gapAfter(n)>=dur+beat*0.45){ n.typ="hold"; n.holdDur=dur; got++; } }
+    } else if(kind==="fog"){
+      notes.forEach(function(n){ if(!n.hush&&!n.listen&&!n.decoy&&!n.cheer) n.fade=true; });   // 응원 구슬은 마을 사람 몫이라 그대로
+    } else if(kind==="hush"){
+      const want=st.easy?1:2; let add=0;
+      for(let i=0;i<order.length-1&&add<want;i++){
+        const a=order[i], b=order[i+1];
+        if(b.hitAt-a.hitAt>=beat*1.0&&!a.typ){ notes.push(hushNote(a,(a.hitAt+b.hitAt)/2)); add++; }
+      }
+      if(!add){ const last=order[order.length-1]; if(last) notes.push(hushNote(last,last.hitAt+(last.typ==="hold"?(last.holdDur||0):0)+beat*0.85)); }   // 틈이 없으면 구절 끝에 하나
+      notes.sort(function(a,b){ return a.hitAt-b.hitAt; });
+      notes.forEach(function(n,i){ n.i=i; });
+    }
+  }
+  function hushNote(tpl,at){ return {i:0,hitAt:at,judged:null,kind:"hush",color:"#6a7380",hush:true,_x46h:1,_trail:[],_jt:null}; }
+  const _sp=rhyStartPhrase;
+  rhyStartPhrase=function(ch,action,isEnemy){
+    const r=_sp.apply(this,arguments);
+    try{
+      const b=tb();
+      if(b&&b.phase!=="tut"&&!(RHY.tutStep>0)){
+        if(st.assist&&st._tower) st._tower.assisted=true;
+        const m=modNow();
+        if(m==="remix"){ b._x46cur=REMIX[(b._x46mix++)%REMIX.length]; }
+        const k=phraseMod();
+        if(k==="sync"||k==="hold"||k==="fog"||k==="hush") applyPhrase(k);
+        b._x46phrase={perf:0};
+      }
+    }catch(e){}
+    return r;
+  };
+
+  // 피해 규칙: 정박 잔치·이음 방패·북돋움, 숨 박(쉼)은 셈에서 뺀다
+  const _rp=rhyResolveParty;
+  rhyResolveParty=function(){
+    const b=tb();
+    if(!b||RHY.resolved) return _rp.apply(this,arguments);
+    const all=RHY.notes||[];
+    const real=all.filter(function(n){ return !(n._x46h&&n.judged==="rest"); });
+    const tgt=(RHY.enemy&&RHY.enemy.hp>0)?RHY.enemy:battleAliveE()[0];
+    const before=tgt?tgt.hp:0, maxB=tgt?tgt.maxHp:0, fl=(st.floaters||[]).length;
+    const m=modNow(), combo=RHY.combo||0;
+    const shield=m==="shield"&&RHY.action!=="defend"&&combo<SHIELD_COMBO;
+    if(shield&&tgt){ tgt.hp*=2; tgt.maxHp*=2; }
+    RHY.notes=real;
+    try{ _rp.apply(this,arguments); } finally{ RHY.notes=all; }
+    if(!tgt) return;
+    if(shield){ tgt.hp=Math.ceil(tgt.hp/2); tgt.maxHp=maxB; }
+    let dealt=Math.max(0,before-tgt.hp);
+    if(shield){
+      (st.floaters||[]).slice(fl).forEach(function(f){ if(/^-\d+$/.test(f.text)) f.text="-"+dealt; });
+      if(dealt>0) b.msg=String(b.msg||"").replace(/\d+의 피해/,dealt+"의 피해")+"\n이음 방패에 막혀 반만 들어갔다.";
+    } else if(m==="shield"&&dealt>0&&RHY.action!=="defend"){ b.msg=String(b.msg||"")+"\n이음 "+combo+" — 방패를 뚫었다!"; }
+    let extra=0;
+    const R=st._tower;
+    if(dealt>0){
+      if(m==="onbeat"){
+        const tot=real.filter(function(n){ return n.judged!=="rest"; });
+        const pf=tot.length?tot.filter(function(n){ return n.judged==="perfect"; }).length/tot.length:0;
+        extra+=Math.round(dealt*0.4*pf);
+      }
+      if(R&&R.buffs.atk) extra+=Math.round(dealt*BUFF_ATK*R.buffs.atk);
+    }
+    if(extra>0&&tgt.hp>0){
+      tgt.hp=Math.max(0,tgt.hp-extra);
+      const tx=Number.isFinite(tgt._rhyX)?tgt._rhyX:40, ty=Number.isFinite(tgt._rhyY)?tgt._rhyY:70;
+      spawnDmg(tx+10,ty-10,"+"+extra,"#9ff0e0");
+      b.msg=String(b.msg||"")+(m==="onbeat"?"\n정박 잔치 · 덤 "+extra:"\n북돋움 · 덤 "+extra);
+      if(tgt.hp<=0&&battleAliveE().length===0&&b.phase!=="win") beginWin();
+    }
+  };
+  const _re=rhyResolveEnemy;
+  rhyResolveEnemy=function(){
+    const b=tb(), R=st._tower;
+    const en=b&&battleAliveE()[0];
+    if(!b||!en||!R||!R.buffs.def||RHY.resolved) return _re.apply(this,arguments);
+    const a0=en.atk;
+    en.atk=Math.max(1,Math.round(a0*(1-BUFF_DEF*R.buffs.def)));
+    try{ return _re.apply(this,arguments); } finally{ en.atk=a0; }
+  };
+
+  // 닫힌 약손·마른 샘: 회복 막기(도구·기술은 고를 때 알려 주고 쓰지 않게 한다)
+  function blocked(effect){
+    const m=modNow(); if(!m||!effect) return "";
+    if(m==="noheal"&&(effect.heal||effect.revive)) return "닫힌 약손 — 이 층에서는 회복이 막혀 있다.";
+    if(m==="dry"&&effect.mp&&!effect.heal) return "마른 샘 — 이 층에서는 기력이 차오르지 않는다.";
+    return "";
+  }
+  let lastBlock="";
+  const _need=needsRecovery;
+  needsRecovery=function(effect,target){
+    const why=blocked(effect);
+    if(why){ lastBlock=why; return false; }
+    return _need.apply(this,arguments);
+  };
+  const _rej=rejectFullRecovery;
+  rejectFullRecovery=function(){
+    if(lastBlock&&tb()){ const s=lastBlock; lastBlock=""; toast(s); beep("cancel"); return; }
+    lastBlock="";
+    return _rej.apply(this,arguments);
+  };
+  const _up=update;
+  update=function(){
+    const r=_up.apply(this,arguments);
+    try{
+      const b=tb();
+      if(b&&b._x46base&&st.mode==="battle"){
+        const m=modNow();
+        (st.party||[]).forEach(function(p,i){
+          if(m==="noheal"){ if(p.hp>b._x46base.hp[i]) p.hp=b._x46base.hp[i]; if(p.hp<=0){ p.hp=0; p.dead=true; } b._x46base.hp[i]=p.hp; }
+          if(m==="dry"){ if(p.mp>b._x46base.mp[i]) p.mp=b._x46base.mp[i]; b._x46base.mp[i]=p.mp; }
+        });
+      }
+    }catch(e){}
+    return r;
+  };
+
+  // 빛깔 바꾸기: 탑 안 상대 그림에만
+  function tintOn(group){ const b=st.mode==="battle"&&tb(); return b&&group==="mons"?FLOORS[b._tower-1].tint:""; }
+  if(typeof hdBlit==="function"){
+    const _hb=hdBlit;
+    hdBlit=function(group){
+      const f=tintOn(group); if(!f) return _hb.apply(this,arguments);
+      ctx.save(); try{ ctx.filter=f; }catch(e){} try{ return _hb.apply(this,arguments); } finally{ ctx.restore(); }
+    };
+  }
+  if(typeof blit==="function"){
+    const _bl=blit;
+    blit=function(group){
+      const f=tintOn(group); if(!f) return _bl.apply(this,arguments);
+      ctx.save(); try{ ctx.filter=f; }catch(e){} try{ return _bl.apply(this,arguments); } finally{ ctx.restore(); }
+    };
+  }
+
+  // 층 머리표: 맞소리 띠 바로 아래, 오른쪽
+  function headerText(){
+    const b=tb(); if(!b) return "";
+    const f=b._tower, m=modNow(), tag=m==="remix"?MODS.remix.tag+(b._x46cur?" · "+MODS[b._x46cur].tag:""):MODS[m].tag;
+    return f+"층 · "+tag+(st._tower&&st._tower.assisted?" · 도움":"");
+  }
+  function headerBox(){
+    const s=headerText(); if(!s) return null;
+    const w=Math.ceil(mpx(s,9))+10, h=14;
+    const gy=(st.easy?16:5)+14+2;
+    return {s:s,x:192-4-w,y:gy,w:w,h:h};
+  }
+  const _db=drawBattle;
+  drawBattle=function(){
+    _db.apply(this,arguments);
+    try{
+      const hb=headerBox(); if(!hb) return;
+      ctx.save();
+      ctx.fillStyle="rgba(10,12,28,0.84)";
+      ctx.beginPath(); if(ctx.roundRect) ctx.roundRect(hb.x,hb.y,hb.w,hb.h,4); else ctx.rect(hb.x,hb.y,hb.w,hb.h); ctx.fill();
+      ctx.restore();
+      text(hb.s,hb.x+5,hb.y+2,"#9ff0e0",9);
+    }catch(e){}
+  };
+  if(typeof battleLoseHint==="function"){
+    const _lh=battleLoseHint;
+    battleLoseHint=function(){ return tb()?"A/B 탑 문 앞으로 · 잃는 것 없음":_lh.apply(this,arguments); };
+  }
+
+  // 이김·짐
+  const _fw=finishWin;
+  finishWin=function(){
+    const b=tb();
+    if(!b||!on()) return _fw.apply(this,arguments);
+    const R=st._tower, f=b._tower;
+    R.gold+=(b.reward&&b.reward.gold)||0;
+    if(b._x46held) (st.party||[]).forEach(function(p,i){ p.mp=Math.min(p.maxMp,(p.mp||0)+(b._x46held[i]||0)); });
+    st.battle=null; RHY.phase="idle"; RHY.tutStep=0;
+    (st.party||[]).forEach(function(p){ if(p.dead||p.hp<=0){ p.dead=false; p.hp=Math.max(1,Math.round(p.maxHp*0.15)); } });
+    R.cleared=f;
+    const t=rec();
+    if(R.assisted) t.bestA=Math.max(t.bestA,f); else t.best=Math.max(t.best,f);
+    if(f>=10){ if(R.assisted) t.clearA=true; else t.clear=true; endRun("top"); return; }
+    medals();
+    R.floor=f+1;
+    try{ musicForMap(); }catch(e){}
+    showRest(f);
+  };
+  const _fl=finishLose;
+  finishLose=function(){
+    if(!tb()||!on()) return _fl.apply(this,arguments);
+    st.battle=null; RHY.phase="idle"; RHY.tutStep=0;
+    endRun("lose");
+  };
+  function restOpts(f){
+    const R=st._tower, atkTurn=f%2===1;
+    const buff=atkTurn?{k:"atk",label:"북돋움 · 주는 피해 +15%"}:{k:"def",label:"방패 소리 · 받는 피해 -12%"};
+    const full=R.buffs[buff.k]>=BUFF_MAX;
+    return {buff:buff,full:full,opts:["숨 돌리기 · 체력·기력 4할",full?buff.label.split(" · ")[0]+" · 더 쌓을 수 없다":buff.label]};
+  }
+  function showRest(f){
+    const R=st._tower, o=restOpts(f);
+    const details=[{label:"일행",vitals:["일행","체력","기력"],heading:true}].concat((st.party||[]).map(function(p){
+      const hp=p.hp+"/"+p.maxHp, mp=p.mp+"/"+p.maxMp; return {label:p.name+" · 체력 "+hp+" · 기력 "+mp,vitals:[p.name,hp,mp]};
+    }));
+    details.push("쌓인 힘 · 북돋움 "+R.buffs.atk+" · 방패 소리 "+R.buffs.def);
+    openFieldChoice((f+1)+"층 앞 쉼터",o.opts,function(i){
+      if(i===0){
+        (st.party||[]).forEach(function(p){ p.hp=Math.min(p.maxHp,p.hp+Math.round(p.maxHp*REST_PCT/100)); p.mp=Math.min(p.maxMp,(p.mp||0)+Math.round(p.maxMp*REST_PCT/100)); });
+        beep("heal"); R.lastRest="rest";
+      } else {
+        if(o.full){ beep("cancel"); toast("더 쌓을 수 없다. 숨을 돌리자.",70); showRest(f); return; }
+        R.buffs[o.buff.k]++; beep("focus"); R.lastRest=o.buff.k;
+      }
+      showCard();
+    },function(){ showRest(f); },details);
+    say();
+  }
+  function endRun(why){
+    const R=st._tower; if(!R) return;
+    const keep=R.keep;
+    (st.party||[]).forEach(function(p,i){ const k=keep[i]; if(k){ p.hp=k.hp; p.mp=k.mp; p.dead=k.dead; } });
+    st._tower=null;
+    R.active=false;
+    try{ if(st.mapId!==GATE.map) enterMap(GATE.map,STAND.x,STAND.y); else { st.x=STAND.x; st.y=STAND.y; } st.dir=STAND.dir; }catch(e){}
+    try{ musicForMap(); }catch(e){}
+    medals();
+    lastResult={why:why,cleared:R.cleared,assisted:R.assisted,gold:R.gold,floor:R.floor};
+    showResult(lastResult);
+  }
+  let lastResult=null;
+  function showResult(o){
+    const t=rec();
+    const title=o.why==="top"?"메아리 탑 · 꼭대기":o.why==="lose"?"메아리 탑 · 되돌아옴":"메아리 탑 · 내려옴";
+    const lines=[
+      "오른 층 · "+(o.cleared?o.cleared+"층":"없음")+(o.assisted?" (도움)":""),
+      bestLine(),
+      "받은 골드 · "+o.gold,
+      o.why==="lose"?"잃은 것 없이 문 앞으로 돌아왔다.":o.why==="top"?"열 층의 메아리를 모두 울렸다!":"오르기 전 모습 그대로 내려왔다."
+    ];
+    st.mode="play";
+    openFieldChoice(title,["문 앞으로"],function(){ st.mode="play"; say(); },function(){ st.mode="play"; say(); },lines);
+    if(o.why==="top") beep("bell");
+    say();
+  }
+  function medals(){ try{ if(window.__SBJ_MEDALS) window.__SBJ_MEDALS.check(); }catch(e){} }
+
+  window.__SBJ_TOWER={
+    FLOORS:FLOORS, MODS:MODS, GATE:GATE, STAND:STAND, KEEPER:KEEPER, INTRO:INTRO,
+    unlocked:unlocked, rec:function(){ return JSON.parse(JSON.stringify(rec())); }, carry:carry,
+    run:function(){ return st._tower?JSON.parse(JSON.stringify(st._tower)):null; },
+    open:openGate, start:startRun, fight:fight, card:showCard, header:headerBox, phraseMod:phraseMod, modNow:modNow,
+    floorName:floorName, cardDetails:cardDetails, lastResult:function(){ return lastResult; }, diff:diffKey,
+    medal:{reach5:function(){ const t=rec(); return Math.max(t.reach,t.reachA)>=5; }, top:function(){ const t=rec(); return t.clear||t.clearA; }, pure:function(){ return rec().clear; }}
+  };
+})();
+/* ===== v46 END ===== */
 
 })();
 })();
