@@ -28231,7 +28231,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
 (function(){
   const NAV=window.__SBJ_NAV, RQ=window.__SBJ_REQ;
   if(!NAV||!window.__RPG) return;
-  const BUILD="v54", SW_NAME="saebyeokjong-pwa-v54";
+  const BUILD="v55", SW_NAME="saebyeokjong-pwa-v55";
 
   /* ---------- 길잡이: 목표 글(goalText)에서 말투와 갈 곳을 고른다 ----------
      goalText가 진행 깃발을 읽어 만든 글을 기준으로 삼으므로, 목표 글이 바뀌어도 오래된 안내가 남지 않는다.
@@ -30160,6 +30160,15 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     if(p.mode==="cont") return has(n)?n+"번 칸의 기록으로 이어 한다":"빈 칸 · 이어 할 기록이 없다";
     return has(n)?"기록이 있다 · 덮기 전에 다시 묻는다":n+"번 칸에서 새로 시작한다";
   }
+  function drawNgBadge(x,y){
+    // v55: 작은 종 + Ⅱ 도장(13×11). 칸 카드 첫째 줄, 「N번 칸」 오른쪽.
+    rr(x,y,13,11,"rgba(12,16,32,0.88)");
+    rr(x,y,13,1,GOLD()); rr(x,y+10,13,1,GOLD()); rr(x,y,1,11,GOLD()); rr(x+12,y,1,11,GOLD());
+    const m=["...#...","..###..",".#####.",".#####.",".#####.","#######","..###.."];
+    for(let r=0;r<7;r++) for(let c=0;c<7;c++) if(m[r][c]==="#") rr(x+1+c,y+2+r,1,1,GOLD());
+    rr(x+9,y+2,1,7,GOLD()); rr(x+11,y+2,1,7,GOLD());
+    return {x:x,y:y,w:13,h:11};
+  }
   function drawPick(){
     const p=pick, g=geom();
     rr(0,0,W,H,"rgba(6,8,18,0.72)");
@@ -30172,6 +30181,8 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
       rr(r.x,r.y,2,r.h,sel?GOLD():(L.empty?"rgba(184,192,212,0.30)":"rgba(232,200,106,0.45)"));
       if(n===active&&!L.empty) rr(r.x+r.w-3,r.y,3,r.h,"rgba(155,214,199,0.55)");
       text(L.a,r.x+8,r.y+4,sel?GOLD():TX(),10);
+      let ngb=null;
+      if(p.info[n]&&p.info[n].ng){ const bx=r.x+8+Math.ceil(mpx(L.a,10))+3; ngb=drawNgBadge(bx,r.y+3); if(ngb.x+ngb.w>r.x+r.w-8) ngb=null; }
       if(L.at) text(L.at,r.x+r.w-6,r.y+5,DIM(),8,"right");
       // v53: 칭호는 둘째 줄 오른쪽(「1장 · 장소」 맞은편)에 두고 칸 높이는 그대로 둔다
       const tw=L.t?Math.ceil(mpx(L.t,8))+10:0;
@@ -30407,7 +30418,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     try{ return _dw45.apply(this,arguments); } finally{ st.locBanner=lb; }
   };
   window.__SBJ_OVL={quiet:quiet};
-  window.__SBJ_SLOT={N:N,fmtPlay:fmtSlotPlay,active:function(){ return active; },setActive:setActive,has:has,any:any,used:used,info:info,tag:tag,raw:raw,keyOf:keyOf,PER:PER.slice(),SLOT_KEY:SLOT_KEY,
+  window.__SBJ_SLOT={N:N,ngBadge:drawNgBadge,ngBadgeSize:{w:13,h:11},fmtPlay:fmtSlotPlay,active:function(){ return active; },setActive:setActive,has:has,any:any,used:used,info:info,tag:tag,raw:raw,keyOf:keyOf,PER:PER.slice(),SLOT_KEY:SLOT_KEY,
     pointer:pointer,restoreUI:restoreUI,restoreSlot:function(n){ if(n>=1&&n<=N){ restoreSlot=n; const b=document.getElementById("bk-slots"); if(b) paintRestore(b.__sum||""); } return restoreSlot; },
     pick:function(){ return pick?{mode:pick.mode,idx:pick.idx,confirm:pick.confirm?{n:pick.confirm.n,idx:pick.confirm.idx,kind:pick.confirm.kind||"over",step:pick.confirm.step||1}:null,note:pick.note,lines:[1,2,3].map(function(n){ return slotLines(n,pick.info[n],pick.mode); })}:null; },
     openPick:function(m){ openPick(m==="new"?"new":"cont"); }, closePick:closePick, geom:function(){ return {pk:PK,g:geom(),cf:CF,rows:cfRows()}; }, refresh:function(){ hasCache=null; },
@@ -31726,6 +31737,12 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     ["hidekeeper","숨은굴 맨 안쪽","작은 종을 품고 새벽을 못 믿은 사람."]
   ].filter(function(r){ return ENEMIES[r[0]]; }).map(function(r,i){ return {i:i,id:r[0],region:r[1],line:r[2]}; });
   const BYID={}; DATA.forEach(function(d){ BYID[d.id]=d; });
+  const REGS=[]; DATA.forEach(function(d){ if(REGS.indexOf(d.region)<0) REGS.push(d.region); });
+  function fltOf(m){ return Math.max(0,Math.min(REGS.length,m&&m.flt|0)); }
+  function fltLabel(f){ return f?REGS[f-1]:"전체"; }
+  function fltIds(f){ return f?DATA.filter(function(d){ return d.region===REGS[f-1]; }).map(function(d){ return d.id; }):DATA.map(function(d){ return d.id; }); }
+  function firstOf(f){ const d=DATA.find(function(x){ return !f||x.region===REGS[f-1]; }); return d?d.i:0; }
+
   const N=DATA.length;
   const ROWS=7, ROW_TOP=32, ROW_H=27, ROW_L=12, ROW_R=180, PAGES=Math.max(1,Math.ceil(N/ROWS));
   const LINE="rgba(201,165,90,0.35)";
@@ -31877,7 +31894,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   function rowStatus(e){ return e.beaten?"쓰러뜨림":(e.met?"만남":""); }
   function openDex(prev,idx){
     st.mode="menu";
-    st.menu={kind:"x52dex",idx:Math.max(0,Math.min(N-1,idx|0)),view:"list",prev:prev||null,opts:DATA.map(function(d){ return ENEMIES[d.id].name; })};
+    st.menu={kind:"x52dex",idx:Math.max(0,Math.min(N-1,idx|0)),view:"list",prev:prev||null,flt:0,focus:"list",opts:DATA.map(function(d){ return ENEMIES[d.id].name; })};
     beep("menu"); say();
     return true;
   }
@@ -31890,22 +31907,36 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     const n=(i%N+N)%N; if(n===m.idx) return;
     m.idx=n; if(!quiet) beep("menu"); say();
   }
+  function setFilter(m,f){
+    const n=REGS.length+1, nf=((f|0)%n+n)%n;
+    m.flt=nf; m.focus=m.focus||"list";
+    m.idx=firstOf(nf); beep("page"); say();
+  }
   function setPage(m,p){
+    if(fltOf(m)>0){ const cur=Math.floor((m.idx||0)/ROWS); setFilter(m,fltOf(m)+(p>=cur?1:-1)); return; }
+
     const S=window.__SBJ_STAMPS;   // v53: 마지막 쪽 다음(과 첫 쪽 앞)은 짐승 도장첩 — 쪽이 한 바퀴 돈다
     if(S&&S.open&&(p<0||p>=PAGES)){ beep("page"); S.open(m); return; }
     const np=(p%PAGES+PAGES)%PAGES, off=m.idx%ROWS;
     m.idx=Math.min(N-1,np*ROWS+off); beep("page"); say();
   }
+  const FLT_Y=21;
   function drawList(m){
     win(6,6,180,276);
-    text("만난 짐승 기록",18,13,C.gold,11,"left","title");
+    text("만난 짐승 기록",18,8,C.gold,11,"left","title");
     const k=counts();
-    text("만난 "+k.met+" / "+N,176,15,C.dim,8,"right");
-    rr(16,28,160,1,LINE);
-    const page=Math.floor(m.idx/ROWS), bs=beastTally();
+    text("만난 "+k.met+" / "+N,176,10,C.dim,8,"right");
+    const f=fltOf(m), ids=fltIds(f), flab="◀  "+fltLabel(f)+"  ▶";
+    const fon=m.focus==="flt";
+    if(fon){ rr(16,FLT_Y-2,160,12,"rgba(232,200,106,0.16)"); drawCursor(14,FLT_Y); }
+    text(flab,96,FLT_Y,fon?C.gold:C.tx,8,"center");
+    if(f) text(ids.length+"마리",176,FLT_Y,C.dim,8,"right");
+    rr(16,30,160,1,LINE);
+    const page=f?0:Math.floor(m.idx/ROWS), bs=beastTally();
+    const view=f?ids.map(function(id){ return BYID[id].i; }):null;
     for(let r=0;r<ROWS;r++){
-      const i=page*ROWS+r; if(i>=N) break;
-      const d=DATA[i], e=entry(d.id), y=ROW_TOP+r*ROW_H, on=i===m.idx;
+      const i=f?(r<view.length?view[r]:-1):page*ROWS+r; if(i<0||i>=N) break;
+      const d=DATA[i], e=entry(d.id), y=ROW_TOP+r*ROW_H, on=i===m.idx&&m.focus!=="flt";
       if(on){ rr(ROW_L,y,ROW_R-ROW_L,ROW_H-2,"rgba(232,200,106,0.16)"); rr(ROW_L,y+ROW_H-3,ROW_R-ROW_L,1,"rgba(232,200,106,0.35)"); drawCursor(10,y+6); }
       drawBeast(d.id,24,y+5,18,18,!e.met,2);
       text(e.name,46,y+4,e.met?(on?C.gold:C.tx):C.dim,10);
@@ -31914,7 +31945,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     }
     rr(16,226,160,1,LINE);
     const S=window.__SBJ_STAMPS, PT=PAGES+(S?1:0);
-    text("◀ "+(page+1)+" / "+PT+" ▶",176,229,C.gold,8,"right");
+    if(!f) text("◀ "+(page+1)+" / "+PT+" ▶",176,229,C.gold,8,"right");
     text("쓰러뜨림 "+k.beaten+" / "+N,18,229,C.dim,8);
     if(S){   // v53: 도장 8개를 한 줄로(눌러서 도장첩을 연다)
       S.strip(18,238);
@@ -31928,7 +31959,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
       const e=entry(DATA[m.idx].id);
       text(e.met?"가장 좋은 박자 맞춤  "+accText(e):"만나면 그림이 열린다",18,253,e.met?C.tx:C.dim,8);
     }
-    text("A 자세히 · ◀▶ 쪽 · B 뒤로",96,265,C.dim,8,"center");
+    text(m.focus==="flt"?"◀▶ 구역 · ↓ 목록 · B 뒤로":(f?"A 자세히 · ◀▶ 구역 · B 뒤로":"A 자세히 · ◀▶ 쪽 · B 뒤로"),96,265,C.dim,8,"center");
   }
   function hintLine(id){ try{ if(window.__SBJ_HINTS) return window.__SBJ_HINTS.line(id); }catch(x){} return "아직 만나지 못했다."; }
   function drawPage(m){
@@ -31962,8 +31993,11 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
       let s="만난 짐승, "+(m.idx+1)+" / "+N+", "+(e.met?e.name+(e.boss?", 우두머리":"")+", "+(e.beaten?"쓰러뜨렸음":"만났음")+", 사는 곳 "+e.region+", "+e.line+", 처음 만남 "+chText(e.metCh)+(e.beaten?", 처음 쓰러뜨림 "+chText(e.beatCh):"")+", 가장 좋은 박자 맞춤 "+accText(e):"아직 만나지 못한 짐승, "+(hintLine(e.id)==="???"?"사는 곳 아직 모른다":"귀띔 "+hintLine(e.id)));
       return s+", 왼쪽 오른쪽 앞뒤, B 목록";
     }
-    const e=entry(DATA[m.idx].id), page=Math.floor(m.idx/ROWS)+1;
-    return "만난 짐승 기록, 만난 "+k.met+" / "+N+", 쓰러뜨림 "+k.beaten+" / "+N+", "+(m.idx+1)+" / "+N+", "+(e.met?e.name+", "+e.region+", "+(e.beaten?"쓰러뜨림":"만남"):"아직 만나지 못한 짐승")+", "+page+" / "+(PAGES+(window.__SBJ_STAMPS?1:0))+" 쪽"+(window.__SBJ_STAMPS?", 도장 "+window.__SBJ_STAMPS.count()+" / "+window.__SBJ_STAMPS.total:"")+(k.met===0?", 아직 만난 짐승이 없음, 싸움에서 만나면 적힘":"")+", A 자세히, 왼쪽 오른쪽 쪽 넘기기, B 돌아가기, 터치로 선택";
+    const e=entry(DATA[m.idx].id), page=Math.floor(m.idx/ROWS)+1, f=fltOf(m);
+    let s="만난 짐승 기록, 만난 "+k.met+" / "+N+", 쓰러뜨림 "+k.beaten+" / "+N+", 구역 "+fltLabel(f)+(f?" "+fltIds(f).length+"마리":"")+", "+(m.idx+1)+" / "+N+", "+(e.met?e.name+", "+e.region+", "+(e.beaten?"쓰러뜨림":"만남"):"아직 만나지 못한 짐승");
+    if(m.focus==="flt") s+=", 구역 고르기, 왼쪽 오른쪽 구역, 아래 목록, B 뒤로";
+    else s+=", "+(f?fltLabel(f):page+" / "+(PAGES+(window.__SBJ_STAMPS?1:0))+" 쪽")+(window.__SBJ_STAMPS?", 도장 "+window.__SBJ_STAMPS.count()+" / "+window.__SBJ_STAMPS.total:"")+(k.met===0?", 아직 만난 짐승이 없음, 싸움에서 만나면 적힘":"")+", A 자세히, 왼쪽 오른쪽 "+(f?"구역":"쪽 넘기기")+", B 뒤로";
+    return s;
   }
 
   /* ---- 메뉴 연결 ---- */
@@ -31976,12 +32010,28 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
         else if(tapped("right")||tapped("down")) setIdx(m,m.idx+1);
         else if(tapped("a")||tapped("b")||tapped("start")){ m.view="list"; beep("cancel"); say(); }
       } else {
-        if(tapped("up")) setIdx(m,m.idx-1);
-        else if(tapped("down")) setIdx(m,m.idx+1);
-        else if(tapped("left")) setPage(m,Math.floor(m.idx/ROWS)-1);
-        else if(tapped("right")) setPage(m,Math.floor(m.idx/ROWS)+1);
-        else if(tapped("a")){ m.view="page"; beep("menu"); say(); }
-        else if(tapped("b")||tapped("start")) leave(m);
+        if(m.focus==="flt"){
+          if(tapped("left")) setFilter(m,fltOf(m)-1);
+          else if(tapped("right")) setFilter(m,fltOf(m)+1);
+          else if(tapped("down")||tapped("a")){ m.focus="list"; beep("menu"); say(); }
+          else if(tapped("up")){ m.focus="list"; setIdx(m,m.idx-1); }
+          else if(tapped("b")||tapped("start")) leave(m);
+        } else {
+          if(tapped("up")){
+            const ids=fltIds(fltOf(m)), pos=ids.indexOf((DATA[m.idx]||{}).id);
+            if(pos<=0){ m.focus="flt"; beep("menu"); say(); }
+            else setIdx(m, DATA.findIndex(function(d){ return d.id===ids[pos-1]; }));
+          }
+          else if(tapped("down")){
+            const ids=fltIds(fltOf(m)), pos=ids.indexOf((DATA[m.idx]||{}).id);
+            if(pos>=0&&pos<ids.length-1) setIdx(m, DATA.findIndex(function(d){ return d.id===ids[pos+1]; }));
+            else setIdx(m, firstOf(fltOf(m)));   // 구역(또는 전체)의 끝에서 처음으로
+          }
+          else if(tapped("left")) setPage(m,Math.floor(m.idx/ROWS)-1);
+          else if(tapped("right")) setPage(m,Math.floor(m.idx/ROWS)+1);
+          else if(tapped("a")){ m.view="page"; beep("menu"); say(); }
+          else if(tapped("b")||tapped("start")) leave(m);
+        }
       }
       if(typeof clearJust==="function") clearJust();
       return;
@@ -32014,17 +32064,22 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
       const m=st.menu; if(type!=="pointerup"||st.mode!=="menu"||m!==f.m) return;
       const to=toLogic(e), dx=to.x-f.p.x, dy=to.y-f.p.y;
       if(Math.abs(dx)>=24&&Math.abs(dx)>Math.abs(dy)*1.5){
-        if(m.view==="page") setIdx(m,m.idx+(dx<0?1:-1)); else setPage(m,Math.floor(m.idx/ROWS)+(dx<0?1:-1));
+        if(m.view==="page") setIdx(m,m.idx+(dx<0?1:-1)); else if(fltOf(m)>0) setFilter(m,fltOf(m)+(dx<0?1:-1)); else setPage(m,Math.floor(m.idx/ROWS)+(dx<0?1:-1));
         return;
       }
       if(Math.abs(dx)>=8||Math.abs(dy)>=8) return;
       if(to.y>=262){ if(m.view==="page"){ m.view="list"; beep("cancel"); say(); } else leave(m); return; }
       if(m.view==="page"){ setIdx(m,m.idx+(to.x<96?-1:1)); return; }
       if(window.__SBJ_STAMPS&&to.y>=236&&to.y<252){ beep("menu"); window.__SBJ_STAMPS.open(m); return; }
-      if(to.y>=224&&to.y<237){ setPage(m,Math.floor(m.idx/ROWS)+(to.x<150?-1:1)); return; }
+      if(to.y>=16&&to.y<31){ setFilter(m,fltOf(m)+(to.x<96?-1:1)); return; }
+      if(to.y>=224&&to.y<237){ if(fltOf(m)>0) setFilter(m,fltOf(m)+(to.x<96?-1:1)); else setPage(m,Math.floor(m.idx/ROWS)+(to.x<150?-1:1)); return; }
       if(to.x>=ROW_L&&to.x<ROW_R&&to.y>=ROW_TOP&&to.y<ROW_TOP+ROWS*ROW_H){
-        const i=Math.floor(m.idx/ROWS)*ROWS+Math.floor((to.y-ROW_TOP)/ROW_H);
+        const f=fltOf(m), ids=fltIds(f);
+        let i;
+        if(f){ const r=Math.floor((to.y-ROW_TOP)/ROW_H); if(r<0||r>=ids.length) return; i=BYID[ids[r]].i; }
+        else i=Math.floor(m.idx/ROWS)*ROWS+Math.floor((to.y-ROW_TOP)/ROW_H);
         if(i>=N) return;
+        m.focus="list";
         if(i===m.idx){ m.view="page"; beep("menu"); say(); } else setIdx(m,i);
       }
     }); });
@@ -32049,7 +32104,8 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     rec:function(){ return JSON.parse(JSON.stringify(st.dex||fresh())); },
     chNow:chNow, silhouetteReady:function(id){ return !!silCanvas(sprName(id)); },
     silInfo:function(id){ const c=silCanvas(sprName(id)); if(!c) return null; const d=c.getContext("2d").getImageData(0,0,c.width,c.height).data; let n=0,o=0; for(let i=0;i<d.length;i+=4){ if(d[i+3]>8){ n++; if(d[i+3]>200&&Math.abs(d[i]-0x3b)+Math.abs(d[i+1]-0x35)+Math.abs(d[i+2]-0x58)>6) o++; } } return {w:c.width,h:c.height,n:n,other:o}; },
-    state:function(){ const m=st.menu; return m&&m.kind==="x52dex"?{open:true,idx:m.idx,view:m.view,page:Math.floor(m.idx/ROWS),prev:!!m.prev}:{open:false}; }
+    regions:REGS.slice(), setFilter:function(f){ const m=st.menu; if(m&&m.kind==="x52dex") setFilter(m,f); },
+    state:function(){ const m=st.menu; return m&&m.kind==="x52dex"?{open:true,idx:m.idx,view:m.view,page:Math.floor(m.idx/ROWS),prev:!!m.prev,flt:fltOf(m),focus:m.focus||"list",filter:fltLabel(fltOf(m))}:{open:false}; }
   };
 })();
 /* ===== v52 END ===== */
@@ -32394,6 +32450,89 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     rec:function(){ return JSON.parse(JSON.stringify(st.rgn||{})); },clean:clean,derive:derive,note:note};
 })();
 /* ===== v54 END ===== */
+/* ===== v55 START: 두 번째 새벽 도장 · 싸움 머리 꼬리표 (tools/v55/v55_section.js → inject_v55.py) ===== */
+(function(){
+  if(!window.__RPG||typeof drawBattle!=="function") return;
+  /* 싸움 화면 오른쪽 위, 맞소리 띠·층 머리표 옆에 작은 종+Ⅱ 도장을 붙인다. 맞소리 띠와는 겹치지 않게 왼쪽에 둔다.
+     기록 칸 카드의 같은 도장은 tools/v45/v45_section.js가 그린다. */
+  const GOLD="#e8c86a";
+  function mpx(s,z){ try{ return window.__RPG.measurePx(String(s),z); }catch(e){ return String(s).length*z; } }
+  function ngOn(){ return !!(st.ng&&st.ng.on); }
+  function drawChip(x,y){
+    const S=window.__SBJ_SLOT;
+    if(S&&S.ngBadge) return S.ngBadge(x,y);
+    rr(x,y,13,11,"rgba(12,16,32,0.88)");
+    rr(x,y,13,1,GOLD); rr(x,y+10,13,1,GOLD); rr(x,y,1,11,GOLD); rr(x+12,y,1,11,GOLD);
+    text("Ⅱ",x+3,y+1,GOLD,9);
+    return {x:x,y:y,w:13,h:11};
+  }
+  // v46 층 머리표와 같은 자리식: 맞소리 띠(gy, 높이 14) 바로 아래가 층 글.
+  function syncBox(){
+    const b=st.battle; if(!b||b._practice||!(st.party&&st.party.length>1)) return null;
+    let show=false;
+    try{ show=!!((typeof canShine==="function"&&canShine())||(typeof canBell==="function"&&canBell())||(b.syncG||0)>0); }catch(e){ show=(b.syncG||0)>0; }
+    if(!show) return null;
+    const lab="맞소리";
+    const lw=Math.max(28,Math.ceil(mpx(lab,9)));
+    const gw=46, gap=4, pw=lw+gap+gw+9, ph=14;
+    const gy=st.easy?16:5, px=Math.max(4,(typeof W==="number"?W:192)-4-pw);
+    return {x:px,y:gy,w:pw,h:ph};
+  }
+  function towerBox(){
+    try{
+      const T=window.__SBJ_TOWER; if(!T||!st.battle||st.battle._tower==null) return null;
+      // v46 headerBox와 같은 식. 글은 T가 그리므로, 자리만 계산해 그 왼쪽에 붙인다.
+    }catch(e){}
+    const b=st.battle; if(!b||b._tower==null) return null;
+    // 층 머리표 글을 다시 짓기는 어렵고, 맞소리 아래 오른쪽을 비워 두었으므로 그 줄 왼쪽에 붙일 자리를 잡는다.
+    const gy=(st.easy?16:5)+14+2;
+    return {y:gy,h:14,right:(typeof W==="number"?W:192)-4};
+  }
+  function place(){
+    if(!ngOn()||st.mode!=="battle"||!st.battle) return null;
+    const W0=typeof W==="number"?W:192, cw=13, ch=11, gap=3;
+    const sb=syncBox(), tb=towerBox();
+    let x,y;
+    if(tb){
+      // 층 머리표 줄, 오른쪽에서 맞소리 아래. 머리표 글 너비를 모르면 맞소리 왼쪽 아래가 아니라 줄의 오른쪽에서 한 칸 안쪽에 두되,
+      // 맞소리와 같은 열이 되지 않게 맞소리 왼쪽 x를 넘지 않는다.
+      y=tb.y+1;
+      x=tb.right-cw;
+      if(sb) x=Math.min(x,sb.x-gap-cw);
+    } else if(sb){
+      y=sb.y+Math.max(0,((sb.h-ch)/2)|0);
+      x=sb.x-gap-cw;
+    } else {
+      y=st.easy?16:5;
+      x=W0-4-cw;
+    }
+    if(x<4) x=4;
+    const box={x:x,y:y,w:cw,h:ch};
+    if(sb&&!(box.x+box.w<=sb.x-1||box.y+box.h<=sb.y-1||box.x>=sb.x+sb.w+1||box.y>=sb.y+sb.h+1)){
+      // 겹치면 맞소리 아래로 내린다
+      box.y=sb.y+sb.h+2; box.x=Math.min(box.x,sb.x-gap-cw); if(box.x<4) box.x=4;
+    }
+    return box;
+  }
+  const _db=drawBattle;
+  drawBattle=function(){
+    _db.apply(this,arguments);
+    try{
+      const p=place(); if(!p) return;
+      drawChip(p.x,p.y);
+    }catch(e){}
+  };
+  const _acs=typeof accessibleBattleStatus==="function"?accessibleBattleStatus:null;
+  if(_acs){
+    accessibleBattleStatus=function(){
+      let s=_acs.apply(this,arguments)||"";
+      try{ if(ngOn()&&st.mode==="battle") s+=", 두 번째 새벽"; }catch(e){}
+      return s;
+    };
+  }
+  window.__SBJ_NGBADGE={place:place,syncBox:syncBox,size:{w:13,h:11}};
+})();
+/* ===== v55 END ===== */
 
 })();
 })();
