@@ -28135,7 +28135,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
 (function(){
   const NAV=window.__SBJ_NAV, RQ=window.__SBJ_REQ;
   if(!NAV||!window.__RPG) return;
-  const BUILD="v50", SW_NAME="saebyeokjong-pwa-v50";
+  const BUILD="v51", SW_NAME="saebyeokjong-pwa-v51";
 
   /* ---------- 길잡이: 목표 글(goalText)에서 말투와 갈 곳을 고른다 ----------
      goalText가 진행 깃발을 읽어 만든 글을 기준으로 삼으므로, 목표 글이 바뀌어도 오래된 안내가 남지 않는다.
@@ -30098,7 +30098,9 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     return [{x:CF.x+8,y:y0,w:CF.w-16,h:CF.row-2,label:"그만두기"},{x:CF.x+8,y:y0+CF.row+2,w:CF.w-16,h:CF.row-2,label:lab}];
   }
   function drawConfirm(c){
-    rr(0,0,W,H,"rgba(20,4,8,0.55)");
+    /* v51: 고르기 창 글이 확인 창 너머로 비치지 않게, 짙은 가림(0.75)과 창 아래 불투명 판을 깐다. */
+    rr(0,0,W,H,"rgba(6,8,18,0.75)");
+    rr(CF.x-2,CF.y-2,CF.w+4,CF.h+6,"#0a0810");
     win(CF.x,CF.y,CF.w,CF.h);
     rr(CF.x+10,CF.y+21,CF.w-20,1,RED_LINE);
     const inf=pick.info[c.n], del=c.kind==="del", step=(c.step|0)||1;
@@ -31310,7 +31312,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     if(typeof blit32==="function"){
       for(let i=0;i<decors.length;i++){
         const d=decors[i];
-        try{ blit32(d.kind,d.dx,d.dy,TW,TW); }catch(e){}
+        try{ (window.__SBJ_ROOMFILL&&window.__SBJ_ROOMFILL.blitProp?window.__SBJ_ROOMFILL.blitProp:blit32)(d.kind,d.dx,d.dy,TW,TW); }catch(e){}
       }
     }
     // 둘레 그늘(v49와 같은 세기): 방 가장자리에서 화면 끝으로 갈수록 어둡게
@@ -31325,16 +31327,273 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     if(RF&&RF.stats){ RF.stats.draws++; RF.stats.last={id:id,n:n,decor:decors.length,decors:decors.map(function(d){return {tx:d.tx,ty:d.ty,side:d.side,kind:d.kind};}),L:hasL,R:hasR,T:hasT,B:hasB}; }
   };
 
+  /* 여백 소품: 바닥 칸이 불투명한 밝은 사각형으로 남으면 안 된다. 이미 투명이 있는 조각은 그대로 두고,
+     모서리 바닥색이 불투명한 조각은 가장자리에서 같은 색을 밀어 내 뒷바탕을 비운다. */
+  const propCache={};
+  function punchProp(name){
+    if(propCache[name]) return propCache[name];
+    const r=window.__TILE32_META&&window.__TILE32_META[name];
+    if(!r||typeof tile32Img==="undefined"||!tile32Img.naturalWidth) return null;
+    const c=document.createElement("canvas"); c.width=32; c.height=32;
+    const x=c.getContext("2d"); x.imageSmoothingEnabled=false;
+    x.drawImage(tile32Img,r[0],r[1],r[2],r[3],0,0,32,32);
+    const im=x.getImageData(0,0,32,32), d=im.data, TH=28;
+    const a0=d[3], a3=d[(31*32+31)*4+3];
+    if(a0<16&&a3<16){ propCache[name]=c; return c; }
+    function near(i,fi){
+      return Math.abs(d[i]-d[fi])<=TH&&Math.abs(d[i+1]-d[fi+1])<=TH&&Math.abs(d[i+2]-d[fi+2])<=TH&&d[i+3]>=8;
+    }
+    const floors=[], vis=new Uint8Array(32*32), q=[];
+    function addFloor(px,py){ const i=(py*32+px)*4; floors.push(i); }
+    addFloor(0,0); addFloor(31,0); addFloor(0,31); addFloor(31,31);
+    function isFloor(i){
+      if(d[i+3]<8) return true;
+      for(let k=0;k<floors.length;k++) if(near(i,floors[k])) return true;
+      return false;
+    }
+    function push(px,py){ if(px<0||py<0||px>31||py>31) return; const id=py*32+px; if(vis[id]) return; if(!isFloor(id*4)) return; vis[id]=1; q.push(id); }
+    for(let px=0;px<32;px++){ push(px,0); push(px,31); }
+    for(let py=0;py<32;py++){ push(0,py); push(31,py); }
+    while(q.length){
+      const id=q.pop(), i=id*4, px=id%32, py=(id/32)|0;
+      if(d[i+3]>=8) d[i+3]=0;
+      push(px-1,py); push(px+1,py); push(px,py-1); push(px,py+1);
+    }
+    x.putImageData(im,0,0);
+    propCache[name]=c; return c;
+  }
+  function blitProp(name,dx,dy,dw,dh){
+    const c=punchProp(name);
+    if(c){ ctx.imageSmoothingEnabled=false; ctx.drawImage(c,0,0,32,32,dx|0,dy|0,dw||16,dh||16); return true; }
+    return blit32(name,dx,dy,dw,dh);
+  }
+
   const prev=window.__SBJ_ROOMFILL||{stats:{fills:0,draws:0,last:null},off:function(v){ window.__SBJ_NOROOMFILL=!!v; }};
   window.__SBJ_ROOMFILL={
     stats:prev.stats||{fills:0,draws:0,last:null},
     off:function(v){ window.__SBJ_NOROOMFILL=!!v; },
     useLegacy:function(v){ this.legacy=!!v; },
     legacy:false,
-    hash:hash
+    hash:hash,
+    blitProp:blitProp,
+    punchProp:punchProp
   };
 })();
 /* ===== v50 END ===== */
+/* ===== v51 START: 거울 줄 — 탑 층에서 가끔 좌우가 바뀐다 (tools/v51/v51_section.js → inject_v51.py) ===== */
+(function(){
+  if(!window.__RPG||typeof rhyNoteX!=="function"||!window.__SBJ_TOWER||typeof LANE!=="object") return;
+  /* 메아리 탑의 「거울 줄」: 쉬움이 아닌 3·6·9층에서 박자 길의 왼쪽과 오른쪽을 바꾼다.
+     등불(판정)이 왼쪽에 오고 구슬은 오른쪽에서 다가온다. 층이 시작되기 전에 기호와 띠로 알리고,
+     싸움 중에도 길 위에 표시한다. 자동 박자 돕기는 때를 기준으로 치므로 뒤집힌 길에서도 그대로 돕는다.
+     이야기 싸움·쉬움 층에는 쓰지 않는다. 층 카드의 글 줄 수는 바꾸지 않는다(v46 시험). */
+
+  const FLOORS_ON={3:1,6:1,9:1};
+  const GOLD="#e8c86a", TX="#f4efe0", DIM="#b8c0d4", INK="#0a0810";
+
+  function diffEasy(){
+    try{
+      const T=window.__SBJ_TOWER, R=st._tower;
+      const d=(R&&R.diff)||(T&&T.diff&&T.diff())||"";
+      if(d==="easy") return true;
+    }catch(e){}
+    return !!st.easy;
+  }
+  function wouldMirror(f){
+    if(diffEasy()) return false;
+    f=(f|0); return !!FLOORS_ON[f];
+  }
+  function mirrorActive(){
+    const b=st.battle;
+    return !!(b&&b._tower&&b._x51mirror&&!b._practice);
+  }
+  function mirJX(){ return LANE.x+(LANE.x+LANE.w-LANE.judgeX); }
+
+  function markMirror(f){
+    const b=st.battle; f=(f|0)||(b&&b._tower)|0;
+    if(!b||!f) return;
+    if(wouldMirror(f)){
+      b._x51mirror=true;
+      if(b._x51ban==null) b._x51ban=true;
+      try{
+        if(b.msg&&b.msg.indexOf("뒤집")<0) b.msg=b.msg.replace("\n"," · 줄이 뒤집힌다\n");
+      }catch(e){}
+    }
+  }
+  const T=window.__SBJ_TOWER;
+  const _fight=T.fight;
+  T.fight=function(f){
+    const r=_fight.apply(this,arguments);
+    markMirror(f||(st.battle&&st.battle._tower));
+    return r;
+  };
+  const _card=T.card;
+  T.card=function(){
+    const r=_card.apply(this,arguments);
+    const m=st.menu;
+    if(m&&m.kind==="fieldChoice"&&typeof m.choose==="function"&&!m._x51wrap){
+      const inner=m.choose, f0=st._tower&&st._tower.floor;
+      m.choose=function(i){
+        const out=inner.apply(this,arguments);
+        markMirror((st._tower&&st._tower.floor)||f0);
+        return out;
+      };
+      m._x51wrap=1;
+    }
+    return r;
+  };
+  const _ub=typeof updateBattle==="function"?updateBattle:null;
+  if(_ub){
+    updateBattle=function(){
+      const r=_ub.apply(this,arguments);
+      try{
+        const b=st.battle;
+        if(b&&b._tower&&wouldMirror(b._tower)&&!b._x51mirror) markMirror(b._tower);
+      }catch(e){}
+      return r;
+    };
+  }
+  T.wouldMirror=wouldMirror;
+  T.mirrorActive=mirrorActive;
+  T.mirrorFloors=[3,6,9];
+  T.mirJX=mirJX;
+
+  /* 구슬 자리: 원래 계산(물결 출렁임 포함)을 좌우로 뒤집는다. 닿는 때(hitAt)는 그대로라 돕기가 같다. */
+  const _nx=rhyNoteX;
+  rhyNoteX=function(n){
+    const x=_nx.apply(this,arguments);
+    if(!mirrorActive()) return x;
+    return LANE.x+LANE.w+LANE.x-x;
+  };
+
+  /* 길 그림의 등불·콤보 자리도 왼쪽으로. */
+  const _dl=drawLaneRhy;
+  drawLaneRhy=function(guideNotes){
+    if(!mirrorActive()||typeof window.__drawLanternLane!=="function") return _dl.apply(this,arguments);
+    const raw=window.__drawLanternLane, j=mirJX();
+    window.__drawLanternLane=function(ctx,P){
+      const tf=P.textFn;
+      P=Object.assign({},P,{
+        L:Object.assign({},P.L,{judgeX:j*2}),
+        comboX:j*2+16,
+        comboAlign:"left",
+        textFn:function(s,x,y,col,sz,al){
+          /* 등불이 왼쪽으로 오면 「준비 N」을 등불 왼쪽에 두면 화면 밖으로 나간다. 오른쪽에 둔다. */
+          if(tf&&/^(준비 |지금!)/.test(String(s||""))){ x=(j+16)*2; al="left"; }
+          return tf?tf.call(this,s,x,y,col,sz,al):undefined;
+        }
+      });
+      return raw.call(this,ctx,P);
+    };
+    try{ return _dl.apply(this,arguments); }
+    finally{ window.__drawLanternLane=raw; }
+  };
+
+  const _show=typeof rhyJudgeShow==="function"?rhyJudgeShow:null;
+  if(_show){
+    rhyJudgeShow=function(kind){
+      _show.apply(this,arguments);
+      if(!mirrorActive()||!RHY.fx) return;
+      const j0=LANE.judgeX, j1=mirJX();
+      for(let i=0;i<RHY.fx.length;i++){
+        const f=RHY.fx[i];
+        if(f&&Math.abs((f.x||0)-j0)<1.5) f.x=j1;
+      }
+    };
+  }
+  if(typeof pspawn==="function"){
+    const _ps=pspawn;
+    pspawn=function(x,y,k){
+      if(mirrorActive()&&Math.abs(x-LANE.judgeX)<2) x=mirJX();
+      return _ps.call(this,x,y,k);
+    };
+  }
+
+  /* 기호: 좌우가 바뀌는 두 화살. */
+  function drawSwapIcon(x,y,s){
+    s=s||10;
+    const c=GOLD;
+    ctx.save();
+    ctx.strokeStyle=c; ctx.fillStyle=c; ctx.lineWidth=1.4; ctx.lineJoin="round"; ctx.lineCap="round";
+    const y1=y+s*0.28, y2=y+s*0.72, x0=x, x1=x+s;
+    ctx.beginPath(); ctx.moveTo(x0+1,y1); ctx.lineTo(x1-3,y1); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x1-1,y1); ctx.lineTo(x1-5,y1-3.2); ctx.lineTo(x1-5,y1+3.2); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(x1-1,y2); ctx.lineTo(x0+3,y2); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x0+1,y2); ctx.lineTo(x0+5,y2-3.2); ctx.lineTo(x0+5,y2+3.2); ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
+
+  function paintCardBanner(){
+    const m=st.menu;
+    if(!m||m.kind!=="fieldChoice") return;
+    const mm=String(m.title||"").match(/^메아리 탑 (\d+)층/);
+    if(!mm||!wouldMirror(+mm[1])) return;
+    /* 카드 글(details)은 그대로 두고, 창 바로 위에 기호와 띠를 얹는다. */
+    rr(16,70,160,18,"rgba(10,8,16,0.94)");
+    rr(16,70,160,1,GOLD); rr(16,87,160,1,GOLD);
+    drawSwapIcon(22,71,14);
+    text("줄이 뒤집힌다 · 등불은 왼쪽",42,73,GOLD,8);
+  }
+  const _dm=typeof drawMenu==="function"?drawMenu:null;
+  if(_dm){
+    drawMenu=function(){
+      _dm.apply(this,arguments);
+      try{ paintCardBanner(); }catch(e){}
+    };
+  }
+
+  function drawMirrorChrome(){
+    if(!mirrorActive()) return;
+    const b=st.battle, ph=(typeof RHY!=="undefined"&&RHY.phase)||"";
+    const countin=ph.indexOf("countin")>=0;
+    if(b&&b._x51ban&&(ph.indexOf("beats")>=0)) b._x51ban=false;
+    const showBan=countin||(b&&b._x51ban&&b.phase!=="win"&&b.phase!=="lose"&&(typeof RHY==="undefined"||(RHY.phase||"").indexOf("beats")<0));
+    if(showBan){
+      rr(14,44,164,36,"rgba(10,8,16,0.92)");
+      rr(14,44,164,1,GOLD); rr(14,79,164,1,GOLD);
+      drawSwapIcon(22,48,16);
+      text("거울 줄",48,48,GOLD,11);
+      text("왼쪽과 오른쪽이 바뀐다",48,64,TX,8);
+      return;
+    }
+    /* 길 머리줄, 왼쪽 등불 옆에 작은 표시. */
+    const lab="뒤집힘";
+    const tw=(typeof textWidth==="function"?Math.ceil(textWidth(lab,8)):lab.length*6)+12;
+    const bx=LANE.x+LANE.w-tw-10, by=LANE.y+2;
+    rr(bx,by,tw,11,"rgba(10,12,28,0.9)");
+    rr(bx,by,tw,1,GOLD); rr(bx,by+10,tw,1,GOLD);
+    drawSwapIcon(bx+1,by,9);
+    text(lab,bx+12,by+1,GOLD,8);
+  }
+
+  if(typeof drawBattle==="function"){
+    const _db=drawBattle;
+    drawBattle=function(){
+      _db.apply(this,arguments);
+      try{ drawMirrorChrome(); }catch(e){}
+    };
+  }
+
+  const _status=typeof accessibleStatus==="function"?accessibleStatus:null;
+  if(_status){
+    accessibleStatus=function(){
+      let s=_status.apply(this,arguments);
+      try{
+        if(mirrorActive()) s+=", 거울 줄, 왼쪽과 오른쪽이 바뀌어 등불이 왼쪽에 있다";
+        else if(st.mode==="menu"&&st.menu&&st._tower){
+          const mm=String(st.menu.title||"").match(/^메아리 탑 (\d+)층/);
+          if(mm&&wouldMirror(+mm[1])) s+=", 이 층은 줄이 뒤집힌다, 등불이 왼쪽에 온다";
+        }
+      }catch(e){}
+      return s;
+    };
+  }
+
+  window.__SBJ_MIRROR={
+    would:wouldMirror, on:mirrorActive, floors:[3,6,9], judgeX:mirJX, drawIcon:drawSwapIcon
+  };
+})();
+/* ===== v51 END ===== */
 
 })();
 })();
