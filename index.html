@@ -4054,6 +4054,7 @@ function hudChips(y,left){
   const c=hudChipInfo();
   if(!c) return;
   const w=mw(c.t), x=left?(st.muted?36:8):186-w;
+  if(c.dy&&st.mode!=="battle"){ let gb=false; try{ gb=!!(window.__RPG&&window.__RPG.goalBanner&&window.__RPG.goalBanner()); }catch(e){} if(gb) y+=46; else if(st.locBanner>0) y+=c.dy; else{ let ab=false; try{ ab=!!(window.__RPG&&window.__RPG.achBanner&&window.__RPG.achBanner()); }catch(e){} if(ab) y+=c.dy+2; } }   // v54: 긴 꼬리표는 위쪽 목표 띠·장소 띠가 떠 있는 동안 그 아래로
   back(x,w);
   text(c.t, x, y, c.c, 9);
 }
@@ -27390,6 +27391,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   function cleanNg(n){
     if(!n||typeof n!=="object"||n.on!==true) return null;
     const o={on:true,hard:n.hard===true,lap:Number.isInteger(n.lap)&&n.lap>=2&&n.lap<100?n.lap:2,carry:{}};
+    if(Number.isFinite(n.m)&&n.m>1&&n.m<=2) o.m=Math.round(n.m*100)/100;   // v54: 두 번째 새벽 시작 칸에서 정한 적 세기 배수(옛 판에는 없음 = 1배)
     if(n.carry&&typeof n.carry==="object") ["soli","dalgae"].forEach(function(id){ const c=cleanMember(id,n.carry[id]); if(c) o.carry[id]=c; });
     return o;
   }
@@ -27450,13 +27452,16 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     return true;
   }
 
-  function startNg(hard,srcD,curRaw){
+  function startNg(hard,srcD,curRaw,mul){
     const sd=srcD||(source()||{}).d; if(!sd) return false;
     const carry=carryOf(sd);
     backupMain(curRaw);
     newGame();
+    // v54: 박자 길잡이(첫 싸움 가르침)는 이야기 깃발이 아니라 익힌 기록이라 이어 받는다. 이야기 깃발은 처음으로.
+    ["tutDone","tutHold","tutDouble","tutSync"].forEach(function(k){ if(sd.flags&&sd.flags[k]===true) st.flags[k]=true; });
     if(sd.assist===true) st.assist=true;   // v38: 자동 박자 돕기는 이어 받는다(새 판 저장에도 실림)
     st.ng={on:true,hard:!!hard,lap:Math.min(99,carry.lap),carry:{}};
+    if(mul>1&&mul<=2) st.ng.m=Math.round(mul*100)/100;
     ["soli","dalgae"].forEach(function(id){ if(carry.party[id]) st.ng.carry[id]=carry.party[id]; });
     applyMember(st.party[0],carry.party.haneui);
     Object.keys(carry.bag).forEach(function(id){ st.bag[id]=(st.bag[id]||0)+carry.bag[id]; });
@@ -27556,6 +27561,8 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   }
   function chip(){
     const d=curDiff();
+    // v54: 두 번째 새벽 중에는 작은 꼬리표(난이도가 보통이 아니면 뒤에 붙인다). 장소 띠가 떠 있는 동안은 아래로 내려 겹치지 않게 한다.
+    if(st.ng&&st.ng.on) return {t:"두 번째 새벽"+(d==="easy"?" · 쉬움":d==="hard"?" · 어려움":""),c:"rgba(232,200,106,.92)",dy:28};
     if(d==="easy") return {t:"쉬움",c:"rgba(255,230,150,.92)"};
     if(d==="hard") return {t:"어려움",c:"rgba(255,170,150,.92)"};
     return null;
@@ -27596,6 +27603,16 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     });
     b._ngHard={ch:ch,pow:+pr.toFixed(2),hp:+hq.toFixed(2)};
   }
+  // v54: 새로 시작한 두 번째 새벽(보통·쉬움)은 적 체력·힘 ×1.35. 어려움은 위의 따로 맞춘 세기를 그대로 쓴다. 옛 판(st.ng.m 없음)과 첫 판은 그대로.
+  function ngMul(){ const n=st.ng; return n&&n.on&&n.m>1?n.m:1; }
+  function scaleMul(b){
+    const m=ngMul();
+    (b.enemies||[]).forEach(function(e){
+      if(!e||e._ngm) return;
+      e._ngm=m; e.maxHp=Math.max(1,Math.round(e.maxHp*m)); e.hp=Math.max(1,Math.min(e.maxHp,Math.round(e.hp*m)));
+      e.atk=Math.max(1,Math.round((e.atk||8)*m));
+    });
+  }
   const _rw28=rhyWin;
   rhyWin=function(){
     const w=_rw28.apply(this,arguments);
@@ -27614,6 +27631,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     try{
       const b=st.battle;
       if(st.mode==="battle"&&b&&!b._ngChecked){ b._ngChecked=true; if(hardOn()&&!excluded(b)) scaleBattle(b); }
+      if(st.mode==="battle"&&b&&!hardOn()&&ngMul()>1&&!excluded(b)) scaleMul(b);
       const e=st.ending;
       if(st.mode==="ending"&&e&&e.ch8&&!e._ng&&st.ng&&st.ng.on){
         e._ng=true;
@@ -27635,9 +27653,16 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   }
   function askHelp(id){
     if(id==="hard") return ["적이 더 단단하고 세다.","자판 판정이 조금 좁다.","화면 누르기 판정은 그대로."];
-    if(id==="normal") return ["적의 세기는 처음 판과 같다.","수준과 장비가 그대로라","가볍게 지나간다."];
+    if(id==="normal") return ["적 체력·공격이 1.35배.","수준과 장비를 안고","1장부터 다시 걷는다."];
     if(id==="swap") return ["지금 기록과 맡긴 기록의","자리를 바꾼다.","어느 것도 지우지 않는다."];
     return ["제목 화면으로 돌아간다."];
+  }
+  // v54: 시작 확인 두 번(1 / 2 · 2 / 2). 고른 난이도에 따라 적 세기 줄이 달라진다.
+  function confHelp(a,full){
+    const o=a.opts[a.idx]||{};
+    if(o.id!=="go"&&!full) return ["시작하지 않고","앞 화면으로 돌아간다."];
+    if(a.conf===1) return ["이 칸의 이야기가 1장부터","다시 시작된다.","수준·장비·모음은 안고 간다."];
+    return ["마지막 확인이다.","첫 완주 기록은 맡김 칸에 남는다.",a.pick==="hard"?"적이 더 단단하고 세진다.":"적 체력·공격이 1.35배가 된다."];
   }
   function openAsk(inGame){ st.ngAsk={idx:0,opts:askOpts(!!inGame),inGame:!!inGame}; beep("menu"); say(); }
   function closeAsk(){ st.ngAsk=null; say(); }
@@ -27650,6 +27675,14 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
       else{ beep("cancel"); toast("기록을 바꾸지 못했습니다.",90); }
       return;
     }
+    if(o.id==="go"){   // v54: 두 번째 확인까지 끝난 뒤에야 시작한다
+      if(a.conf===1){ a.conf=2; a.idx=1; beep("menu"); say(); return; }
+    } else if(o.id==="hard"||o.id==="normal"){
+      // v54: 이 칸의 이야기 진행이 1장으로 돌아가므로 두 번 묻는다. 기본 자리는 「돌아가기」.
+      a.pick=o.id; a.conf=1; a.keep={opts:a.opts,idx:a.idx}; a.opts=[{id:"go",label:"계속하기"},{id:"back2",label:"돌아가기"}]; a.idx=1; beep("menu"); say(); return;
+    }
+    if(o.id==="back2"){ beep("cancel"); if(a.keep){ a.opts=a.keep.opts; a.idx=a.keep.idx; a.keep=null; } a.conf=0; a.pick=null; say(); return; }
+    const pickId=o.id==="go"?a.pick:o.id;
     beep("ok");
     try{ audio.gesture(); }catch(e){}
     st.ngAsk=null;
@@ -27658,10 +27691,10 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
       // 저장 칸 안 메뉴에서: 아직 저장하지 않은 지금 상태를 그대로 맡김 칸에 지키고, 그 상태에서 이어 받는다.
       let raw="",d=null;
       try{ raw=JSON.stringify(snapshot()); d=JSON.parse(raw); }catch(e){}
-      if(d&&isValidSaveData(d)&&cleared(d)) ok=startNg(o.id==="hard",d,raw);
-    } else ok=startNg(o.id==="hard");
+      if(d&&isValidSaveData(d)&&cleared(d)) ok=startNg(pickId==="hard",d,raw,1.35);
+    } else ok=startNg(pickId==="hard",undefined,undefined,1.35);
     if(!ok){ toast("이어 받을 기록을 찾지 못했습니다.",90); return; }
-    toast(o.id==="hard"?"두 번째 새벽 · 어려움":"두 번째 새벽",90);
+    toast(pickId==="hard"?"두 번째 새벽 · 어려움":"두 번째 새벽",90);
     say();
   }
   const ASK={x:20,y:70,w:152,row:16};
@@ -27672,13 +27705,13 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     rr(0,0,W,H,"rgba(6,8,18,0.62)");
     win(g.x,g.y,g.w,g.h);
     text("두 번째 새벽",96,g.y+8,GOLD(),11,"center");
-    text("수준·장비·모음을 안고 1장부터",96,g.y+24,DIM(),8,"center");
+    text(a.conf?"시작 확인 "+a.conf+" / 2 · "+(a.pick==="hard"?"어려움":"보통"):"수준·장비·모음을 안고 1장부터",96,g.y+24,a.conf?GOLD():DIM(),8,"center");
     a.opts.forEach(function(o,i){
       const y=g.top+i*ASK.row;
       if(i===a.idx) drawCursor(g.x+10,y);
       text(o.label,g.x+24,y,i===a.idx?GOLD():TX(),10);
     });
-    const help=askHelp((a.opts[a.idx]||{}).id);
+    const help=a.conf?confHelp(a,true):askHelp((a.opts[a.idx]||{}).id);
     rr(g.x+10,g.help-3,g.w-20,1,"rgba(232,200,106,0.30)");
     help.forEach(function(l,i){ if(l) text(l,96,g.help+i*11,i===0?TX():DIM(),8,"center"); });
     text("A 결정 · B 돌아가기",96,g.foot,DIM(),8,"center");
@@ -27687,7 +27720,10 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     const n=a.opts.length;
     if(tapped("up")){ a.idx=(a.idx+n-1)%n; beep("menu"); say(); return true; }
     if(tapped("down")){ a.idx=(a.idx+1)%n; beep("menu"); say(); return true; }
-    if(tapped("b")){ beep("cancel"); closeAsk(); return true; }
+    if(tapped("b")){
+      if(a.conf){ a.opts=a.keep?a.keep.opts:a.opts; a.idx=a.keep?a.keep.idx:0; a.keep=null; a.conf=0; a.pick=null; beep("cancel"); say(); return true; }
+      beep("cancel"); closeAsk(); return true;
+    }
     if(tapped("a")||tapped("start")){ choose(); return true; }
     return true;
   }
@@ -27744,7 +27780,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     try{
       if(asking){
         const a=st.ngAsk, o=a.opts[a.idx]||{};
-        s="두 번째 새벽, 수준과 장비와 모음을 안고 1장부터, "+o.label+", "+(a.idx+1)+" / "+a.opts.length+", "+askHelp(o.id).filter(Boolean).join(" ")+", A 결정, B 돌아가기";
+        s=(a.conf?"두 번째 새벽, 시작 확인 "+a.conf+" / 2, "+(a.pick==="hard"?"어려움":"보통")+", ":"두 번째 새벽, 수준과 장비와 모음을 안고 1장부터, ")+o.label+", "+(a.idx+1)+" / "+a.opts.length+", "+(a.conf?confHelp(a,true):askHelp(o.id)).filter(Boolean).join(" ")+", A 결정, B "+(a.conf?"앞으로":"돌아가기");
       } else if(st.mode==="title"&&titleOpts()[st.titleIdx]==="두 번째 새벽"){
         s+=", 8장을 마친 기록으로 1장부터 다시 걷는다";
       } else if(st.mode==="play"&&curDiff()!=="normal"){
@@ -28195,7 +28231,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
 (function(){
   const NAV=window.__SBJ_NAV, RQ=window.__SBJ_REQ;
   if(!NAV||!window.__RPG) return;
-  const BUILD="v53", SW_NAME="saebyeokjong-pwa-v53";
+  const BUILD="v54", SW_NAME="saebyeokjong-pwa-v54";
 
   /* ---------- 길잡이: 목표 글(goalText)에서 말투와 갈 곳을 고른다 ----------
      goalText가 진행 깃발을 읽어 만든 글을 기준으로 삼으므로, 목표 글이 바뀌어도 오래된 안내가 남지 않는다.
@@ -31894,6 +31930,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     }
     text("A 자세히 · ◀▶ 쪽 · B 뒤로",96,265,C.dim,8,"center");
   }
+  function hintLine(id){ try{ if(window.__SBJ_HINTS) return window.__SBJ_HINTS.line(id); }catch(x){} return "아직 만나지 못했다."; }
   function drawPage(m){
     const d=DATA[m.idx], e=entry(d.id);
     win(6,6,180,276);
@@ -31907,7 +31944,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     const tag=(e.boss&&e.met?"우두머리 · ":"")+(e.beaten?"쓰러뜨렸다":(e.met?"만났다":"아직 만나지 못했다"));
     text(tag,96,153,e.beaten?C.gold:C.dim,9,"center");
     rr(16,168,160,1,LINE);
-    const lines=e.met?wrapPx(e.line,156,9).slice(0,2):["아직 만나지 못했다.","싸움에서 만나면 적힌다."];
+    const lines=e.met?wrapPx(e.line,156,9).slice(0,2):[hintLine(d.id),"싸움에서 만나면 적힌다."];   // v54: 못 만난 쪽 첫 줄은 사는 곳 귀띔(그 구역에 들어선 뒤) 또는 「???」
     lines.forEach(function(ln,i){ text(ln,18,174+i*12,e.met?C.tx:C.dim,9); });
     rr(16,202,160,1,LINE);
     const rows=[["사는 곳",e.met?e.region:"아직 모른다"],["처음 만남",e.met?chText(e.metCh):"—"],["처음 쓰러뜨림",e.beaten?chText(e.beatCh):(e.met?"아직 없음":"—")],["가장 좋은 박자 맞춤",accText(e)]];
@@ -31922,7 +31959,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     const k=counts();
     if(m.view==="page"){
       const e=entry(DATA[m.idx].id);
-      let s="만난 짐승, "+(m.idx+1)+" / "+N+", "+(e.met?e.name+(e.boss?", 우두머리":"")+", "+(e.beaten?"쓰러뜨렸음":"만났음")+", 사는 곳 "+e.region+", "+e.line+", 처음 만남 "+chText(e.metCh)+(e.beaten?", 처음 쓰러뜨림 "+chText(e.beatCh):"")+", 가장 좋은 박자 맞춤 "+accText(e):"아직 만나지 못한 짐승");
+      let s="만난 짐승, "+(m.idx+1)+" / "+N+", "+(e.met?e.name+(e.boss?", 우두머리":"")+", "+(e.beaten?"쓰러뜨렸음":"만났음")+", 사는 곳 "+e.region+", "+e.line+", 처음 만남 "+chText(e.metCh)+(e.beaten?", 처음 쓰러뜨림 "+chText(e.beatCh):"")+", 가장 좋은 박자 맞춤 "+accText(e):"아직 만나지 못한 짐승, "+(hintLine(e.id)==="???"?"사는 곳 아직 모른다":"귀띔 "+hintLine(e.id)));
       return s+", 왼쪽 오른쪽 앞뒤, B 목록";
     }
     const e=entry(DATA[m.idx].id), page=Math.floor(m.idx/ROWS)+1;
@@ -32256,6 +32293,107 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   };
 })();
 /* ===== v53 END ===== */
+/* ===== v54 START: 아직 못 만난 짐승의 사는 곳 귀띔 (tools/v54/v54_section.js → inject_v54.py) ===== */
+(function(){
+  if(!window.__RPG||!window.__SBJ_DEX||typeof ENEMIES==="undefined"||typeof snapshot!=="function"||typeof applySnap!=="function"||typeof newGame!=="function"||typeof update!=="function"||typeof MAPS==="undefined") return;
+  /* 아직 못 만난 짐승 쪽(그림자)에는 「사는 곳 이름 + 어렴풋한 단서」 한 줄을 보여 준다. 그 구역에 들어선 뒤에만 보이고, 그 전에는 「???」.
+     - 구역에 들어섰는지는 지도 이동을 보고 적는다: 저장 열쇠 rgn={구역열쇠:처음 들어선 장}. 새 localStorage 열쇠는 없고 칸마다 따로(v45 PER 열쇠).
+     - 옛 저장(rgn 없음)은 이미 만난 짐승의 구역과 그보다 앞선 구역(이야기가 한 줄이라 앞 구역은 지나온 것)을 들어선 것으로 쳐서 조용히 채운다.
+     - 두 번째 새벽에서는 이어 받는다(만난 짐승 기록을 이어 받는 것과 같다). 싸움·세기·무작위에는 손대지 않는다. */
+  const D=window.__SBJ_DEX;
+  /* 구역 열쇠 = 만난 짐승 기록의 사는 곳 이름. 값 = 그 구역에 드는 지도들. 이야기 순서. */
+  const REG=[
+    ["들길",["world"]],["숨은굴",["cave"]],["안개 고갯길",["pass"]],["노을성",["castle","hall","inner"]],["메아리 우물",["well"]],
+    ["종루 길",["tower","climb"]],["종루 층계참",["ascent"]],["종루 본당",["nave","gallery"]],["종루 꼭대기",["peak"]],
+    ["물안개 늪길",["marsh"]],["잠김골",["sunken","sunkbell"]],["강둑 갈림길",["forkbank"]],["울림 둑방",["weir"]],["갈림 종대",["crossbell"]],
+    ["새벽 오름길",["dawnstair"]],["새벽종",["dawnbell","bellyard"]]
+  ];
+  const ALIAS={"우두머리 곁":"종루 꼭대기"};
+  const ORDER={}, OF={}; REG.forEach(function(r,i){ ORDER[r[0]]=i; r[1].forEach(function(m){ OF[m]=r[0]; }); });
+  /* 짐승 id → 한 줄 귀띔(구역 이름 + 어렴풋한 단서). 이 판에서 새로 쓴 글. */
+  const HINT={
+    rat:"들길 · 빈 곳간 언저리", moss:"들길 · 비 갠 돌 틈새",
+    beetle:"숨은굴 · 굽은 벽 아래", wight:"숨은굴 · 불빛 약한 구석", boss:"숨은굴 · 큰 울림 자리",
+    moth:"안개 고갯길 · 흐린 굽이", wisp:"안개 고갯길 · 길섶의 불빛", echo:"노을성 · 닫힌 문 앞",
+    shade:"메아리 우물 · 젖은 돌턱", plaque:"메아리 우물 · 낡은 패 앞", unname:"메아리 우물 · 우물 맨 밑",
+    longshade:"종루 길 · 저녁 볕 오르막", falseecho:"종루 길 · 벽이 되묻는 곳", hushbell:"종루 층계참 · 헝겊 걸린 곳",
+    lastfare:"종루 본당 · 긴 의자 사이", namemist:"종루 본당 · 입김 서린 창가", swallowed:"종루 꼭대기 · 바람 센 곳",
+    echospawn:"우두머리 곁 · 큰 울림 뒤",
+    reedcry:"물안개 늪길 · 갈대 우거진 곳", drownlamp:"물안개 늪길 · 물 위의 깜박임",
+    silthand:"잠김골 · 진흙 깊은 바닥", sunkpeal:"잠김골 · 물 밑 종각 쪽",
+    twinchime:"강둑 갈림길 · 두 줄기 사이", rustbell:"강둑 갈림길 · 녹 냄새 짙은 곳",
+    strayecho:"울림 둑방 · 홀로 선 등불", discord:"갈림 종대 · 다섯 갈래 한복판",
+    ashbell:"새벽 오름길 · 재 쌓인 층", moltecho:"새벽 오름길 · 막 식은 자리", nightrope:"새벽 오름길 · 늘어진 줄 끝",
+    firstdawn:"새벽종 · 해가 오는 쪽", hidekeeper:"숨은굴 맨 안쪽 · 작은 종소리"
+  };
+  const HIDDEN="숨은굴 맨 안쪽";   // 결말 뒤에 열리는 자리: 결말을 본 기록에서 숨은굴에 들어선 적이 있을 때만
+
+  /* ---- 저장소 ---- */
+  function clean(raw){
+    const o={}; if(!raw||typeof raw!=="object"||Array.isArray(raw)) return o;
+    Object.keys(raw).forEach(function(k){ if(!(k in ORDER)) return; const v=Number(raw[k]); if(Number.isFinite(v)) o[k]=Math.max(0,Math.min(8,Math.floor(v))); });
+    return o;
+  }
+  st.rgn={};
+  const _snap=snapshot;
+  snapshot=function(){
+    const d=_snap.apply(this,arguments);
+    if(d&&st.rgn&&Object.keys(st.rgn).length) d.rgn=Object.assign({},st.rgn);
+    return d;
+  };
+  const _apply=applySnap;
+  applySnap=function(d){
+    const r=_apply.apply(this,arguments);
+    st.rgn=clean(d&&d.rgn);
+    try{ derive(); note(); }catch(e){}
+    return r;
+  };
+  const _new=newGame;
+  newGame=function(){ const r=_new.apply(this,arguments); st.rgn={}; return r; };
+  const _carry=D.carry;
+  D.carry=function(sd){
+    const r=_carry.apply(this,arguments);
+    st.rgn=clean(sd&&sd.rgn);
+    try{ derive(); }catch(e){}
+    return r;
+  };
+
+  /* ---- 적기: 지금 있는 지도의 구역 ---- */
+  function chOf(){ try{ return D.chNow(); }catch(e){ return 1; } }
+  function note(){
+    if(!st.rgn||st.mode==="title"||!st.mapId) return false;
+    const k=OF[st.mapId]; if(!k||st.rgn[k]!=null) return false;
+    st.rgn[k]=chOf(); return true;
+  }
+  // 옛 저장: 이미 만난 짐승이 있는 구역과 그보다 앞선 구역을 조용히 채운다.
+  function derive(){
+    if(!st.rgn) st.rgn={};
+    let far=-1;
+    D.list().forEach(function(e){ if(!e||!e.met) return; const k=ALIAS[e.region]||e.region; if(k in ORDER&&ORDER[k]>far) far=ORDER[k]; });
+    REG.forEach(function(r,i){ if(i<=far&&st.rgn[r[0]]==null) st.rgn[r[0]]=0; });
+  }
+  const _up=update;
+  update=function(){
+    const r=_up.apply(this,arguments);
+    try{ note(); }catch(e){}
+    return r;
+  };
+
+  /* ---- 읽기 ---- */
+  function regionOf(id){ const d=D.data.find(function(x){ return x.id===id; }); return d?d.region:""; }
+  function reached(id){
+    const reg=regionOf(id); if(!reg) return false;
+    if(reg===HIDDEN) return !!(st.flags&&st.flags.ch8end)&&!!(st.rgn&&st.rgn["숨은굴"]!=null);
+    const k=ALIAS[reg]||reg;
+    return !!(st.rgn&&st.rgn[k]!=null);
+  }
+  // 못 만난 짐승 쪽에 쓰는 한 줄: 그 구역에 들어선 뒤에는 귀띔, 그 전에는 「???」
+  function line(id){ return reached(id)&&HINT[id]?HINT[id]:"???"; }
+
+  window.__SBJ_HINTS={ids:Object.keys(HINT),hint:function(id){ return HINT[id]||""; },reached:reached,line:line,regions:REG.map(function(r){ return r[0]; }),
+    rec:function(){ return JSON.parse(JSON.stringify(st.rgn||{})); },clean:clean,derive:derive,note:note};
+})();
+/* ===== v54 END ===== */
 
 })();
 })();
