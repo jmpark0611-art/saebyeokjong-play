@@ -26453,7 +26453,7 @@ updateVerticalMenu(m,n);
 if(m.tab===3&&tapped("a")){
 const e=collection()[m.idx];
 if(e&&e.song){try{audio.gesture();audio.setSong(e.song);}catch(err){}sfx("menu");sr();return;}
-if(e&&e.room){const hub=e.room==="recap"?window.__SBJ_RECAP:(e.room==="dex"||e.room==="stamp")?window.__SBJ_DEX:e.room==="journ"?window.__SBJ_JOURNEY:window.__SBJ_MUSIC;if(hub&&hub.openEntry(e.room,m))return;sr();return;}
+if(e&&e.room){const hub=e.room==="recap"?window.__SBJ_RECAP:(e.room==="dex"||e.room==="stamp")?window.__SBJ_DEX:e.room==="journ"?window.__SBJ_JOURNEY:e.room==="errand"?window.__SBJ_ERRAND:window.__SBJ_MUSIC;if(hub&&hub.openEntry(e.room,m))return;sr();return;}
 sfx("cancel");if(m.onClose)m.onClose();else backToRoot("수첩");return;
 }
 if(tapped("b")||tapped("a")||tapped("start")){
@@ -28231,7 +28231,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
 (function(){
   const NAV=window.__SBJ_NAV, RQ=window.__SBJ_REQ;
   if(!NAV||!window.__RPG) return;
-  const BUILD="v56", SW_NAME="saebyeokjong-pwa-v56";
+  const BUILD="v57", SW_NAME="saebyeokjong-pwa-v57";
 
   /* ---------- 길잡이: 목표 글(goalText)에서 말투와 갈 곳을 고른다 ----------
      goalText가 진행 깃발을 읽어 만든 글을 기준으로 삼으므로, 목표 글이 바뀌어도 오래된 안내가 남지 않는다.
@@ -30147,11 +30147,11 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     if(!inf) return {a:n+"번 칸",at:"",b:"빈 칸",c:mode==="new"?"여기서 새로 시작한다":"이어 할 기록이 없다",empty:true};
     if(inf.bad) return {a:n+"번 칸",at:"",b:"읽을 수 없는 기록",c:"이어 할 수 없다",bad:true};
     const max=PK.w-30;
-    const ng=inf.ng?"두 번째 새벽 · ":"";
-    const b=fit([ng+inf.ch+" · "+inf.place,ng+inf.ch,inf.ch],max,9);
+    const b=fit([inf.ch+" · "+inf.place,inf.ch],max,9);   // v57: 두 번째 새벽 칸도 보통 칸과 같은 글(도장이 알려 준다)
     const c=fit(["놀이 "+inf.play+" · "+inf.diff,inf.play+" · "+inf.diff],max,8);
     return {a:n+"번 칸",at:inf.at,b:b,c:c,t:inf.title||""};
   }
+  function inf2ng(i){ return !!(i&&i.ng); }
   function helpLine(){
     const p=pick; if(!p) return "";
     if(p.note) return p.note;
@@ -30161,13 +30161,28 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     return has(n)?"기록이 있다 · 덮기 전에 다시 묻는다":n+"번 칸에서 새로 시작한다";
   }
   function drawNgBadge(x,y){
-    // v56: 종+Ⅱ 도장 22×18(2배 또렷한 점). 칸 카드 「N번 칸」 오른쪽, 둘째 줄 글과는 가로로 피한다.
-    const W=22,H=18;
-    rr(x,y,W,H,"rgba(12,16,32,0.90)");
-    rr(x,y,W,1,GOLD()); rr(x,y+H-1,W,1,GOLD()); rr(x,y,1,H,GOLD()); rr(x+W-1,y,1,H,GOLD());
-    const m=["...#...","..###..",".#####.",".#####.",".#####.","#######","..###.."];
-    for(let r=0;r<7;r++) for(let c=0;c<7;c++) if(m[r][c]==="#") rr(x+1+c*2,y+2+r*2,2,2,GOLD());
-    rr(x+16,y+2,2,14,GOLD()); rr(x+19,y+2,2,14,GOLD());
+    // v57: 종 모양(손잡이·어깨·벌어진 입·추)과 Ⅱ(위아래 받침 있는 두 기둥)를 1px 점으로 또렷하게. 22×16, 칸 카드 둘째 줄 글 위에 닿지 않는다.
+    const W=22,H=16, G=GOLD(), HI="#fff1b4", SH="#a8823a";
+    rr(x,y,W,H,"rgba(12,16,32,0.92)");
+    rr(x,y,W,1,G); rr(x,y+H-1,W,1,G); rr(x,y,1,H,G); rr(x+W-1,y,1,H,G);
+    const bell=["....##....","...####...","..######..","..######..","..######..","..######..",".########.",".########.",".########.","##########","..........","....##...."];
+    const ox=x+2, oy=y+2;
+    for(let r=0;r<bell.length;r++){
+      const row=bell[r]; let c0=-1,c1=-1;
+      for(let c=0;c<10;c++) if(row[c]==="#"){ if(c0<0) c0=c; c1=c; }
+      for(let c=0;c<10;c++){
+        if(row[c]!=="#") continue;
+        let col=G;
+        if(r>=2&&r<=8){ if(c===c0+1&&c1-c0>=5) col=HI; else if(c===c1-1&&c1-c0>=5) col=SH; }
+        rr(ox+c,oy+r,1,1,col);
+      }
+    }
+    // Ⅱ: 받침 4칸, 기둥 2칸. 종 오른쪽 한 칸 비우고.
+    const rx=x+13;
+    for(let k=0;k<2;k++){
+      const bx=rx+k*5;
+      rr(bx,oy,4,1,G); rr(bx,oy+bell.length-1,4,1,G); rr(bx+1,oy+1,2,bell.length-2,G);
+    }
     return {x:x,y:y,w:W,h:H};
   }
   function drawPick(){
@@ -30191,9 +30206,8 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
       if(L.at) text(L.at,r.x+r.w-6,r.y+5,DIM(),8,"right");
       // v53: 칭호는 둘째 줄 오른쪽(「1장 · 장소」 맞은편)에 두고 칸 높이는 그대로 둔다
       const tw=L.t?Math.ceil(mpx(L.t,8))+10:0;
-      const indent=ngb?ngb.x+ngb.w+3-(r.x+8):0;
-      const roomB=r.w-16-(L.t?tw+8:0)-Math.max(0,indent);
-      text(fit([L.b,L.b],Math.max(40,roomB),9),r.x+8+Math.max(0,indent),r.y+17,L.empty?DIM():(L.bad?RED:TX()),9);
+      const roomB=r.w-16-(L.t?tw+8:0);
+      text(fit([L.b,L.b],Math.max(40,roomB),9),r.x+8,r.y+17,L.empty?DIM():(L.bad?RED:TX()),9);
       if(L.t){
         const tt=fit([L.t],r.w-24,8), tw2=Math.ceil(mpx(tt,8));
         rr(r.x+r.w-6-tw2-8,r.y+16,tw2+8,10,"rgba(232,200,106,0.22)"); rr(r.x+r.w-6-tw2-8,r.y+16,1,10,GOLD());
@@ -30367,7 +30381,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
         return c.n+"번 칸에 기록이 있다, "+(inf&&!inf.bad?inf.ch+" "+inf.place+", ":"")+"새로 시작해 저장하면 이 기록은 덮여 사라진다, "+cfRows()[c.idx].label+", "+(c.idx+1)+" / 2, A 결정, B 그만두기"; }
       const head=p.mode==="new"?"처음부터, 기록 칸 고르기":"이어 하기, 기록 칸 고르기";
       let row="돌아가기";
-      if(p.idx<N){ const L=slotLines(p.idx+1,p.info[p.idx+1],p.mode); row=[L.a,L.t?"칭호 "+L.t:"",L.b,L.c,L.at?"맡긴 때 "+L.at:""].filter(Boolean).join(", "); }
+      if(p.idx<N){ const L=slotLines(p.idx+1,p.info[p.idx+1],p.mode); row=[L.a,inf2ng(p.info[p.idx+1])?"두 번째 새벽":"",L.t?"칭호 "+L.t:"",L.b,L.c,L.at?"맡긴 때 "+L.at:""].filter(Boolean).join(", "); }
       return head+", "+row+", "+(p.idx+1)+" / "+(N+1)+", "+helpLine()+", 칸 터치 또는 위아래, A 결정, B 돌아가기";
     }
     let s=_acs45.apply(this,arguments);
@@ -30424,7 +30438,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     try{ return _dw45.apply(this,arguments); } finally{ st.locBanner=lb; }
   };
   window.__SBJ_OVL={quiet:quiet};
-  window.__SBJ_SLOT={N:N,ngBadge:drawNgBadge,ngBadgeSize:{w:22,h:18},fmtPlay:fmtSlotPlay,active:function(){ return active; },setActive:setActive,has:has,any:any,used:used,info:info,tag:tag,raw:raw,keyOf:keyOf,PER:PER.slice(),SLOT_KEY:SLOT_KEY,
+  window.__SBJ_SLOT={N:N,ngBadge:drawNgBadge,ngBadgeSize:{w:22,h:16},fmtPlay:fmtSlotPlay,active:function(){ return active; },setActive:setActive,has:has,any:any,used:used,info:info,tag:tag,raw:raw,keyOf:keyOf,PER:PER.slice(),SLOT_KEY:SLOT_KEY,
     pointer:pointer,restoreUI:restoreUI,restoreSlot:function(n){ if(n>=1&&n<=N){ restoreSlot=n; const b=document.getElementById("bk-slots"); if(b) paintRestore(b.__sum||""); } return restoreSlot; },
     pick:function(){ return pick?{mode:pick.mode,idx:pick.idx,confirm:pick.confirm?{n:pick.confirm.n,idx:pick.confirm.idx,kind:pick.confirm.kind||"over",step:pick.confirm.step||1}:null,note:pick.note,lines:[1,2,3].map(function(n){ return slotLines(n,pick.info[n],pick.mode); })}:null; },
     openPick:function(m){ openPick(m==="new"?"new":"cont"); }, closePick:closePick, geom:function(){ return {pk:PK,g:geom(),cf:CF,rows:cfRows()}; }, refresh:function(){ hasCache=null; },
@@ -32468,10 +32482,10 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   function drawChip(x,y){
     const S=window.__SBJ_SLOT;
     if(S&&S.ngBadge) return S.ngBadge(x,y);
-    rr(x,y,22,18,"rgba(12,16,32,0.90)");
-    rr(x,y,22,1,GOLD); rr(x,y+17,22,1,GOLD); rr(x,y,1,18,GOLD); rr(x+21,y,1,18,GOLD);
+    rr(x,y,22,16,"rgba(12,16,32,0.90)");
+    rr(x,y,22,1,GOLD); rr(x,y+15,22,1,GOLD); rr(x,y,1,16,GOLD); rr(x+21,y,1,18,GOLD);
     text("Ⅱ",x+5,y+3,GOLD,9);
-    return {x:x,y:y,w:22,h:18};
+    return {x:x,y:y,w:22,h:16};
   }
   // v46 층 머리표와 같은 자리식: 맞소리 띠(gy, 높이 14) 바로 아래가 층 글.
   function syncBox(){
@@ -32497,8 +32511,8 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   }
   function place(){
     if(!ngOn()||st.mode!=="battle"||!st.battle) return null;
-    const sz=(window.__SBJ_SLOT&&window.__SBJ_SLOT.ngBadgeSize)||{w:22,h:18};
-    const W0=typeof W==="number"?W:192, cw=sz.w||22, ch=sz.h||18, gap=3;
+    const sz=(window.__SBJ_SLOT&&window.__SBJ_SLOT.ngBadgeSize)||{w:22,h:16};
+    const W0=typeof W==="number"?W:192, cw=sz.w||22, ch=sz.h||16, gap=3;
     const sb=syncBox(), tb=towerBox();
     let x,y;
     if(tb){
@@ -32538,7 +32552,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
       return s;
     };
   }
-  window.__SBJ_NGBADGE={place:place,syncBox:syncBox,size:{w:22,h:18}};
+  window.__SBJ_NGBADGE={place:place,syncBox:syncBox,size:{w:22,h:16}};
 })();
 /* ===== v55 END ===== */
 /* ===== v56 START: 여정 기록 (tools/v56/v56_section.js → inject_v56.py) ===== */
@@ -32752,6 +32766,342 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   };
 })();
 /* ===== v56 END ===== */
+/* ===== v57 START: 마을 심부름 셋 (tools/v57/v57_section.js → inject_v57.py) ===== */
+(function(){
+  if(!window.__RPG||typeof snapshot!=="function"||typeof applySnap!=="function"||typeof newGame!=="function"||typeof npcsHere!=="function"||typeof interact!=="function"||typeof updateMenu!=="function"||typeof drawMenu!=="function"||typeof accessibleMenuStatus!=="function"||typeof rhyResolveParty!=="function") return;
+  /* 마을 심부름: 1~2장 지역(물결목·이슬녘 들판·안개정)에서 곁가지로 받는 작은 일 셋. 이야기 길 밖에 있고, 받지 않으면 아무것도 바뀌지 않는다.
+     - 약초 한 포기(물건 가져가기) · 날아간 연(지도에서 잃은 것 찾기) · 나방 쫓는 박자(박자 싸움 한 번 이기기).
+     - 진행은 칸 스냅샷의 덧붙인 열쇠 err={약초:1~3, 연:1~3, 나방:1~3}(PER, 비어 있으면 적지 않음). 옛 저장에는 없으므로 모두 0(안 받음)에서 시작한다.
+     - 보상은 마친 순간에만 준다(큰약초·기력잎·수첩 노래 한 줄). 싸움의 셈·무작위·세기는 건드리지 않는다. 두 번째 새벽에서는 처음부터 다시 받을 수 있다. */
+  const C={tx:"#f4efe0",dim:"#b8c0d4",gold:"#e8c86a",num:"#9bd6c7"};
+  const LINE="rgba(201,165,90,0.35)";
+  const say=function(){ try{ if(typeof syncAccessibleStatus==="function") syncAccessibleStatus(); }catch(e){} };
+  const beep=function(k){ try{ (audio.sfx[k]||audio.sfx.menu)(); }catch(e){} };
+  const mpx=function(s,z){ try{ return window.__RPG.measurePx(String(s),z); }catch(e){ return String(s).length*z; } };
+  const F=function(){ return st.flags||{}; };
+
+  const ERR=[
+    {id:"herb",n:1,title:"약초 한 포기",npc:"errHerb",npcName:"약초 할멈",spr:"woman",map:"town",x:3,y:12,place:"물결목",type:"bring",
+      avail:function(f){ return !!(f.elder||f.ch1end); },
+      hint:"촌장님을 뵌 뒤 물결목을 둘러보자.",
+      idle:["약초 할멈: 저녁이 길어서 무릎이 시리구나.","약초 할멈: 풀무간 옆 마당에도 약초는 늘 푸르더라."],
+      offer:["약초 할멈: 하늬 왔니? 저녁이 길어서 무릎이 시리구나.","약초 할멈: 약초 한 포기만 가져다주렴. 짐보따리 가게에서 판단다."],
+      wait:["약초 할멈: 약초 한 포기면 된단다. 짐보따리 가게에 있어."],
+      done:["약초 할멈: 오, 싱싱하구나! 이걸 달여 두면 한동안 든든하겠다.","약초 할멈: 고맙다. 내가 말려 둔 큰약초다. 길에서 쓰렴."],
+      thanks:["약초 할멈: 덕분에 무릎이 한결 낫구나."],
+      goal:["약초 한 포기 가져가기","약초 한 포기 가져가기"],
+      reward:{item:"herbL",n:1,text:"큰약초 하나"}},
+    {id:"kite",n:2,title:"날아간 연",npc:"errKite",npcName:"연 아이",spr:"kid",map:"town",x:22,y:15,place:"물결목",type:"find",
+      avail:function(f){ return !!(f.elder||f.ch1end); },
+      hint:"촌장님을 뵌 뒤 물결목을 둘러보자.",
+      spot:{map:"world",x:5,y:11,label:"들판 서쪽 나무 아래",short:"들판 서쪽"},
+      idle:["연 아이: 바람이 불면 연이 먼저 알아!"],
+      offer:["연 아이: 으앙, 내 연이 바람에 날아갔어!","연 아이: 들판 서쪽 나무 아래로 떨어진 것 같아. 찾아 줄래?"],
+      wait:["연 아이: 들판 서쪽 나무 아래야. 반짝이는 데를 봐 줘."],
+      found:["풀밭에서 종이 연을 찾았다. 꼬리 끈이 반쯤 풀렸다.","물결목 연 아이에게 돌려주자."],
+      done:["연 아이: 내 연이다! 꼬리 끈도 그대로야!","연 아이: 고마워. 연 날릴 때 부르는 노래를 알려 줄게.","바람아 바람아 저녁을 밀어라, 종이 날개 달고 새벽까지 올라라."],
+      thanks:["연 아이: 오늘은 연이 새벽까지 오를 것 같아!"],
+      goal:["들판 서쪽 나무 아래 살피기","연 아이에게 연 돌려주기"],
+      reward:{note:["바람아 바람아 저녁을 밀어라,","종이 날개 달고 새벽까지 올라라."],text:"수첩 노래 「연 날리는 노래」"}},
+    {id:"moth",n:3,title:"나방 쫓는 박자",npc:"errMoth",npcName:"빨래 아낙",spr:"woman",map:"mist",x:16,y:10,place:"안개정",type:"beat",
+      avail:function(f){ return !!(f.ch1end||f.ch2||f.ch2end); },
+      hint:"2장 안개정에서 만날 수 있다.",
+      idle:["빨래 아낙: 안개 낀 날엔 빨래가 잘 안 말라요."],
+      beats:{normal:[0,1,1.5,2,3,4,4.5,5],easy:[0,1,2,3,4,5]},
+      offer:["빨래 아낙: 안개나방이 널어 둔 이불을 갉아 먹어요.","빨래 아낙: 내가 박을 칠 테니 맞춰서 쫓아 주겠어요?","빨래 아낙: 짧은 여덟 박이에요. 시작해요!"],
+      retry:["빨래 아낙: 한 번 더 쫓아 볼까요? 이번엔 천천히 칠게요."],
+      fail:["빨래 아낙: 조금 어긋났네요. 다시 말을 걸어 주세요."],
+      done:["빨래 아낙: 나방이 다 날아갔어요! 이불이 무사해요.","빨래 아낙: 널어 말린 기력잎이에요. 길에서 드세요."],
+      thanks:["빨래 아낙: 이불이 보송보송해졌어요."],
+      goal:["빨래 아낙의 박에 맞추기","빨래 아낙의 박에 맞추기"],
+      reward:{item:"mana",n:2,text:"기력잎 둘"}}
+  ];
+  const BY={}; ERR.forEach(function(e){ BY[e.id]=e; });
+  const NPCID={}; ERR.forEach(function(e){ NPCID[e.npc]=e; });
+
+  /* ---- 저장 ---- */
+  function blank(){ return {}; }
+  function clean(raw){
+    const o={}; if(!raw||typeof raw!=="object"||Array.isArray(raw)) return o;
+    ERR.forEach(function(e){ const v=Math.floor(Number(raw[e.id])); if(Number.isFinite(v)&&v>=1) o[e.id]=Math.min(3,v); });
+    return o;
+  }
+  st.err=blank();
+  const rec=function(){ if(!st.err) st.err=blank(); return st.err; };
+  const _snap=snapshot;
+  snapshot=function(){ const d=_snap.apply(this,arguments); if(d&&st.err&&Object.keys(clean(st.err)).length) d.err=clean(st.err); return d; };
+  const _apply=applySnap;
+  applySnap=function(d){ const r=_apply.apply(this,arguments); st.err=clean(d&&d.err); return r; };
+  const _new=newGame;
+  newGame=function(){ const r=_new.apply(this,arguments); st.err=blank(); return r; };
+
+  /* ---- 상태 ---- */
+  // 0 아직 안 받음 · 1 받음 · 2 가운데 단계(찾음) · 3 마침. avail이 거짓이면 -1.
+  function stage(e){ const v=rec()[e.id]|0; if(v>=1) return Math.min(3,v); return e.avail(F())?0:-1; }
+  function count(){ return ERR.filter(function(e){ return stage(e)===3; }).length; }
+  function setStage(e,v){ rec()[e.id]=v; }
+  function goalOf(e){ const s=stage(e); return s===3?"마침":(s===2?e.goal[1]:e.goal[0]); }
+  function stateOf(e){ const s=stage(e); return s===3?"마침":(s>=1?"하는 중":(s===0?"받을 수 있음":"")); }
+  function josa(word,a,b){ const c=String(word).charCodeAt(String(word).length-1); if(c>=0xAC00&&c<=0xD7A3) return word+((c-0xAC00)%28?a:b); return word+a; }
+  function talk(lines,cb){ beep("talk"); startDialog(lines.slice(),cb); say(); }
+  function persist(){ try{ if(typeof saveGame==="function") saveGame(); }catch(e){} }
+  function giveReward(e){
+    const w=e.reward;
+    if(w.item){ st.bag[w.item]=(st.bag[w.item]||0)+w.n; return w.text+(josa(w.text,"을","를").slice(w.text.length))+" 받았다."; }
+    if(w.note){ return "수첩에 노래 한 줄이 적혔다."; }
+    return "";
+  }
+  function finish(e){
+    setStage(e,3);
+    const got=giveReward(e);
+    beep("charm");
+    startDialog(e.done.concat([got+" (마을 심부름 "+count()+" / "+ERR.length+")"]),function(){ persist(); say(); });
+  }
+  function bagHas(id){ return ((st.bag&&st.bag[id])|0)>0; }
+
+  /* ---- 사는 이: 받을 수 있을 때만 나타난다 ---- */
+  const _nh=npcsHere;
+  npcsHere=function(){
+    const list=_nh.apply(this,arguments);
+    try{
+      ERR.forEach(function(e){
+        if(e.map!==st.mapId||!e.avail(F())) return;
+        if(list.some(function(n){ return n.id===e.npc; })) return;
+        list.push({id:e.npc,x:e.x,y:e.y,spr:e.spr,name:e.npcName,dir:"down",lines:e.idle.slice()});
+      });
+    }catch(x){}
+    return list;
+  };
+  function facingNpc(){ const d=DIRS[st.dir]||[0,1]; return npcAt(st.x+d[0],st.y+d[1])||null; }
+  function nearSpot(e){
+    const s=e.spot; if(!s||st.mapId!==s.map) return false;
+    const dx=st.x-s.x, dy=st.y-s.y; if(dx===0&&dy===0) return true;
+    if(Math.abs(dx)+Math.abs(dy)!==1) return false;
+    const d=DIRS[st.dir]||[0,1]; return st.x+d[0]===s.x&&st.y+d[1]===s.y;
+  }
+
+  /* ---- 작은 박자 겨루기(박자 연습 바위를 빌림) ---- */
+  function startTiny(e){
+    if(!window.__RPG||!window.__RPG.startPractice) return;
+    window.__RPG.startPractice("tap");
+    const b=st.battle; if(!b) return;
+    b._v57={id:e.id};
+    if(b.enemies&&b.enemies[0]) b.enemies[0].name="안개나방";
+    b.phase="beats";
+    RHY.actor=Math.max(0,rhyNextAlive(0));
+    rhyStartPhrase(st.party[RHY.actor],"attack",false);
+    const tpl=RHY.notes[0], beat=rhyBeat(), offs=st.easy?e.beats.easy:e.beats.normal;
+    RHY.notes=offs.map(function(o,i){ return Object.assign({},tpl,{i:i,judged:null,hitAt:tpl.hitAt+o*beat,typ:undefined,hush:false,wave:false,split:0,cheer:undefined}); });
+    b.msg="나방 쫓는 박 "+offs.length+"번 · B 그만두기";
+    say();
+  }
+  function tinyResult(){
+    let p=0,g=0; const t=RHY.notes.length||1;
+    RHY.notes.forEach(function(n){ if(n.judged==="perfect") p++; else if(n.judged==="good") g++; });
+    return {perfect:p,good:g,miss:t-p-g,total:t,acc:(p+g*0.6)/t};
+  }
+  const PASS=0.5;
+  const _rp=rhyResolveParty;
+  rhyResolveParty=function(){
+    const b=st.battle;
+    if(b&&b._v57){
+      const e=BY[b._v57.id], res=tinyResult(), sv=b._pracSave;
+      if(sv){
+        st.party.forEach(function(p,i){ if(sv.party[i]){ p.hp=sv.party[i].hp; p.mp=sv.party[i].mp; } });
+        Object.keys(sv.flags||{}).forEach(function(k){ st.flags[k]=sv.flags[k]; });
+      }
+      st.battle=null; RHY.phase="idle"; RHY.tutStep=0; st.mode="play";
+      try{ musicForMap(); }catch(x){}
+      st._v57last=res;
+      const head="정확 "+res.perfect+" · 좋음 "+res.good+" · 놓침 "+res.miss;
+      if(res.acc>=PASS){ startDialog([head],function(){ finish(e); }); }
+      else { startDialog([head].concat(e.fail)); }
+      say();
+      return;
+    }
+    return _rp.apply(this,arguments);
+  };
+
+  /* ---- 말 걸기 ---- */
+  function v57Interact(_int,self,args){
+    if(st.mode==="play"&&!st.dialog&&!st.battle){
+      const nn=facingNpc(), id=nn&&nn.id;
+      const e=id&&NPCID[id];
+      if(e){
+        const s=stage(e);
+        if(s===-1) return _int.apply(self,args);
+        if(s===0){
+          talk(e.offer,function(){
+            setStage(e,1);
+            if(e.type==="beat") startTiny(e);
+            else toast("마을 심부름 · "+goalOf(e),150);
+            say();
+          });
+          return;
+        }
+        if(s===3){ talk(e.thanks); return; }
+        if(e.type==="bring"){
+          if(bagHas("herb")){ st.bag.herb-=1; finish(e); }
+          else talk(e.wait);
+          return;
+        }
+        if(e.type==="find"){ if(s===2) finish(e); else talk(e.wait); return; }
+        if(e.type==="beat"){ talk(e.retry,function(){ startTiny(e); }); return; }
+      }
+      if(!id){
+        for(let i=0;i<ERR.length;i++){
+          const q=ERR[i];
+          if(q.type==="find"&&stage(q)===1&&nearSpot(q)){ beep("charm"); setStage(q,2); startDialog(q.found.slice()); say(); return; }
+        }
+      }
+    }
+    return _int.apply(self,args);
+  }
+  // 앞선 장 모듈이 setTimeout으로 가장 바깥에서 interact를 감싸므로, 이 심부름도 그 뒤에 건다.
+  setTimeout(function(){
+    const _late=interact;
+    interact=function(){ return v57Interact(_late,this,arguments); };
+  },0);
+
+  /* ---- 표시: 받을 수 있는 사람 머리 위 별 · 찾을 자리의 반짝임 ---- */
+  function glow(x,y,r,c){ const g=ctx.createRadialGradient(x,y,0,x,y,r); g.addColorStop(0,c); g.addColorStop(1,"rgba(255,220,140,0)"); ctx.fillStyle=g; ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.fill(); }
+  function marks(){
+    if(st.mode!=="play"||st.dialog||st.battle) return;
+    const m=map(); if(!m) return;
+    const cam=camera(), t=(st.tick||0), pulse=0.55+0.25*Math.sin(t/9), z=m.typ==="interior"?1.5:1;
+    ERR.forEach(function(e){
+      const s=stage(e);
+      if(e.type==="find"&&s===1&&e.spot.map===st.mapId){
+        const sx=((e.spot.x+0.5)*TS-cam.camX)*z, sy=((e.spot.y+0.5)*TS-cam.camY)*z;
+        if(!(sx<-14||sx>W+14||sy<30||sy>H+14)){
+          glow(sx,sy,13,"rgba(255,226,150,"+Math.min(1,0.95*pulse+0.1).toFixed(3)+")");
+          glow(sx,sy,5,"rgba(255,252,236,1)");
+          ctx.fillStyle="rgba(255,250,225,"+Math.min(1,pulse+0.25).toFixed(3)+")";
+          for(let k=0;k<4;k++){ const a=t/20+k*Math.PI/2; ctx.fillRect(Math.round(sx+Math.cos(a)*7)-1,Math.round(sy+Math.sin(a)*7)-1,2,2); }
+        }
+      }
+      if(e.map!==st.mapId||s<0||s===3) return;
+      const kind=(s===0)?"offer":((e.type==="find"&&s===2)||(e.type==="bring"&&bagHas("herb")))?"turn":null;
+      if(!kind) return;
+      const sx=Math.round(((e.x+0.5)*TS-cam.camX)*z), sy=Math.round(((e.y-1.3)*TS-cam.camY)*z-(z>1?9:0)+Math.sin(t/12)*1.2);
+      if(sx<10||sx>W-10||sy<46||sy>H-12) return;
+      glow(sx,sy,10,kind==="turn"?"rgba(160,230,210,0.6)":"rgba(255,214,120,0.6)");
+      ctx.fillStyle="rgba(18,14,30,0.82)"; ctx.beginPath(); ctx.arc(sx,sy,5.5,0,Math.PI*2); ctx.fill();
+      ctx.strokeStyle=kind==="turn"?"#9bd6c7":"#e8c86a"; ctx.lineWidth=1; ctx.beginPath(); ctx.arc(sx,sy,5.5,0,Math.PI*2); ctx.stroke();
+      text(kind==="turn"?"…":"!",sx,sy-5,kind==="turn"?"#c8f0e4":"#ffe3a0",9,"center");
+    });
+  }
+  const _dw=drawWorld;
+  drawWorld=function(){ _dw.apply(this,arguments); try{ marks(); }catch(e){ window.__v57err=String(e&&e.message||e); } };
+  let nearAt="";
+  const _up=update;
+  update=function(){
+    const r0=_up.apply(this,arguments);
+    try{
+      if(st.mode==="play"&&!st.dialog){
+        const q=ERR.find(function(e){ return e.type==="find"&&stage(e)===1&&e.spot.map===st.mapId&&Math.abs(st.x-e.spot.x)+Math.abs(st.y-e.spot.y)<=1; });
+        const k=q?q.id+st.x+","+st.y:"";
+        if(q&&k!==nearAt){ toast("무언가 반짝인다 · A 살펴보기",90); say(); }
+        nearAt=k;
+      }
+    }catch(x){}
+    return r0;
+  };
+
+  /* ---- 수첩 쪽: 마을 심부름 ---- */
+  const KIND="x57err";
+  const ROW_TOP=38, ROW_H=44, DET_Y=176;
+  function wrap(s,maxW,z){
+    const out=[]; let cur="";
+    String(s).split("").forEach(function(ch){ if(mpx(cur+ch,z)>maxW&&cur){ out.push(cur); cur=ch; } else cur+=ch; });
+    if(cur) out.push(cur); return out;
+  }
+  function detail(e){
+    const s=stage(e);
+    if(s<=0) return [s===0?e.place+"의 "+e.npcName+"에게 말을 걸어 보자.":e.hint];
+    const o=[e.place+" "+e.npcName+"의 심부름."];
+    if(s===3){ o.push("마침 · 받은 것: "+e.reward.text); if(e.reward.note) e.reward.note.forEach(function(l){ o.push("「"+l+"」"); }); }
+    else o.push("할 일 · "+goalOf(e));
+    return o;
+  }
+  function open(prev){
+    st.mode="menu";
+    st.menu={kind:KIND,idx:0,prev:prev||null,opts:ERR.map(function(e){ return e.title; })};
+    beep("menu"); say(); return true;
+  }
+  function leave(m){ const prev=m.prev; st.menu=prev||null; st.mode=prev?"menu":"play"; beep("cancel"); say(); }
+  function drawView(m){
+    win(6,6,180,276);
+    text("마을 심부름",22,10,C.gold,11,"left","title");
+    text(count()+" / "+ERR.length,176,13,C.dim,8,"right");
+    rr(16,32,160,1,LINE);
+    ERR.forEach(function(e,i){
+      const y=ROW_TOP+i*ROW_H, on=i===m.idx, s=stage(e), known=s>=1;
+      if(on) rr(12,y-3,168,ROW_H-3,"rgba(232,200,106,0.16)");
+      text(known?e.title:"? ? ?",18,y,s===3?C.num:(on?C.gold:C.tx),10);
+      const st1=stateOf(e); if(st1) text(st1,176,y+2,s===3?C.num:C.dim,8,"right");
+      text(e.place+(known?" · "+e.npcName:""),18,y+14,C.dim,8);
+      const g=known?(s===3?"받은 것 · "+e.reward.text:goalOf(e)):(s===0?"말을 걸어 보자":"아직 모른다");
+      text(g,18,y+26,s===3?C.dim:C.tx,8);
+    });
+    rr(12,DET_Y-4,168,1,LINE);
+    const e=ERR[m.idx], lines=[]; detail(e).forEach(function(l){ wrap(l,156,8).forEach(function(w){ lines.push(w); }); });
+    lines.slice(0,7).forEach(function(l,i){ text(l,18,DET_Y+i*11,i===0?C.dim:C.tx,8); });
+    text("↑↓ 고르기 · B 돌아가기",18,265,C.dim,8);
+  }
+  function srText(m){
+    const e=ERR[m.idx];
+    return "마을 심부름, "+ERR.length+"개 중 "+count()+"개 마침, "+(stage(e)>=1?e.title:"아직 모르는 심부름")+", "+(stateOf(e)||"아직 만나지 못함")+", "+detail(e).join(" ")+", 위아래로 고르고 비로 돌아간다.";
+  }
+  const _um=updateMenu;
+  updateMenu=function(){
+    const m=st.menu;
+    if(m&&m.kind===KIND){
+      if(tapped("up")){ m.idx=(m.idx+ERR.length-1)%ERR.length; beep("menu"); say(); }
+      else if(tapped("down")){ m.idx=(m.idx+1)%ERR.length; beep("menu"); say(); }
+      else if(tapped("b")||tapped("start")) leave(m);
+      if(typeof clearJust==="function") clearJust();
+      return;
+    }
+    return _um.apply(this,arguments);
+  };
+  const _dm=drawMenu;
+  drawMenu=function(){ const m=st.menu; if(m&&m.kind===KIND){ drawView(m); return; } return _dm.apply(this,arguments); };
+  const _ams=accessibleMenuStatus;
+  accessibleMenuStatus=function(){ const m=st.menu; if(m&&m.kind===KIND) return srText(m); return _ams.apply(this,arguments); };
+  (function wire(){
+    const cv=window.__RPG.canvas; if(!cv||cv.__v57Tap) return; cv.__v57Tap=true;
+    function toLogic(ev){ const r=cv.getBoundingClientRect(); return {x:(ev.clientX-r.left)*W/Math.max(1,r.width),y:(ev.clientY-r.top)*H/Math.max(1,r.height)}; }
+    cv.addEventListener("pointerdown",function(ev){
+      const m=st.menu; if(!m||m.kind!==KIND) return;
+      const to=toLogic(ev);
+      if(to.y>=262){ leave(m); return; }
+      if(to.x>=12&&to.x<180&&to.y>=ROW_TOP-3&&to.y<ROW_TOP+ERR.length*ROW_H){ const i=Math.floor((to.y-(ROW_TOP-3))/ROW_H); if(i>=0&&i<ERR.length&&i!==m.idx){ m.idx=i; beep("menu"); say(); } }
+    });
+  })();
+
+  if(window.__SBJ_DEX&&typeof window.__SBJ_DEX.book==="function"){
+    const D=window.__SBJ_DEX;
+    const _book=D.book;
+    D.book=function(){
+      const a=_book.apply(this,arguments);
+      a.push({k:"심부름",name:"마을 심부름",got:count()>0,room:"errand",right:count()+" / "+ERR.length,head:"마을 심부름",lines:["물결목·들판·안개정의 길가 사람들의 작은 일 셋.","A를 누르면 열린다."]});
+      return a;
+    };
+    const _oe=D.openEntry;
+    D.openEntry=function(which,prev){ if(which==="errand") return open(prev||null); return _oe.apply(this,arguments); };
+  }
+
+  window.__SBJ_ERRAND={
+    list:ERR, ids:ERR.map(function(e){ return e.id; }), stage:function(id){ return stage(BY[id]); }, count:count,
+    rec:function(){ return JSON.parse(JSON.stringify(clean(st.err))); }, clean:clean,
+    open:open, openEntry:function(which,prev){ if(which==="errand") return open(prev||null); return false; },
+    startTiny:function(id){ startTiny(BY[id]); },
+    lines:function(){ const o=[]; ERR.forEach(function(e){ ["idle","offer","wait","found","retry","fail","done","thanks"].forEach(function(k){ if(e[k]) o.push.apply(o,e[k]); }); }); return o; },
+    state:function(){ const m=st.menu; return m&&m.kind===KIND?{open:true,idx:m.idx,prev:!!m.prev}:{open:false}; }
+  };
+})();
+/* ===== v57 END ===== */
 
 })();
 })();
