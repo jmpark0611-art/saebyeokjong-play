@@ -21103,15 +21103,42 @@ function vib(pat){
 try{if(SET.vib&&typeof navigator!=="undefined"&&typeof navigator.vibrate==="function")navigator.vibrate(pat);}catch(e){}
 }
 function pips(n){let s="";for(let i=0;i<4;i++)s+=i<n?"●":"○";return s;}
-function setOpts(){
+const SET_ITEMS=[
+{id:"text",i:0,label:"글 속도"},{id:"mus",i:1,label:"음악"},{id:"sfx",i:2,label:"효과음"},{id:"diff",i:3,label:"난이도"},
+{id:"motion",i:4,label:"흔들림"},{id:"vib",i:5,label:"진동"},{id:"shape",i:6,label:"구슬 모양 구분"},{id:"skip",i:7,label:"본 대사 넘기기"},
+{id:"assist",i:8,label:"자동 박자 돕기"},{id:"recap",i:9,label:"지난 이야기"},{id:"backup",i:10,label:"기록 백업"},{id:"report",i:11,label:"의견 보내기"}];
+const SET_PAGES=[
+{name:"소리·화면",ids:["text","mus","sfx","motion","vib","shape"],help:"소리와 화면, 손에 닿는 느낌"},
+{name:"놀이 돕기",ids:["diff","skip","assist","recap"],help:"놀이를 편하게 돕는 설정"},
+{name:"기록",ids:["backup","report"],help:"기록을 옮기고 소식을 보낸다"}];
+const SET_UI={left:14,width:164,tabTop:42,tabH:20,tabW:52,tabStep:56,rowTop:66,rowStep:24,rowH:21};
+function setItem(sel){
+if(sel&&typeof sel==="object")sel=sel.id;
+if(typeof sel==="number") return SET_ITEMS.find(function(q){ return q.i===sel; })||null;   // 옛 줄 번호(v43까지)
+return SET_ITEMS.find(function(q){return q.id===sel||q.label===sel;})||null;
+}
+function setLoc(id){
+for(let t=0;t<SET_PAGES.length;t++){const r=SET_PAGES[t].ids.indexOf(id);if(r>=0)return{tab:t,row:r};}
+return null;
+}
+function allSetOpts(){
 const motionOff=!!(window.__RPG&&window.__RPG.lessMotion&&window.__RPG.lessMotion());
 return["글 속도  "+SPEEDS[SET.text],"음악  "+pips(SET.mus),"효과음  "+pips(SET.sfx),
 "난이도  "+((window.__SBJ_NG&&window.__SBJ_NG.diffName)?window.__SBJ_NG.diffName():(st.easy?"쉬움":"보통")),"흔들림  "+(motionOff?"끔":"켬"),"진동  "+(SET.vib?"켬":"끔"),
-"구슬 모양 구분  "+(SET.shape?"켬":"끔"),"본 대사 넘기기  "+SKIPS[SET.skip],"자동 박자 돕기  "+(st.assist?"켬":"끔"),"지난 이야기  "+(SET.recap?"켬":"끔"),"기록 백업  코드 백업·복원","의견 보내기  정보 복사","돌아가기"];
+"구슬 모양 구분  "+(SET.shape?"켬":"끔"),"본 대사 넘기기  "+SKIPS[SET.skip],"자동 박자 돕기  "+(st.assist?"켬":"끔"),"지난 이야기  "+(SET.recap?"켬":"끔"),"기록 백업  코드 백업·복원","의견 보내기  정보 복사"];
 }
-function openSettings(idx){
+function setOpts(tab){
+if(tab==null)tab=(st.menu&&st.menu.kind==="x8set"&&st.menu.tab>=0)?st.menu.tab:0;
+const all=allSetOpts();
+return SET_PAGES[tab].ids.map(function(id){return all[setItem(id).i];}).concat(["돌아가기"]);
+}
+function openSettings(sel){
+let tab=0,idx=0;
+if(sel&&typeof sel==="object"&&sel.tab!=null){tab=Math.max(0,Math.min(SET_PAGES.length-1,sel.tab|0));idx=-1;}
+else if(sel===12||sel==="back"||sel==="돌아가기"){idx=SET_PAGES[0].ids.length;}
+else{const it=setItem(sel),loc=it&&setLoc(it.id);if(loc){tab=loc.tab;idx=loc.row;}}
 st.mode="menu";
-st.menu={kind:"x8set",idx:idx||0,opts:setOpts()};
+st.menu={kind:"x8set",tab:tab,idx:idx,opts:setOpts(tab)};
 sfx("menu");sr();
 }
 function changeSet(i,dir){
@@ -21305,15 +21332,20 @@ if(tapped("a")){chooseResident(m);return;}
 return;
 }
 if(m&&m.kind==="x8set"){
-updateVerticalMenu(m);
-if(tapped("left")&&m.idx<=9)changeSet(m.idx,-1);
-if(tapped("right")&&m.idx<=9)changeSet(m.idx,1);
+const pg=SET_PAGES[m.tab],n=pg.ids.length;
+const goTab=function(t){m.tab=(t+SET_PAGES.length)%SET_PAGES.length;m.idx=-1;m.opts=setOpts(m.tab);sfx("menu");sr();};
+if(tapped("up")){m.idx=m.idx<=-1?n:m.idx-1;announceMenuMove();}
+if(tapped("down")){m.idx=m.idx>=n?-1:m.idx+1;announceMenuMove();}
+const cur=(m.idx>=0&&m.idx<n)?setItem(pg.ids[m.idx]):null;
+if(tapped("left")){if(m.idx===-1)goTab(m.tab-1);else if(cur&&cur.i<=9)changeSet(cur.i,-1);}
+if(tapped("right")){if(m.idx===-1)goTab(m.tab+1);else if(cur&&cur.i<=9)changeSet(cur.i,1);}
 if(tapped("b")){sfx("cancel");backToRoot("설정");return;}
 if(tapped("a")){
-if(m.idx>=12){sfx("cancel");backToRoot("설정");return;}
-if(m.idx===10){sfx("menu");openBackupModal();return;}
-if(m.idx===11){sfx("menu");if(window.__SBJ_REPORT)window.__SBJ_REPORT.open();return;}
-changeSet(m.idx,0);
+if(m.idx===-1){m.idx=0;announceMenuMove();return;}
+if(m.idx>=n){sfx("cancel");backToRoot("설정");return;}
+if(cur.id==="backup"){sfx("menu");openBackupModal();return;}
+if(cur.id==="report"){sfx("menu");if(window.__SBJ_REPORT)window.__SBJ_REPORT.open();return;}
+changeSet(cur.i,0);
 }
 return;
 }
@@ -21445,28 +21477,44 @@ if(transfer)text(transfer,20,dy+pos.ch+changeLines.length*10+1,TX(),8);
 text(action,20,dy+pos.act,DIM(),8);
 }
 function drawSettings(m){
-const n=m.opts.length, step=14;   // v43: 13줄이 되어 줄 간격 14(v38에서 12줄=15). 아래 알림 띠 위 264를 넘지 않음
-win(10,22,172,Math.min(36+n*step+30,242));
+const U=SET_UI,pg=SET_PAGES[m.tab],n=pg.ids.length;
+win(10,22,172,242);
 text("설정",18,28,GOLD(),11);
-m.opts.forEach(function(o,i){
-const y=48+i*step;
-if(i===m.idx){hbar(14,y-2,164,13);drawCursor(12,y);}
+text((m.tab+1)+" / "+SET_PAGES.length, 174, 30, DIM(), 8, "right");
+SET_PAGES.forEach(function(q,t){
+const tx=U.left+t*U.tabStep,on=t===m.tab,ec=on?"rgba(232,200,106,0.95)":"rgba(255,255,255,0.14)";
+if(on)rr(tx,U.tabTop,U.tabW,U.tabH,m.idx===-1?"rgba(232,200,106,0.30)":"rgba(232,200,106,0.18)");
+rr(tx,U.tabTop,U.tabW,1,ec);rr(tx,U.tabTop,1,U.tabH,ec);rr(tx+U.tabW-1,U.tabTop,1,U.tabH,ec);rr(tx,U.tabTop+U.tabH-1,U.tabW,on?2:1,on?"#e8c86a":ec);
+text(q.name, tx+U.tabW/2, U.tabTop+6, on?GOLD():DIM(), 9, "center");
+});
+if(m.idx===-1){   // 커서가 탭 줄에 있음: 고른 탭을 한 겹 더 금빛 테두리로 감싼다
+const tx=U.left+m.tab*U.tabStep-2,w=U.tabW+4,y0=U.tabTop-2,h=U.tabH+4,c="rgba(232,200,106,0.55)";
+rr(tx,y0,w,1,c);rr(tx,y0+h-1,w,1,c);rr(tx,y0,1,h,c);rr(tx+w-1,y0,1,h,c);
+}
+const all=allSetOpts();
+for(let i=0;i<=n;i++){
+const o=i<n?all[setItem(pg.ids[i]).i]:"돌아가기";
+const top=U.rowTop+i*U.rowStep,y=top+5,sel=i===m.idx;
+if(sel){hbar(U.left,top,U.width,U.rowH);drawCursor(12,y);}
 const parts=String(o).split("  ");
-text(parts[0],28,y,i===m.idx?GOLD():TX(),10);
+text(parts[0],28,y,sel?GOLD():TX(),10);
 if(parts[1]){
-const col=i===m.idx?GOLD():NUM();
-if((i===1||i===2)&&window.__RPG&&window.__RPG.measurePx){
+const col=sel?GOLD():NUM();
+const id=pg.ids[i];
+if((id==="mus"||id==="sfx")&&window.__RPG&&window.__RPG.measurePx){
 const pw=window.__RPG.measurePx(parts[1],10);
 const pipR=158,pipL=pipR-pw;
-text("◀",pipL-4,y+1,i===m.idx?GOLD():DIM(),8,"right");
+text("◀",pipL-4,y+1,sel?GOLD():DIM(),8,"right");
 text(parts[1],pipR,y+1,col,10,"right");
-text("▶",174,y+1,i===m.idx?GOLD():DIM(),8,"right");
+text("▶",174,y+1,sel?GOLD():DIM(),8,"right");
 }else text(parts[1],174,y+1,col,parts[1].length>6?8:10,"right");
 }
-});
-const y2=48+n*step+4;
-text((m.idx===3&&window.__SBJ_NG&&window.__SBJ_NG.diffHelp)?window.__SBJ_NG.diffHelp():(SET_HELP[m.idx]||""),18,y2,DIM(),8);
-text("줄 터치 · ◀▶ 바꾸기 · B 뒤로",18,y2+14,DIM(),8);
+}
+const it=(m.idx>=0&&m.idx<n)?setItem(pg.ids[m.idx]):null;
+const help=m.idx===-1?pg.help:it?((it.i===3&&window.__SBJ_NG&&window.__SBJ_NG.diffHelp)?window.__SBJ_NG.diffHelp():(SET_HELP[it.i]||"")):SET_HELP[12];
+const y2=U.rowTop+7*U.rowStep+3;
+text(help,18,y2,DIM(),8);
+text(m.idx===-1?"◀▶ 쪽 바꾸기 · ▼ 목록 · B 뒤로":"◀▶ 바꾸기 · ▲ 쪽 고르기 · B 뒤로",18,y2+12,DIM(),8);
 }
 function drawGuardAsk(m){
 const ww=136, x0=(W-ww)/2, h=28+m.opts.length*20+24, y0=(H-h)/2;
@@ -23742,18 +23790,24 @@ if(idx!==m.idx){m.idx=idx;sfx("menu");sr();}
 else if(activate)activate(m,idx,point);
 return true;
 }
-const SET_ROWS={left:14,top:46,width:164,height:13,step:14};
 function selectSetPoint(m,point){
-const{left,top,width,height,step}=SET_ROWS;
-const offset=point.y-top;
-if(point.x<left||point.x>=left+width||offset<0||offset>=m.opts.length*step||offset%step>=height)return false;
-const idx=Math.floor(offset/step);
+const U=SET_UI,pg=SET_PAGES[m.tab],n=pg.ids.length;
+if(point.y>=U.tabTop&&point.y<U.tabTop+U.tabH){
+const off=point.x-U.left, t=Math.floor(off/U.tabStep);
+if(off<0||t<0||t>=SET_PAGES.length||off-t*U.tabStep>=U.tabW)return false;
+if(t!==m.tab||m.idx!==-1){m.tab=t;m.idx=-1;m.opts=setOpts(t);sfx("menu");sr();}
+return true;
+}
+const offset=point.y-U.rowTop;
+if(point.x<U.left||point.x>=U.left+U.width||offset<0||offset>=(n+1)*U.rowStep||offset%U.rowStep>=U.rowH)return false;
+const idx=Math.floor(offset/U.rowStep);
 if(idx!==m.idx){m.idx=idx;sfx("menu");sr();return true;}
-if(idx>=12){sfx("cancel");backToRoot("설정");return true;}
-if(idx===10){sfx("menu");openBackupModal();return true;}
-if(idx===11){sfx("menu");if(window.__SBJ_REPORT)window.__SBJ_REPORT.open();return true;}
-if(idx<=3||idx===7) changeSet(idx, point.x<(left+width/2)?-1:1);
-else changeSet(idx,0);
+if(idx>=n){sfx("cancel");backToRoot("설정");return true;}
+const it=setItem(pg.ids[idx]);
+if(it.id==="backup"){sfx("menu");openBackupModal();return true;}
+if(it.id==="report"){sfx("menu");if(window.__SBJ_REPORT)window.__SBJ_REPORT.open();return true;}
+if(it.i<=3||it.i===7) changeSet(it.i, point.x<(U.left+U.width/2)?-1:1);
+else changeSet(it.i,0);
 return true;
 }
 function selectCharmPoint(m,point){
@@ -23956,7 +24010,12 @@ const history=settledFavorContacts(a,id).map(favorDestination);
 return "주민 인연, "+residentName(id)+place+", 관계 "+relationOf(id)+", 대화 "+(a.talk[id]||0)+", 지난 선택, "+residentChoiceSummary(a,id)+", "+residentRoutine(id)+hint+", "+residentStyleSummary(a,id)+(currentStyle?", "+currentStyle:"")+(details.length?", "+details.join(", "):"")+(history.length?", 나눈 안부 "+history.join(" · "):"")+(news.length?", 들은 안부 "+news.join(" · "):"")+(meetings.length?", 만난 주민 "+meetings.join(" · "):"")+", 주민 만남 "+Object.keys(a.links).length+f+", "+(m.idx+1)+" / "+m.opts.length+", 주민 목록 터치 또는 위아래 고르기"+story+marker+action;
 }
 if(m&&m.kind==="x8talk") return josa(m.name,"과","와")+" 이야기, 관계 "+relationOf(m.npc)+", "+m.opts[m.idx]+", "+(m.idx+1)+" / "+m.opts.length+", "+RESIDENT_CHOICE_NOTICE+", 항목 터치 또는 위아래 고르기, A 결정, B 돌아가기";
-if(m&&m.kind==="x8set") return "설정, "+String(m.opts[m.idx]||"").replace(/●/g,"").replace(/○/g,"")+(m.idx===1?", 크기 "+SET.mus+" / 4":m.idx===2?", 크기 "+SET.sfx+" / 4":m.idx===7?", 이미 본 대사를 B 길게 누르거나 자동으로 넘김":m.idx===8?", 켜면 박자 구슬을 가깝게 자동으로 쳐 줌, 직접 누르면 정박에 도전할 수 있음, 이 저장에만 적용":m.idx===9?", 켜 두면 열두 시간 넘게 쉬었다 이어 할 때 지난 이야기를 보여 줌":"")+", "+(m.idx+1)+" / "+m.opts.length+", 줄 터치 또는 위아래"+(m.idx>=10?", A 또는 같은 줄을 다시 눌러 선택":", 좌우 또는 같은 줄을 다시 눌러 바꾸기");
+if(m&&m.kind==="x8set"){
+const pg=SET_PAGES[m.tab],n=pg.ids.length;
+if(m.idx<0) return "설정, "+pg.name+" 쪽, "+(m.tab+1)+" / "+SET_PAGES.length+", 쪽 "+SET_PAGES.map(function(q){ return q.name; }).join(" "+"·"+" ")+", 쪽 탭 터치 또는 좌우로 쪽 바꾸기, 아래로 줄 고르기";
+const it=m.idx<n?setItem(pg.ids[m.idx]):null,k=it?it.i:12;
+return "설정, "+pg.name+", "+String(m.opts[m.idx]||"").replace(/●/g,"").replace(/○/g,"")+(k===1?", 크기 "+SET.mus+" / 4":k===2?", 크기 "+SET.sfx+" / 4":k===7?", 이미 본 대사를 B 길게 누르거나 자동으로 넘김":k===8?", 켜면 박자 구슬을 가깝게 자동으로 쳐 줌, 직접 누르면 정박에 도전할 수 있음, 이 저장에만 적용":k===9?", 켜 두면 열두 시간 넘게 쉬었다 이어 할 때 지난 이야기를 보여 줌":"")+", "+(m.idx+1)+" / "+m.opts.length+", 줄 터치 또는 위아래, 맨 위로 가면 쪽 바꾸기"+(k>=10?", A 또는 같은 줄을 다시 눌러 선택":", 좌우 또는 같은 줄을 다시 눌러 바꾸기");
+}
 if(m&&m.kind==="x8guard") return "엉긴 상자, "+m.opts[m.idx]+", "+(m.idx+1)+" / "+m.opts.length;
 if(m&&m.kind==="x8charm"){
 const{p,candidate,current,change,transfer}=charmComparison(m);
@@ -26372,6 +26431,18 @@ window.__RPG.openMap=openMap;
 window.__RPG.openBonds=openBonds;
 window.__RPG.openLook=openLook;
 window.__RPG.appearance=function(){return{look:X().look|0,orn:X().orn|0,lookName:lookNow().name,ornName:ornNow().name};};
+window.__RPG.settingsLayout=function(){return{ui:Object.assign({},SET_UI),pages:SET_PAGES.map(function(q){return{name:q.name,ids:q.ids.slice(),help:q.help};}),items:SET_ITEMS.map(function(q){return{id:q.id,label:q.label};})};};
+window.__RPG.settingRow=function(sel){
+const U=SET_UI,back=(sel==="back"||sel==="돌아가기");
+const it=back?null:setItem(sel);if(!it&&!back)return null;
+const loc=it?setLoc(it.id):{tab:(st.menu&&st.menu.kind==="x8set")?st.menu.tab:0,row:SET_PAGES[(st.menu&&st.menu.kind==="x8set")?st.menu.tab:0].ids.length};
+const text=it?allSetOpts()[it.i]:"돌아가기",parts=text.split("  "),y=U.rowTop+loc.row*U.rowStep;
+return {id:it?it.id:"back",label:parts[0],value:parts[1]||"",text:text,tab:loc.tab,row:loc.row,x:U.left,y:y,w:U.width,h:U.rowH,cx:U.left+U.width/2,cy:y+U.rowH/2};
+};
+window.__RPG.settingTab=function(t){ const U=SET_UI; return {tab:t,name:SET_PAGES[t].name,x:U.left+t*U.tabStep,y:U.tabTop,w:U.tabW,h:U.tabH,cx:U.left+t*U.tabStep+U.tabW/2,cy:U.tabTop+U.tabH/2}; };
+window.__RPG.settingsUI=function(){const m=st.menu;if(!(m&&m.kind==="x8set"))return{open:false};const pg=SET_PAGES[m.tab],n=pg.ids.length;return{open:true,tab:m.tab,tabName:pg.name,idx:m.idx,onTabs:m.idx===-1,id:m.idx<0?"tab":(m.idx<n?pg.ids[m.idx]:"back"),n:n,opts:m.opts.slice()};};
+window.__RPG.settingGo=function(sel){const m=st.menu;if(!(m&&m.kind==="x8set"))return false;if(sel&&typeof sel==="object"&&sel.tab!=null){m.tab=sel.tab;m.idx=-1;m.opts=setOpts(m.tab);return true;}const back=(sel==="back"||sel==="돌아가기");if(back){m.idx=SET_PAGES[m.tab].ids.length;return true;}const it=setItem(sel),loc=it&&setLoc(it.id);if(!loc)return false;m.tab=loc.tab;m.idx=loc.row;m.opts=setOpts(m.tab);return true;};
+window.__RPG.settingValue=function(sel){const it=setItem(sel);return it?allSetOpts()[it.i].split("  ").slice(1).join("  "):null;};
 window.__RPG.openSettings=openSettings;window.__RPG.openBackup=openBackupModal;window.__RPG.onIntroDone=function(){lastGoal="__force__";firstHintT=420;};window.__RPG.vib=vib;
 window.__RPG.settings=function(){return Object.assign({},SET);};
 Object.defineProperty(window,"__SBJ_SHAPES",{get:function(){return !!SET.shape;},configurable:true});
@@ -28021,7 +28092,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
 (function(){
   const NAV=window.__SBJ_NAV, RQ=window.__SBJ_REQ;
   if(!NAV||!window.__RPG) return;
-  const BUILD="v43", SW_NAME="saebyeokjong-pwa-v43";
+  const BUILD="v44", SW_NAME="saebyeokjong-pwa-v44";
 
   /* ---------- 길잡이: 목표 글(goalText)에서 말투와 갈 곳을 고른다 ----------
      goalText가 진행 깃발을 읽어 만든 글을 기준으로 삼으므로, 목표 글이 바뀌어도 오래된 안내가 남지 않는다.
