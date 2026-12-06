@@ -17353,9 +17353,16 @@ tR(-2,-34,36,5,"#6e4a2c");tR(-2,-34,36,1,"#a8784a");tR(-2,-30,36,1,"#3a2616");
 ctx.fillStyle="#7a2e32";ctx.beginPath();ctx.moveTo(-6,-33);ctx.lineTo(16,-46);ctx.lineTo(38,-33);ctx.closePath();ctx.fill();
 ctx.fillStyle="#b04a4a";ctx.beginPath();ctx.moveTo(-3,-34);ctx.lineTo(16,-45);ctx.lineTo(18,-44);ctx.lineTo(1,-34);ctx.closePath();ctx.fill();
 tR(15,-29,2,4,"#3a2616");
+const ang=(window.__SBJ_V68&&typeof window.__SBJ_V68.swing==="function")?window.__SBJ_V68.swing():0;
+ctx.save();
+ctx.translate(16,-27);
+if(ang)ctx.rotate(ang);
+ctx.translate(-16,27);
 const g=ctx.createLinearGradient(6,0,26,0);g.addColorStop(0,"#8a5a1e");g.addColorStop(0.35,"#f2c862");g.addColorStop(0.6,"#c99234");g.addColorStop(1,"#6e4416");
 ctx.fillStyle=g;ctx.beginPath();ctx.moveTo(11,-25);ctx.quadraticCurveTo(16,-28,21,-25);ctx.lineTo(23,-9);ctx.quadraticCurveTo(26,-6,26,-4);ctx.lineTo(6,-4);ctx.quadraticCurveTo(6,-6,9,-9);ctx.closePath();ctx.fill();
 tR(6,-5,20,2,"#5e3a14");tR(12,-22,2,10,"rgba(255,240,190,0.55)");tR(15,-3,2,3,"#4a2e10");
+if(window.__SBJ_V68&&typeof window.__SBJ_V68.sparkle==="function")window.__SBJ_V68.sparkle(ctx);
+ctx.restore();
 ctx.fillStyle="rgba(24,16,8,0.30)";ctx.beginPath();ctx.ellipse(16,12,15,3,0,0,Math.PI*2);ctx.fill();
 }
 function drawPassEchoStone(cleared){
@@ -28280,7 +28287,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
 (function(){
   const NAV=window.__SBJ_NAV, RQ=window.__SBJ_REQ;
   if(!NAV||!window.__RPG) return;
-  const BUILD="v67", SW_NAME="saebyeokjong-pwa-v67";
+  const BUILD="v68", SW_NAME="saebyeokjong-pwa-v68";
 
   /* ---------- 길잡이: 목표 글(goalText)에서 말투와 갈 곳을 고른다 ----------
      goalText가 진행 깃발을 읽어 만든 글을 기준으로 삼으므로, 목표 글이 바뀌어도 오래된 안내가 남지 않는다.
@@ -34436,6 +34443,103 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   };
 })();
 /* ===== v67 END ===== */
+/* ===== v68 START: 종각의 작은 종이 울린다 (tools/v68/v68_section.js → inject_v68.py) ===== */
+(function(){
+  "use strict";
+
+  const RING_MS=2800;
+  let rungAt=-1e9, rings=0;
+
+  function now(){ return (typeof performance!=="undefined"?performance.now():Date.now()); }
+  function age(){ return now()-rungAt; }
+  function active(){ return age()>=0&&age()<RING_MS; }
+
+  function ring(){
+    rungAt=now();
+    rings++;
+    try{
+      if(audio&&audio.sfx&&typeof audio.sfx.bell==="function") audio.sfx.bell();
+      else if(audio&&audio.sfx&&audio.sfx.ok) audio.sfx.ok();
+    }catch(e){}
+  }
+
+  function swing(at){
+    const t=at==null?now():at;
+    const a=t-rungAt;
+    let ang=0;
+    if(a>=0&&a<RING_MS){
+      const k=1-a/RING_MS;
+      ang+=Math.sin(a/38)*0.32*k;
+    }
+    if(st&&(st.mapId==="town"||st.mapId==="shrine")){
+      ang+=Math.sin(t/640)*0.045;
+    }
+    return ang;
+  }
+
+  function sparkle(c){
+    if(!active()||!c) return;
+    const k=1-age()/RING_MS;
+    if(k<0.28) return;
+    c.save();
+    c.globalAlpha=Math.min(1,k*1.25);
+    c.fillStyle="#fff6c8";
+    c.fillRect(22,-20,2,2);
+    c.fillRect(6,-8,2,2);
+    c.fillStyle="#ffe56a";
+    c.fillRect(18,-6,2,2);
+    c.restore();
+  }
+
+  if(typeof doSave==="function"){
+    const _ds=doSave;
+    doSave=function(){
+      const shrine=st&&st.mapId==="shrine";
+      const r=_ds.apply(this,arguments);
+      if(shrine){
+        try{
+          const lines=(st.dialog&&st.dialog.lines)||[];
+          if(lines.some(function(s){ return String(s).indexOf("맡겼다")>=0; })) ring();
+        }catch(e){}
+      }
+      return r;
+    };
+  }
+
+  if(typeof blit32==="function"){
+    const _bl=blit32;
+    blit32=function(name,dx,dy,dw,dh){
+      if(name==="bell_in"){
+        const ang=swing();
+        if(ang){
+          const c=typeof ctx!=="undefined"?ctx:null;
+          if(c){
+            c.save();
+            c.translate(dx+16,dy+6);
+            c.rotate(ang);
+            const r=_bl.call(this,name,-16,-6,dw,dh);
+            if(active()) sparkle(c);
+            c.restore();
+            return r;
+          }
+        }
+      }
+      return _bl.apply(this,arguments);
+    };
+  }
+
+  window.__SBJ_V68={
+    ring:ring,
+    swing:swing,
+    sparkle:sparkle,
+    active:active,
+    age:age,
+    ms:RING_MS,
+    rings:function(){ return rings; },
+    prime:function(ms){ rungAt=now()-(ms||60); if(rings===0) rings=1; }
+  };
+})();
+/* ===== v68 END ===== */
 
 })();
 })();
