@@ -28287,7 +28287,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
 (function(){
   const NAV=window.__SBJ_NAV, RQ=window.__SBJ_REQ;
   if(!NAV||!window.__RPG) return;
-  const BUILD="v68", SW_NAME="saebyeokjong-pwa-v68";
+  const BUILD="v69", SW_NAME="saebyeokjong-pwa-v69";
 
   /* ---------- 길잡이: 목표 글(goalText)에서 말투와 갈 곳을 고른다 ----------
      goalText가 진행 깃발을 읽어 만든 글을 기준으로 삼으므로, 목표 글이 바뀌어도 오래된 안내가 남지 않는다.
@@ -34540,6 +34540,69 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   };
 })();
 /* ===== v68 END ===== */
+/* ===== v69 START: 짧은 방 둘레는 거울 대신 어두운 빈 칸과 부드러운 가장자리 그늘 (tools/v69/v69_section.js → inject_v69.py) ===== */
+(function(){
+  if(typeof window.__x49margin!=="function") return;
+  /* v49·v50은 화면보다 짧은 방(실내·굴·성)의 빈 칸을 방 바닥 그림의 거울 복사로 채웠다. 닫집 아래·벽 아래에 벽과 바닥이
+     어둡게 되풀이되어 보였다(v68_shrine_save 검토). v69는 방 바깥을 한 색의 어두운 빈 칸으로 덮고, 방 가장자리 안쪽에
+     부드러운 그늘만 얹는다. 사람·소품·불빛·안개는 이 뒤에 그려지므로 그대로다. 카메라는 그대로(방이 가운데).
+     window.__SBJ_V69_MIRROR=true 를 켜면 예전 거울(v50)을 그린다 — 옛 시험과 mapscan 거울 검사의 비교용. */
+  const _prev=window.__x49margin;
+  const SHORT_TYP={interior:1,cave:1,castle:1};
+  const VOID="rgb(12,8,20)", VIG=40;           // 빈 칸 색, 가장자리 그늘 폭(화면 픽셀, 방 안쪽)
+  const STATS={draws:0,last:null};
+  window.__x49margin=function(m,rec,cx,cy,TW,S,VW,VH,gx,gy,imgScale){
+    if(window.__SBJ_V69_MIRROR) return _prev.apply(this,arguments);
+    if(window.__SBJ_NOROOMFILL||!m||!SHORT_TYP[m.typ]) return;
+    let b; if(m.typ==="interior"&&typeof interiorBounds==="function") b=interiorBounds(m); else b={x0:0,y0:0,x1:m.w,y1:m.h};
+    const rx=Math.round(b.x0*TW-cx), ry=Math.round(b.y0*TW-cy), rw=Math.round((b.x1-b.x0)*TW), rh=Math.round((b.y1-b.y0)*TW);
+    const L=rx>0, R=rx+rw<VW, T=ry>0, B=ry+rh<VH;
+    if(!(L||R||T||B)) return;
+    ctx.save(); ctx.fillStyle=VOID;
+    const x0=Math.max(0,rx), x1=Math.min(VW,rx+rw), y0=Math.max(0,ry), y1=Math.min(VH,ry+rh);
+    if(T) ctx.fillRect(0,0,VW,ry);
+    if(B) ctx.fillRect(0,ry+rh,VW,VH-(ry+rh));
+    if(L) ctx.fillRect(0,y0,rx,y1-y0);
+    if(R) ctx.fillRect(rx+rw,y0,VW-(rx+rw),y1-y0);
+    // 방 가장자리 안쪽의 부드러운 그늘(빈 칸이 닿은 쪽만)
+    const v=Math.min(VIG,Math.floor(rh/3),Math.floor(rw/3));
+    function fade(x,y,w,h,ax,ay,bx,by){ if(w<=0||h<=0) return; const g=ctx.createLinearGradient(ax,ay,bx,by); g.addColorStop(0,"rgba(12,8,20,0.55)"); g.addColorStop(1,"rgba(12,8,20,0)"); ctx.fillStyle=g; ctx.fillRect(x,y,w,h); }
+    if(T) fade(x0,ry,x1-x0,v,0,ry,0,ry+v);
+    if(B) fade(x0,ry+rh-v,x1-x0,v,0,ry+rh,0,ry+rh-v);
+    if(L) fade(rx,y0,v,y1-y0,rx,0,rx+v,0);
+    if(R) fade(rx+rw-v,y0,v,y1-y0,rx+rw,0,rx+rw-v,0);
+    ctx.restore();
+    STATS.draws++; STATS.last={id:st.mapId,typ:m.typ,rx:rx,ry:ry,rw:rw,rh:rh,VW:VW,VH:VH,L:L,R:R,T:T,B:B};
+  };
+
+  /* 거울 검사: 마지막으로 그린 방 둘레 칸(빈 칸)을 화면에서 읽는다.
+     평평해야 하고(휘도 편차 작음) 방 안쪽의 거울 복사와 닮지 않아야 한다. 값이 크면 거울이 남은 것이다. */
+  function lum(d,i){ return 0.2126*d[i]+0.7152*d[i+1]+0.0722*d[i+2]; }
+  // 기울기 지도: axis "x"면 가로 이웃과의 휘도 차, "y"면 세로 이웃과의 차. 부드러운 불빛 번짐은 기울기가 거의 없다.
+  function grad(im,axis){ const w=im.width,h=im.height,d=im.data,o=new Float32Array(w*h); for(let y=0;y<h;y++) for(let x=0;x<w;x++){ const i=(y*w+x)*4; const j=axis==="x"?(x+1<w?i+4:i):(y+1<h?i+w*4:i); o[y*w+x]=lum(d,j)-lum(d,i); } return o; }
+  function stat(im,axis){ if(!im) return null; const g=grad(im,axis), d=im.data; let n=g.length,hi=0,s=0,mx=0; for(let k=0;k<n;k++){ if(Math.abs(g[k])>2.5) hi++; const l=lum(d,k*4); s+=l; if(l>mx) mx=l; } return {mean:s/n,max:mx,edge:hi/n}; }
+  function corr(ga,gb){ if(!ga||!gb||ga.length!==gb.length) return 0; const n=ga.length; let sa=0,sb=0,saa=0,sbb=0,sab=0; for(let i=0;i<n;i++){ const x=ga[i],y=gb[i]; sa+=x; sb+=y; saa+=x*x; sbb+=y*y; sab+=x*y; } const va=saa/n-(sa/n)*(sa/n), vb=sbb/n-(sb/n)*(sb/n); if(va<4||vb<4) return 0; return (sab/n-(sa/n)*(sb/n))/Math.sqrt(va*vb); }
+  function edgeReport(){
+    const g=STATS.last; if(!g) return {none:true};
+    const cv=ctx.canvas, sx=cv.width/g.VW, sy=cv.height/g.VH, out={id:g.id,sides:{}};
+    function read(x,y,w,h){ x=Math.max(0,Math.round(x*sx)); y=Math.max(0,Math.round(y*sy)); w=Math.round(w*sx); h=Math.round(h*sy); if(w<=0||h<=0) return null; return ctx.getImageData(x,y,Math.min(w,cv.width-x),Math.min(h,cv.height-y)); }
+    function side(m,r,flip,axis){ const s=stat(m,axis); if(!s) return null; s.corr=corr(grad(m,axis),grad(flip(r),axis)); return s; }
+    const xa=Math.max(0,g.rx)+VIG, xw=Math.min(g.VW,g.rx+g.rw)-xa-VIG;
+    if(g.B&&xw>8){ const h=Math.min(g.VH-(g.ry+g.rh),g.rh-VIG,64); if(h>=8) out.sides.bottom=side(read(xa,g.ry+g.rh,xw,h),read(xa,g.ry+g.rh-h,xw,h),mirrorV,"x"); }
+    if(g.T&&xw>8){ const h=Math.min(g.ry,g.rh-VIG,64); if(h>=8) out.sides.top=side(read(xa,g.ry-h,xw,h),read(xa,g.ry,xw,h),mirrorV,"x"); }
+    const ya=Math.max(0,g.ry)+VIG, yh=Math.min(g.VH,g.ry+g.rh)-ya-VIG;
+    if(g.R&&yh>8){ const w=Math.min(g.VW-(g.rx+g.rw),g.rw-VIG,64); if(w>=8) out.sides.right=side(read(g.rx+g.rw,ya,w,yh),read(g.rx+g.rw-w,ya,w,yh),mirrorH,"y"); }
+    if(g.L&&yh>8){ const w=Math.min(g.rx,g.rw-VIG,64); if(w>=8) out.sides.left=side(read(g.rx-w,ya,w,yh),read(g.rx,ya,w,yh),mirrorH,"y"); }
+    return out;
+  }
+  function mirrorV(im){ if(!im) return null; const w=im.width,h=im.height,o=new ImageData(w,h); for(let y=0;y<h;y++) for(let x=0;x<w;x++){ const a=((h-1-y)*w+x)*4,b=(y*w+x)*4; for(let k=0;k<4;k++) o.data[b+k]=im.data[a+k]; } return o; }
+  function mirrorH(im){ if(!im) return null; const w=im.width,h=im.height,o=new ImageData(w,h); for(let y=0;y<h;y++) for(let x=0;x<w;x++){ const a=(y*w+(w-1-x))*4,b=(y*w+x)*4; for(let k=0;k<4;k++) o.data[b+k]=im.data[a+k]; } return o; }
+  // 판정: 한 변이라도 윤곽(이웃 휘도 차 >2.5)이 2%를 넘거나, 방 안쪽 거울 조각과 윤곽이 닮거나(>0.55), 너무 밝으면 거울이 남은 것
+  function mirrored(rep){ const bad=[]; if(!rep||rep.none) return bad; for(const k in rep.sides){ const s=rep.sides[k]; if(s&&(s.edge>0.02||s.corr>0.55||s.mean>70)) bad.push(k); } return bad; }
+
+  window.__SBJ_V69={stats:STATS,VOID:VOID,VIG:VIG,edgeReport:edgeReport,mirrored:mirrored};
+})();
+/* ===== v69 END ===== */
 
 })();
 })();
