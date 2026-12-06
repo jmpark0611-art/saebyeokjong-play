@@ -161,10 +161,10 @@ canvas#g{display:block;width:384px;height:576px;background:#0a0c18;image-renderi
 /* ===== BOOT START: 그림·글꼴 파일을 모두 받은 뒤 게임을 시작한다. tools/assets.py가 목록을 갱신한다. ===== */
 /* ===== ASSETS START ===== */
 const SBJ_ASSET_LIST=[
-["font_galmuri11","fonts/Galmuri11.woff2",19024,"1f09ad8ded"],
-["font_galmuri11bold","fonts/Galmuri11Bold.woff2",16864,"72a11adb27"],
-["font_galmuri14","fonts/Galmuri14.woff2",22092,"c1e1850d05"],
-["font_galmuri9","fonts/Galmuri9.woff2",17996,"8d365b2bd4"],
+["font_galmuri11","fonts/Galmuri11.woff2",20388,"97996aac59"],
+["font_galmuri11bold","fonts/Galmuri11Bold.woff2",18264,"125019b55b"],
+["font_galmuri14","fonts/Galmuri14.woff2",23824,"69693f99b0"],
+["font_galmuri9","fonts/Galmuri9.woff2",19408,"acf1c8a1c2"],
 ["ascent_ground","img/ascent_ground.webp",44078,"4521c840e5"],
 ["ascent_over","img/ascent_over.webp",4708,"faafb95316"],
 ["bellyard_ground","img/bellyard_ground.webp",191640,"d8fb0b0563"],
@@ -26457,7 +26457,7 @@ updateVerticalMenu(m,n);
 if(m.tab===3&&tapped("a")){
 const e=collection()[m.idx];
 if(e&&e.song){try{audio.gesture();audio.setSong(e.song);}catch(err){}sfx("menu");sr();return;}
-if(e&&e.room){const hub=e.room==="recap"?window.__SBJ_RECAP:(e.room==="dex"||e.room==="stamp")?window.__SBJ_DEX:e.room==="journ"?window.__SBJ_JOURNEY:e.room==="errand"?window.__SBJ_ERRAND:window.__SBJ_MUSIC;if(hub&&hub.openEntry(e.room,m))return;sr();return;}
+if(e&&e.room){const hub=e.room==="recap"?window.__SBJ_RECAP:(e.room==="dex"||e.room==="stamp")?window.__SBJ_DEX:e.room==="journ"?window.__SBJ_JOURNEY:e.room==="errand"?window.__SBJ_ERRAND:e.room==="hand"?window.__SBJ_HAND:window.__SBJ_MUSIC;if(hub&&hub.openEntry(e.room,m))return;sr();return;}
 sfx("cancel");if(m.onClose)m.onClose();else backToRoot("수첩");return;
 }
 if(tapped("b")||tapped("a")||tapped("start")){
@@ -28235,7 +28235,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
 (function(){
   const NAV=window.__SBJ_NAV, RQ=window.__SBJ_REQ;
   if(!NAV||!window.__RPG) return;
-  const BUILD="v58", SW_NAME="saebyeokjong-pwa-v58";
+  const BUILD="v59", SW_NAME="saebyeokjong-pwa-v59";
 
   /* ---------- 길잡이: 목표 글(goalText)에서 말투와 갈 곳을 고른다 ----------
      goalText가 진행 깃발을 읽어 만든 글을 기준으로 삼으므로, 목표 글이 바뀌어도 오래된 안내가 남지 않는다.
@@ -32700,6 +32700,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     const list=rows();
     win(6,6,180,276);
     text("여정 기록",22,10,C.gold,11,"left","title");
+    try{ if(window.__SBJ_ERRAND&&window.__SBJ_ERRAND.hand()) text("마을의 손",176,13,C.gold,8,"right"); }catch(e){}   // v59: 심부름 여섯을 마치면 칭호
     rr(16,32,160,1,LINE);
     for(let i=0;i<list.length;i++){
       const y=ROW_TOP+i*ROW_H, r=list[i];
@@ -32712,7 +32713,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   }
   function sr(m){
     const list=rows();
-    return "여정 기록, "+list.map(function(r){ return r.lab+" "+r.val; }).join(", ")+", 돌아가려면 비.";
+    const hand=(window.__SBJ_ERRAND&&window.__SBJ_ERRAND.hand())?"마을의 손, ":""; return "여정 기록, "+hand+list.map(function(r){ return r.lab+" "+r.val; }).join(", ")+", 돌아가려면 비.";
   }
 
   const _um=updateMenu;
@@ -32826,9 +32827,16 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   /* ---- 저장 ---- */
   function blank(){ return {}; }
   function clean(raw){
-    const o={}; if(!raw||typeof raw!=="object"||Array.isArray(raw)) return o;
+    const o={}; if(!raw||typeof raw!=="object"||Array.isArray(raw)) raw={};
     ERR.forEach(function(e){ const v=Math.floor(Number(raw[e.id])); if(Number.isFinite(v)&&v>=1) o[e.id]=Math.min(3,v); });
+    // v59: 여섯을 모두 마치면 칭호 「마을의 손」(hand=1). 옛 저장에 열쇠가 없어도 여섯이 이미 마쳐져 있으면 조용히 채운다.
+    if(raw.hand===1||raw.hand===true||ERR.every(function(e){ return (o[e.id]|0)>=3; })) o.hand=1;
     return o;
+  }
+  function hasHand(){ return rec().hand===1; }
+  function awardHand(){
+    if(count()!==ERR.length||hasHand()) return false;
+    rec().hand=1; return true;
   }
   st.err=blank();
   const rec=function(){ if(!st.err) st.err=blank(); return st.err; };
@@ -32858,8 +32866,13 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   function finish(e){
     setStage(e,3);
     const got=giveReward(e);
+    const newly=awardHand();
     beep("charm");
-    startDialog(e.done.concat([got+" (마을 심부름 "+count()+" / "+ERR.length+")"]),function(){ persist(); say(); });
+    startDialog(e.done.concat([got+" (마을 심부름 "+count()+" / "+ERR.length+")"]),function(){
+      persist();
+      if(newly) toast("마을 심부름을 모두 마쳤다 · 마을의 손",200);
+      say();
+    });
   }
   function bagHas(id){ return ((st.bag&&st.bag[id])|0)>0; }
 
@@ -33059,8 +33072,9 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     win(6,6,180,276);
     text("마을 심부름",22,10,C.gold,11,"left","title");
     const pg=pageOf(m.idx), np=pages();
-    text(count()+" / "+ERR.length,176,np>1?8:13,C.dim,8,"right");
-    if(np>1) text("◀ "+(pg+1)+" / "+np+"쪽 ▶",176,20,C.dim,8,"right");
+    const cnt=count()+" / "+ERR.length;
+    text(cnt,184,13,C.dim,8,"right");   // v59: 쪽 표시를 제목 줄에 두어 4/6·첫째 줄 강조와 겹치지 않게
+    if(np>1) text("◀ "+(pg+1)+" / "+np+"쪽 ▶",184-mpx(cnt,8)-6,13,C.dim,8,"right");
     rr(16,32,160,1,LINE);
     for(let i=pg*PER;i<Math.min(ERR.length,pg*PER+PER);i++){
       const e=ERR[i];
@@ -33075,7 +33089,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     rr(12,DET_Y-4,168,1,LINE);
     const e=ERR[m.idx], lines=[]; detail(e).forEach(function(l){ wrap(l,156,8).forEach(function(w){ lines.push(w); }); });
     lines.slice(0,7).forEach(function(l,i){ text(l,18,DET_Y+i*11,i===0?C.dim:C.tx,8); });
-    text(np>1?"↑↓ 고르기 · ←→ 쪽 · B 돌아가기":"↑↓ 고르기 · B 돌아가기",18,265,C.dim,8);
+    text(np>1?"↑↓ 고르기 · ◀▶ 쪽 · B 돌아가기":"↑↓ 고르기 · B 돌아가기",18,265,C.dim,8);
   }
   function srText(m){
     const e=ERR[m.idx];
@@ -33127,6 +33141,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   window.__SBJ_ERRAND={
     list:ERR, ids:ERR.map(function(e){ return e.id; }), stage:function(id){ return stage(BY[id]); }, count:count,
     rec:function(){ return JSON.parse(JSON.stringify(clean(st.err))); }, clean:clean,
+    hand:hasHand, awardHand:awardHand, title:function(){ return hasHand()?"마을의 손":""; },
     open:open, openEntry:function(which,prev){ if(which==="errand") return open(prev||null); return false; },
     startTiny:function(id){ startTiny(BY[id]); },
     lines:function(){ const o=[]; ERR.forEach(function(e){ ["idle","offer","wait","found","retry","fail","done","thanks"].forEach(function(k){ if(e[k]) o.push.apply(o,e[k]); }); }); return o; },
@@ -33181,6 +33196,77 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   ]);
 })();
 /* ===== v58 END ===== */
+/* ===== v59 START: 마을의 손 · 글꼴 빠진 기호 고침 (tools/v59/v59_section.js → inject_v59.py) ===== */
+(function(){
+  if(!window.__RPG||!window.__SBJ_ERRAND||typeof updateMenu!=="function"||typeof drawMenu!=="function"||typeof accessibleMenuStatus!=="function") return;
+  /* 마을 심부름 여섯을 모두 마치면 수첩에 짧은 기록 「마을의 손」이 열린다. 여정 기록 제목 줄에도 같은 칭호가 보인다.
+     진행은 칸마다 st.err.hand(v57 clean이 지킴). 옛 저장에 열쇠가 없어도 여섯이 이미 마쳐져 있으면 조용히 채우고, 알림은 여섯 번째를 마치는 순간에만 띄운다. */
+  const C={tx:"#f4efe0",dim:"#b8c0d4",gold:"#e8c86a"};
+  const LINE="rgba(201,165,90,0.35)";
+  const TITLE="마을의 손";
+  const BODY=["길가의 작은 일을 여섯 번 들어준 손.","마을은 그 온기를 잊지 않고,","수첩 한 줄에 이름을 남겼다."];
+  const KIND="x59hand";
+  const say=function(){ try{ if(typeof syncAccessibleStatus==="function") syncAccessibleStatus(); }catch(e){} };
+  const beep=function(k){ try{ (audio.sfx[k]||audio.sfx.menu)(); }catch(e){} };
+  function earned(){ return !!(window.__SBJ_ERRAND&&window.__SBJ_ERRAND.hand&&window.__SBJ_ERRAND.hand()); }
+  function open(prev){
+    if(!earned()) return false;
+    st.mode="menu";
+    st.menu={kind:KIND,idx:0,prev:prev||null,opts:[TITLE]};
+    beep("menu"); say(); return true;
+  }
+  function leave(m){ const prev=m.prev; st.menu=prev||null; st.mode=prev?"menu":"play"; beep("cancel"); say(); }
+  function drawView(){
+    win(6,6,180,276);
+    text(TITLE,22,10,C.gold,11,"left","title");
+    rr(16,32,160,1,LINE);
+    BODY.forEach(function(l,i){ text(l,18,48+i*16,C.tx,9); });
+    text("여정 기록에도 같은 이름이 적힌다.",18,120,C.dim,8);
+    text("B · 돌아가기",18,265,C.dim,8);
+  }
+  const _um=updateMenu;
+  updateMenu=function(){
+    const m=st.menu;
+    if(m&&m.kind===KIND){
+      if(tapped("b")||tapped("start")||tapped("a")) leave(m);
+      if(typeof clearJust==="function") clearJust();
+      return;
+    }
+    return _um.apply(this,arguments);
+  };
+  const _dm=drawMenu;
+  drawMenu=function(){ const m=st.menu; if(m&&m.kind===KIND){ drawView(); return; } return _dm.apply(this,arguments); };
+  const _ams=accessibleMenuStatus;
+  accessibleMenuStatus=function(){ const m=st.menu; if(m&&m.kind===KIND) return TITLE+", "+BODY.join(" ")+", 돌아가려면 비."; return _ams.apply(this,arguments); };
+  (function wire(){
+    const cv=window.__RPG.canvas; if(!cv||cv.__v59Tap) return; cv.__v59Tap=true;
+    function toLogic(e){ const r=cv.getBoundingClientRect(); return {x:(e.clientX-r.left)*W/Math.max(1,r.width),y:(e.clientY-r.top)*H/Math.max(1,r.height)}; }
+    cv.addEventListener("pointerdown",function(e){
+      const m=st.menu; if(!m||m.kind!==KIND) return;
+      const to=toLogic(e); if(to.y>=262) leave(m);
+    });
+  })();
+
+  if(window.__SBJ_DEX&&typeof window.__SBJ_DEX.book==="function"){
+    const D=window.__SBJ_DEX;
+    const _book=D.book;
+    D.book=function(){
+      const a=_book.apply(this,arguments);
+      if(earned()) a.push({k:"손",name:TITLE,got:true,room:"hand",right:"",head:TITLE,lines:BODY.slice()});
+      return a;
+    };
+    const _oe=D.openEntry;
+    D.openEntry=function(which,prev){ if(which==="hand") return open(prev||null); return _oe.apply(this,arguments); };
+  }
+
+  window.__SBJ_HAND={
+    title:TITLE, lines:BODY.slice(), open:open,
+    openEntry:function(which,prev){ if(which==="hand") return open(prev||null); return false; },
+    earned:earned,
+    state:function(){ const m=st.menu; return m&&m.kind===KIND?{open:true,prev:!!m.prev}:{open:false}; }
+  };
+})();
+/* ===== v59 END ===== */
 
 })();
 })();
