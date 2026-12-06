@@ -4771,7 +4771,7 @@ function drawLaneRhy(guideNotes=RHY.notes){
     textFn:function(s,x,y,col,sz,al){ text(s, x/2, y/2, col, sz, al||"left"); }
   });
   ctx.restore();
-  if(breath) drawBattleBadge(breath,96,LANE.y+3,"#c0e8ff");
+  if(breath) drawBattleBadge(breath,96,LANE.y+4,"#c0e8ff");   // v40: 머리줄 칸은 +4~+15px
   if(st.battle?.phase==="command"&&!st.battle.sub){
     const warning=enemyRhythmWarning(battleAliveE()[0]);
     if(warning) text(warning,LANE.x+6+(window.__LANE_TAG?window.__LANE_TAG.w+8:0),LANE.y+3,"#ffe9a8",9);   // 도움 켬 태그가 있으면 그 옆으로 비킨다
@@ -6212,7 +6212,7 @@ window.__drawLanternLane = function(ctx, opt){
   trackG.addColorStop(0.55, enemyTurn?"rgba(160,80,255,0.10)":"rgba(255,190,70,0.16)");
   trackG.addColorStop(1, enemyTurn?"rgba(180,100,255,0.28)":"rgba(255,220,120,0.32)");
   ctx.fillStyle=trackG;
-  const grooveH=Math.max(8, Math.floor(L.h*0.28));
+  const grooveH=Math.max(8, Math.floor(L.h*0.28)-4);   // v40: 머리줄 쪽 빛띠를 2px 줄여 머리줄 글과 거리를 둔다
   ctx.fillRect(L.x+8, mid-grooveH/2, (lx-L.x-16), grooveH);
   ctx.restore();
 
@@ -6566,8 +6566,8 @@ window.__drawLanternLane = function(ctx, opt){
     const tagShift=assistOn?assistTagW+20:0;
     const headerLabMax=(cueTextW?((nowX/2-cueTextW-8)-(L.x+12)/2):((L.w-24)/2-34))-tagShift/2;
     if(assistOn){
-      textFn(assistTag, L.x+12, L.y+4, "#9fe0d0", 9, "left");   // 글 한 줄(9px)을 길 머리줄 틈(테두리 안쪽~트랙 위)에서 1px 위로 올려 위·아래 2px씩 비움
-      window.__LANE_TAG={x:(L.x+12)/2,y:(L.y+4)/2,w:assistTagW/2,h:9,label:assistTag,lane:{x:L.x/2,y:L.y/2,w:L.w/2,h:L.h/2}};
+      textFn(assistTag, L.x+12, L.y+6, "#9fe0d0", 9, "left");   // v40: 머리줄 글은 모두 같은 기준선(길 위에서 +3px): 테두리·트랙과 2px 이상
+      window.__LANE_TAG={x:(L.x+12)/2,y:(L.y+6)/2,w:assistTagW/2,h:9,label:assistTag,lane:{x:L.x/2,y:L.y/2,w:L.w/2,h:L.h/2}};
     } else window.__LANE_TAG=null;
     if(headJudge){
       let lab=popOn?pop.s:rhyJudgeLabel(lastJudge,opt.lastJudgeDetail,true);
@@ -6578,9 +6578,9 @@ window.__drawLanternLane = function(ctx, opt){
       const col=popOn?(pop.col||"#ffe0a0"):lastJudge==="perfect"?"#ffe56a":lastJudge==="good"||lastJudge==="rest"?"#b8e8ff":"#f0a0a8";
       const ico=shapesOn&&!popOn?18:0;
       const w=Math.ceil(mp(lab))*2+12+ico;
-      ctx.fillStyle="#141120"; ctx.fillRect(L.x+6+tagShift,L.y+3,w,22);
-      ctx.fillStyle=col; ctx.fillRect(L.x+6+tagShift,L.y+24,w,2);
-      if(ico) judgeIcon(lastJudge,L.x+19+tagShift,L.y+14,col);
+      ctx.fillStyle="#141120"; ctx.fillRect(L.x+6+tagShift,L.y+8,w,22);   // v40: 칸은 길 위에서 +4~+15px(테두리·트랙에서 2px 이상)
+      ctx.fillStyle=col; ctx.fillRect(L.x+6+tagShift,L.y+28,w,2);
+      if(ico) judgeIcon(lastJudge,L.x+19+tagShift,L.y+19,col);
       textFn(lab, L.x+12+tagShift+ico, L.y+6, col, 9, "left");
     } else if(beating||release){
       let lab=laneLab||(enemyTurn?"A 받아치기":"A 두드리기");
@@ -6591,22 +6591,22 @@ window.__drawLanternLane = function(ctx, opt){
       textFn(lab, L.x+12+tagShift, L.y+6, enemyTurn?"#d8b0ff":"#ffe9a8", 9, "left");
     }
     const scoreLow=release||combo>=2||headJudge;   // 머리줄에 판정 글자가 있으면 구절 점수는 아랫줄로 내려 겹치지 않게 한다
-    if(opt.score) textFn(opt.score,L.x+12+(scoreLow?0:tagShift),L.y+(scoreLow?46:6),"#ffe9a8",9,"left");
+    if(opt.score) textFn(opt.score,L.x+12+(scoreLow?0:tagShift),L.y+(scoreLow?L.h-30:6),"#ffe9a8",9,"left");
     if(cue){
-      const cy=L.y+(replyCue?46:6);
+      const cy=L.y+(replyCue?L.h-30:6);
       const cw=Math.ceil(window.__RPG.measurePx(cue,9))*2+10;
-      if(cw>4){ ctx.fillStyle="#141120"; ctx.fillRect(nowX-cw, cy-2, cw, 22); }
+      if(cw>4){ ctx.fillStyle="#141120"; ctx.fillRect(nowX-cw, replyCue?cy+1:cy+2, cw, replyCue?20:22); }
       textFn(cue,nowX,cy,"#ffe98a",9,"right");
     }
     if(combo>=2){
       const cx=replyCue?L.x+12:(opt.comboX??lx-16);
-      let cy=cue||next?.replyProgress?L.y+46:(opt.comboY??L.y+6);
+      let cy=cue||next?.replyProgress?L.y+L.h-30:(opt.comboY??L.y+6);
       const al=replyCue?"left":opt.comboAlign||"right";
       // 머리줄 왼쪽 안내와 「연속」이 닿으면 아래 줄로 내린다
       if(!replyCue&&cy===L.y+6&&(laneLab||window.__LANE_WARN)){
         const labW=Math.ceil(window.__RPG.measurePx(laneLab||window.__LANE_WARN,9))*2;
         const combW=Math.ceil(window.__RPG.measurePx("연속 "+combo,11))*2;
-        if(L.x+12+tagShift+labW+6>cx-combW) cy=laneLab?L.y+46:-1;   // 명령 차례 머리줄 안내와 닿으면: 길 아랫줄은 「다음」 칸이 쓰므로 묵은 연속 표시는 접어 둔다(읽어 주는 글에는 그대로 있음)
+        if(L.x+12+tagShift+labW+12>cx-combW) cy=laneLab?L.y+L.h-30:-1;   // 명령 차례 머리줄 안내와 닿으면: 길 아랫줄은 「다음」 칸이 쓰므로 묵은 연속 표시는 접어 둔다(읽어 주는 글에는 그대로 있음)
       }
       if(cy>=0) textFn("연속 "+combo,cx,cy,"#ffe56a",11,al);
     }
@@ -6675,7 +6675,7 @@ window.__galmuriBlit=function(ctx,s,x,y,col,sz,al){
 
 /* ===== Ch1 v4: compact dialogue/menus + lantern-path rhythm lane ===== */
 (function(){
-  if(typeof LANE!=="undefined" && LANE){ LANE.y=218; LANE.h=38; }
+  if(typeof LANE!=="undefined" && LANE){ LANE.y=218; LANE.h=42; }
 
   drawMenu=function(){
     const m=st.menu;
@@ -6795,7 +6795,7 @@ window.__galmuriBlit=function(ctx,s,x,y,col,sz,al){
 /* ===== Ch1 v5: wrap, battle HUD layout, lower-panel fill ===== */
 (function(){
   // lane sits at the bottom of the 288-tall screen (visual only; judgeX unchanged)
-  if(typeof LANE!=="undefined" && LANE){ LANE.y=246; LANE.h=38; }
+  if(typeof LANE!=="undefined" && LANE){ LANE.y=246; LANE.h=42; }   // v40: 길 높이 38→42(머리줄 아래 틈 확보)
 
   function measurePx(s){
     if(typeof _sctx!=="undefined" && _sctx){
@@ -6949,9 +6949,9 @@ window.__galmuriBlit=function(ctx,s,x,y,col,sz,al){
     const party=st.party||[];
     const nP=Math.max(1, party.length);
     const rowH=18, lineH=16;
-    const statusH=Math.max(38, 8+nP*rowH+4);
+    const statusH=Math.max(38, 8+nP*rowH+1);   // v40: 마지막 줄 막대 아래 여백 4→1(길을 4px 키운 만큼 돌려받음)
     const boxX=4, boxW=184;
-    const bottomPad=4;
+    const bottomPad=3;
     const laneH=(typeof LANE!=="undefined" && LANE && LANE.h)?LANE.h:28;
     const maxLaneY=H-bottomPad-laneH;
     const cmdsRaw=(b.phase==="command" && !b.sub)
@@ -14331,12 +14331,12 @@ function trackedSideStory(){
           items.map(function(o,i){ return (i===0?"다음 · ":"")+(o.nm?o.nm+" ":"")+o.it; }).join("  /  "),
           items.map(function(o,i){ return (i===0?"다음 · ":"")+o.it; }).join(" / "),
           "다음 · "+items[0].it, items[0].it];
-        let lab=opts.find(function(s){ return mp(s)<=room; }), ly=LANE.y+2;
-        if(!lab){ ly=LANE.y+15; const full=right-LANE.x-6; lab=opts.find(function(s){ return mp(s)<=full; })||items[0].it; } // 머리줄이 차면 길 아랫줄(명령 차례에는 비어 있음)
+        let lab=opts.find(function(s){ return mp(s)<=room; }), ly=LANE.y+4;   // v40: 알약은 길 위에서 +4~+15px(테두리·점선 트랙에서 2px 이상)
+        if(!lab){ ly=LANE.y+LANE.h-15; const full=right-LANE.x-6; lab=opts.find(function(s){ return mp(s)<=full; })||items[0].it; } // 머리줄이 차면 길 아랫줄(명령 차례에는 비어 있음)
         const e0=items[0].e, col=e0.stun>0?"#d8c8f0":e0.intent==="charge"?"#ffd080":e0.intent==="shield"?"#a8e0ff":e0.intent==="summon"?"#e0c8ff":"#d8c8f0";
         const w=mp(lab)+8;
-        pill(right-w,ly,w,12,"rgba(10,12,28,0.9)");
-        if(typeof text==="function") text(lab,right-4,ly+1,col,9,"right");
+        pill(right-w,ly,w,11,"rgba(10,12,28,0.9)");
+        if(typeof text==="function") text(lab,right-4,ly-1,col,9,"right");
         intentInLane=true;
       }
     }
@@ -25877,7 +25877,7 @@ if(lead){text(lead.name+" 수준",26,y,GOLD2(),8);text(String(lead.lv),166,y,NUM
 text(chapterCardHint(m),96,219,chapterCardCanContinue(m)?GOLD2():DIM(),8,"center");
 ctx.restore();
 }
-const TABS=["도감","발자취","장 기록","모음"];
+const TABS=["도감","발자취","장 기록","모음","훈장"];
 function rushProgress(x){
 syncRush();
 const cleared=Math.min(RUSH.length,x.rushClear?Math.max(5,x.rushBest||0):(x.rushBest||0)),full=x.rushClear&&cleared>=RUSH.length;
@@ -25892,7 +25892,8 @@ st.mode="menu";
 st.menu={kind:"x9book",tab,idx,top:Math.max(0,idx-BOOK_ROWS[tab]+1),opts:TABS,onClose};
 sfx("menu");sr();
 }
-function bookLen(m){return m.tab===0?BEAST.length:(m.tab===1?ACH.length:(m.tab===2?CHAP.length:collection().length));}
+function medalList(){const M=window.__SBJ_MEDALS;return M?M.list():[];}
+function bookLen(m){return m.tab===0?BEAST.length:(m.tab===1?ACH.length:(m.tab===2?CHAP.length:(m.tab===4?Math.max(1,medalList().length):collection().length)));}
 const NOTES=[["tutHold","길게 누르는 구슬","구슬이 등불에 닿으면 누르고, 꼬리가 끝날 때까지 쥐었다 놓는다."],["tutDouble","두 번 누르는 구슬","같은 자리에서 가볍게 두 번. 두 번째는 조금 늦어도 괜찮다."],["tutSync","엇박 마름모","다른 박자에 끼어드는 마름모. 마름모가 닿을 때 한 번."],["tutWave","물결 구슬","잠김골의 물결이 구슬을 늘였다 줄인다. 물결을 타고 누른다."],["tutSplit","갈라지는 구슬","갈림길에서 둘로 나뉘는 구슬. 번갈아 받아 울린다."],["tutCheer","응원 구슬","이웃의 이름이 적힌 구슬. 함께 누르면 대신 받아 준다."]];
 const BOSS_PLACE={boss:"숨은굴",echo:"노을성",unname:"메아리 우물",hushbell:"종루 층계참",swallowed:"종루 꼭대기",sunkpeal:"잠김골",discord:"갈림 종대",firstdawn:"새벽종",hidekeeper:"숨은굴 맨 안쪽"};
 const BELLS=[["ch2bells",4,2,"노을성 작은 종","마당의 닫힌 작은 종들을 하나씩 깨웠다."],["ch4bells",3,4,"우리가 끈 종","그날 끈 종의 차례를 순서대로 짚었다."],["ch5tabs",3,5,"위패의 차례","종루 위패 셋에 남은 말을 읽었다."],["ch6bells",3,6,"물 밑의 종","얕은 물부터 깊은 물까지 차례로 울렸다."],["ch7bells",4,7,"마을의 작은 종","네 마을의 작은 종을 모아 갈림 종대에 놓았다."],["ch8hands",6,8,"새 종을 붓는 손","여섯 이웃이 새 종을 붓는 일에 손을 보탰다."]];
@@ -25926,9 +25927,9 @@ return out;
 }
 const JUKE=[["title","첫 종소리"],["town","물결목의 저녁"],["field","들길"],["cave","숨은굴"],["castle","노을성"],["mist","안개정"],["echo","메아리터"],["spire","종루"],["reed","갈숲나루"],["fork","갈림길"],["dawn","새벽 마당"],["ending","새벽종"],["hidden","숨은 종지기","pgDone"]];
 function collectionCount(){ const c=collection().filter(function(e){ return !e.song; }); return c.filter(function(e){ return e.got; }).length+" / "+c.length; }
-const BOOK_TAB_LEFT=12,BOOK_TAB_TOP=12,BOOK_TAB_WIDTH=40,BOOK_TAB_STEP=42,BOOK_TAB_HEIGHT=16;
+const BOOK_TAB_LEFT=12,BOOK_TAB_TOP=12,BOOK_TAB_WIDTH=32,BOOK_TAB_STEP=34,BOOK_TAB_HEIGHT=16;
 const BOOK_ROW_TOP=34,BOOK_ROW_LEFT=12,BOOK_ROW_RIGHT=180;
-const BOOK_ROWS=[9,9,5,9],BOOK_ROW_HEIGHT=[15,15,32,15];
+const BOOK_ROWS=[9,9,5,9,9],BOOK_ROW_HEIGHT=[15,15,32,15,15];
 function selectBookTab(m,tab){
 if(tab===m.tab)return;
 m.tab=tab;m.idx=0;m.top=0;
@@ -26007,6 +26008,17 @@ const record=rushRecord(a[0],x),known=got||record;
 const right=record?rushProgress(x):"";
 text(fitLeft(known?a[1]:"? ? ?",36,10,176,right,8),36,y,known?(on?GOLD():TX()):DIM(),10);
 if(right)text(right,176,y+1,x.rushClear?GOLD():NUM(),8,"right");
+}else if(m.tab===4){
+const q=medalList()[i];
+if(q){
+const known=q.got||!q.hidden,right=q.kind;
+ctx.save();ctx.globalAlpha=q.got?1:0.45;
+rr(23,y+7,2,4,q.got?"#c0584a":"#6a6070");rr(27,y+7,2,4,q.got?"#6a8ac0":"#6a6070");
+ctx.fillStyle=q.got?"#e8c86a":"#6a6070";ctx.beginPath();ctx.arc(26,y+5,3.2,0,Math.PI*2);ctx.fill();
+ctx.restore();
+text(fitLeft(known?q.name:"? ? ?",36,10,176,right,8),36,y,q.got?(on?GOLD():TX()):DIM(),10);
+text(right,176,y+1,DIM(),8,"right");
+}
 }else if(m.tab===3){
 const e=collection()[i];
 text(e.k,18,y+1,DIM(),8);
@@ -26031,6 +26043,15 @@ lines=wrapPx(record||a[2],156,9).slice(0,3);
 count=achCount()+" / "+ACH.length;
 }
 else if(m.tab===3){const e=collection()[m.idx];head=e.head;lines=e.lines.slice(0,3);count="모음 "+collectionCount();}
+else if(m.tab===4){
+const q=medalList()[m.idx],M=window.__SBJ_MEDALS;
+if(q){
+head=q.got?q.name:(q.hidden?"아직 남기지 않은 훈장":q.name);
+lines=q.got||!q.hidden?[q.desc]:[q.hint];
+if(q.skill&&(q.got||!q.hidden))lines.push("도움을 켠 싸움은 세지 않는다.");
+count="훈장 "+M.count()+" / "+M.total;
+}else{head="훈장";lines=["아직 걸린 훈장이 없다."];}
+}
 else{const c=CHAP[m.idx],done=chapDone(m.idx+1);head=done?c.name:"?";lines=done?chapterRecordLines(c,x):["이야기를 이어 가면 열린다."];}
 if(count)text(count,176,212,DIM(),8,"right");
 text(fitLeft(head,18,9,176,count,8),18,212,GOLD(),9);
@@ -26047,6 +26068,15 @@ const a=ACH[m.idx],record=rushRecord(a[0],x);
 s+=record?a[1]+", "+record:(x.ach[a[0]]?a[1]+", 남김":"아직 남기지 않음")+", "+a[2];
 }
 else if(m.tab===3){const e=collection()[m.idx];s+=e.k+", "+e.head+(e.right?", "+e.right:"")+", "+e.lines.join(" ");}
+else if(m.tab===4){
+const q=medalList()[m.idx];
+if(q){
+const known=q.got||!q.hidden;
+s+=q.kind+", "+(q.got?q.name+", 받음, "+q.desc:(known?q.name+", 아직 받지 않음, "+q.desc:"가려진 훈장, 아직 받지 않음, "+q.hint));
+if(q.skill&&known)s+=", 도움을 켠 싸움은 세지 않음";
+s+=", 훈장 "+window.__SBJ_MEDALS.count()+" / "+window.__SBJ_MEDALS.total;
+}else s+="아직 걸린 훈장이 없음";
+}
 else{const c=CHAP[m.idx];s+=chapDone(m.idx+1)?(c.n+"장 "+c.name+", "+chapterRecordLines(c,x).join(" ")):(c.n+"장, 아직 열리지 않음");}
 return s+", "+(m.idx+1)+" / "+bookLen(m)+", 터치로 선택, 밀어서 목록 이동, 방향키 사용 가능";
 }
@@ -26307,6 +26337,7 @@ if(rushOn())text(rushStageLabel(),14,147,GOLD2(),8);
 };
 if(window.__RPG){
 window.__RPG.openBook=openBook;
+window.__SBJ_BOOK={ach:achTest,found:foundCount,met:metCount,residents:function(){return residentIds().length;},bosses:bossIds,chapDone:chapDone,x9:x9,regions:function(){return Object.keys(REG);},guards:function(){return GUARDS.length;},traces:function(){return TRACES.length;},residentIds:residentIds,memory:aiMemory,guardIds:function(){return GUARDS.map(function(g){return g.id;});},traceIds:function(){return TRACES.map(function(g){return g.id;});}};
 window.__RPG.startRush=startRush;
 window.__RPG.flock=function(){return flock?{map:flock.map,n:flock.b.length,x:Math.round(flock.b[0].x)}:{next:nextFlock};};
 window.__RPG.x9=function(){const x=x9();return{beast:Object.assign({},x.beast),ach:Object.assign({},x.ach),wins:x.wins,combo:x.combo,cards:Object.assign({},x.cards),rushBest:x.rushBest,rushClear:!!x.rushClear,ends:Object.assign({},x.ends)};};
@@ -26328,7 +26359,7 @@ window.__RPG.seenSkipMode=function(v){if(v!==undefined){SET.skip=Math.max(0,Math
 window.__RPG.setShapes=function(v){SET.shape=!!v;saveSet();if(st.menu&&st.menu.kind==="x8set")st.menu.opts=setOpts();};
 window.__RPG.guards=function(){return GUARDS.map(function(g){return Object.assign({},g);});};
 window.__RPG.traces=function(){return TRACES.map(function(t){return{id:t.id,map:t.map,x:t.x,y:t.y};});};
-window.__RPG.goalText=goalText;
+window.__RPG.goalText=goalText;window.__RPG.goalBanner=goalBannerVisible;
 window.__RPG.x8lines=function(){
 const out=[];TRACES.forEach(function(t){out.push.apply(out,t.lines);});
 Object.keys(NPC_LINES).forEach(function(k){Object.keys(NPC_LINES[k]).forEach(function(s){out.push.apply(out,NPC_LINES[k][s]);});});
@@ -27242,6 +27273,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     x.rushClear=!!c.rushClear; x.look=c.look|0;
     x.play=Number.isFinite(c.play)?c.play:0;   // 놀이 시간도 이어 쌓는다
     x.eq={};
+    try{ if(window.__SBJ_MEDALS) window.__SBJ_MEDALS.carry(sd); }catch(e){}   // v40: 훈장은 두 번째 새벽으로 이어 받는다
     if(carry.party.haneui&&carry.party.haneui.charm) wearCharm("haneui",carry.party.haneui.charm);
     setDiff(hard?"hard":"normal");
     st.hasSave=saveGame()||st.hasSave;
@@ -27967,7 +27999,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
 (function(){
   const NAV=window.__SBJ_NAV, RQ=window.__SBJ_REQ;
   if(!NAV||!window.__RPG) return;
-  const BUILD="v39", SW_NAME="saebyeokjong-pwa-v39";
+  const BUILD="v40", SW_NAME="saebyeokjong-pwa-v40";
 
   /* ---------- 길잡이: 목표 글(goalText)에서 말투와 갈 곳을 고른다 ----------
      goalText가 진행 깃발을 읽어 만든 글을 기준으로 삼으므로, 목표 글이 바뀌어도 오래된 안내가 남지 않는다.
@@ -28626,6 +28658,243 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   };
 })();
 /* ===== v38 END ===== */
+/* ===== v40 START: 훈장 (tools/v40/v40_section.js → inject_v40.py) ===== */
+(function(){
+  if(!window.__RPG||!window.__SBJ_BOOK||typeof snapshot!=="function"||typeof applySnap!=="function"||typeof newGame!=="function"||typeof update!=="function"||typeof beginWin!=="function"||typeof rhyJudge!=="function"||typeof updateBattle!=="function"||typeof drawBattle!=="function"||typeof drawWorld!=="function"||typeof accessibleStatus!=="function") return;
+  /* 훈장 = 이야기·솜씨·걸음·부탁·두 번째 새벽·연습에서 받는 20개의 작은 기록.
+     「발자취(수첩 2번째 칸)」는 한 번 해 보면 남는 일기이고, 「훈장」은 그 위에 얹는 더 어려운 목표(솜씨·모두 모으기·연습)다.
+     저장: 맨 위 열쇠 med(받은 훈장 + 작은 셈) — 옛 저장에는 없으며, 없으면 불러올 때 지금 상태로 조용히 채운다(알림은 한 번만).
+     솜씨 훈장의 약속: 「자동 박자 돕기」를 한 번이라도 켠 싸움은 셈에 넣지 않는다(정박은 직접 눌러야 하므로 자연스럽게 직접 친 박자만 센다).
+     연습·벽/여울/난간 시험·처음 박자 안내는 솜씨 셈에서 빼고(연습은 연습 셈에만 들어감), 알림은 싸움 중에는 쌓아 두었다가 결과 화면(승리·패배)에서 보인다. */
+  const B=window.__SBJ_BOOK;
+  const PRAC_KINDS=["all","tap","hold","dbl","sync"];
+  const KIND_STORY="이야기", KIND_SKILL="솜씨", KIND_WALK="걸음", KIND_REQ="부탁", KIND_NG="새 새벽", KIND_PRAC="연습";
+  function F(){ return st.flags||{}; }
+  function C(){ return st.med.c; }
+  function pureN(){ return Object.keys(C().pure).length; }
+  function hardNow(){ return !st.easy&&st.diff==="hard"; }
+  function allRegions(){ const seen=(st.x8&&st.x8.seen)||{}; return B.regions().every(function(k){ return !!seen[k]; }); }
+  function reqDone(n){ const q=window.__SBJ_REQ; return !!(q&&q.count()>=(n||q.list.length)); }
+  /* id, 이름, 한 줄 설명, 갈래, 숨김 여부, 가려진 힌트, 솜씨(도움 끔 필요), 조건, 옛 저장에서 되살릴 수 있는지(retro) */
+  const MED=[
+    {id:"mCave",  name:"굴을 나선 손",   kind:KIND_STORY, desc:"숨은굴의 그늘을 막고 첫 종혀 조각을 들고 나왔다.", test:function(){ return !!F().ch1end; }, retro:1},
+    {id:"mName",  name:"불러 준 이름",   kind:KIND_STORY, desc:"메아리터의 빈 위패 앞에서 지워진 이름을 다시 불렀다.", test:function(){ return !!F().ch3end; }, retro:1},
+    {id:"mFork",  name:"갈라진 새벽",    kind:KIND_STORY, hidden:1, hint:"종루 꼭대기에서, 하나의 길을 고른 뒤에.", desc:"종루 꼭대기에서 새벽과 이슬 사이의 길을 골랐다.", test:function(){ return !!F().ch5end; }, retro:1},
+    {id:"mBell",  name:"새벽을 받은 종", kind:KIND_STORY, desc:"새 종의 첫 울림을 일곱 마을과 함께 받았다.", test:function(){ return !!F().ch8end; }, retro:1},
+    {id:"mPure1", name:"정박의 손",      kind:KIND_SKILL, skill:1, desc:"우두머리 한 명을 정박만으로 쓰러뜨렸다.", test:function(){ return pureN()>=1; }},
+    {id:"mPure3", name:"고요한 정박",    kind:KIND_SKILL, skill:1, hidden:1, hint:"서로 다른 우두머리 앞에서, 한 번도 흐트러지지 않고.", desc:"서로 다른 우두머리 셋을 정박만으로 쓰러뜨렸다.", test:function(){ return pureN()>=3; }},
+    {id:"mClean", name:"흐트러짐 없이",  kind:KIND_SKILL, skill:1, desc:"빗나감 없이 싸움 하나를 끝까지 쳤다.", test:function(){ return C().clean>=1; }},
+    {id:"mCombo", name:"끊기지 않는 새벽", kind:KIND_SKILL, skill:1, desc:"한 싸움에서 박자를 서른 번 이었다.", test:function(){ return C().combo>=30||(!st.assist&&B.x9().combo>=30); }, retro:1},
+    {id:"mPerf",  name:"백 번의 정박",   kind:KIND_SKILL, skill:1, desc:"정박을 백 번 직접 쳤다.", test:function(){ return C().perfect>=100; }},
+    {id:"mShape", name:"세 겹의 소리",   kind:KIND_SKILL, skill:1, desc:"긴음·두 번·엇박을 각각 열 번씩 정박으로 쳤다.", test:function(){ return C().hold>=10&&C().dbl>=10&&C().sync>=10; }},
+    {id:"mFriends", name:"모든 이웃의 이름", kind:KIND_WALK, desc:"만날 수 있는 마을 사람 모두와 말을 나눴다.", test:function(){ return B.met()>=B.residents(); }, retro:1},
+    {id:"mRoads", name:"두루 걸은 길",   kind:KIND_WALK, desc:"종소리가 닿는 모든 고장에 발을 디뎠다.", test:allRegions, retro:1},
+    {id:"mKeeper", name:"종지기의 벗",   kind:KIND_WALK, hidden:1, hint:"이야기가 끝난 뒤, 굴의 가장 안쪽에서.", desc:"굴 속 숨은 종지기의 종을 끝까지 들었다.", test:function(){ return !!F().pgDone; }, retro:1},
+    {id:"mEchoes", name:"모아 둔 소리",  kind:KIND_WALK, hidden:1, hint:"곳곳에 숨은 상자와 자국을 하나도 빠짐없이.", desc:"엉긴 상자와 여음 자국을 하나도 빠짐없이 모았다.", test:function(){ const f=B.found(); return f.g>=B.guards()&&f.t>=B.traces(); }, retro:1},
+    {id:"mErrand", name:"첫 심부름",     kind:KIND_REQ, desc:"마을 사람의 작은 부탁 하나를 들어주었다.", test:function(){ return reqDone(1); }, retro:1},
+    {id:"mRegular", name:"마을의 단골",  kind:KIND_REQ, desc:"장마다 하나씩, 작은 부탁을 모두 들어주었다.", test:function(){ return reqDone(); }, retro:1},
+    {id:"mAgain", name:"다시 걷는 새벽", kind:KIND_NG, desc:"두 번째 새벽에서 새 종을 다시 울렸다.", test:function(){ return !!(F().ch8end&&st.ng&&st.ng.on); }, retro:1},
+    {id:"mHeavy", name:"무거운 박",      kind:KIND_NG, skill:1, hidden:1, hint:"한층 버거운 박자 속에서, 도움 없이.", desc:"어려움에서 우두머리 한 명을 도움 없이 쓰러뜨렸다.", test:function(){ return C().hard>=1; }},
+    {id:"mPrac",  name:"연습하는 손",    kind:KIND_PRAC, desc:"박자 연습을 다섯 번 마쳤다.", test:function(){ return C().prac>=5; }},
+    {id:"mKinds", name:"다섯 갈래 연습", kind:KIND_PRAC, desc:"모두·두드리기·긴음·두 번·엇박 연습을 한 번씩 해 보았다.", test:function(){ return PRAC_KINDS.every(function(k){ return !!C().kinds[k]; }); }}
+  ];
+  const BYID={}; MED.forEach(function(q){ BYID[q.id]=q; });
+
+  /* ---- 저장소 ---- */
+  function num(v,max){ v=Math.floor(Number(v)); return Number.isFinite(v)&&v>0?Math.min(max||999999,v):0; }
+  function fresh(init){ return {init:!!init,got:{},c:{perfect:0,hold:0,dbl:0,sync:0,combo:0,clean:0,hard:0,prac:0,pure:{},kinds:{}}}; }
+  function clean(raw,init){
+    const m=fresh(init);
+    if(!raw||typeof raw!=="object") return m;
+    const g=raw.got&&typeof raw.got==="object"?raw.got:{};
+    MED.forEach(function(q){ if(g[q.id]===1||g[q.id]===true) m.got[q.id]=1; });
+    const c=raw.c&&typeof raw.c==="object"?raw.c:{};
+    ["perfect","hold","dbl","sync","combo","clean","hard","prac"].forEach(function(k){ m.c[k]=num(c[k]); });
+    if(c.pure&&typeof c.pure==="object") Object.keys(c.pure).slice(0,40).forEach(function(k){ if(/^[a-z0-9_]{1,20}$/i.test(k)&&c.pure[k]) m.c.pure[k]=1; });
+    if(c.kinds&&typeof c.kinds==="object") PRAC_KINDS.forEach(function(k){ if(c.kinds[k]) m.c.kinds[k]=1; });
+    m.init=true;
+    return m;
+  }
+  st.med=fresh(true);
+  let queue=[], toastT=0, toastName="", curB=null;
+  function gotCount(){ return MED.filter(function(q){ return st.med.got[q.id]; }).length; }
+  function worth(){ const m=st.med; return gotCount()>0||m.c.perfect||m.c.hold||m.c.dbl||m.c.sync||m.c.combo||m.c.clean||m.c.hard||m.c.prac||Object.keys(m.c.pure).length||Object.keys(m.c.kinds).length; }
+  const _snap=snapshot;
+  snapshot=function(){
+    const d=_snap.apply(this,arguments);
+    if(d&&st.med&&worth()) d.med=JSON.parse(JSON.stringify({got:st.med.got,c:st.med.c}));
+    return d;
+  };
+  const _apply=applySnap;
+  applySnap=function(d){
+    const r=_apply.apply(this,arguments);
+    const had=!!(d&&d.med&&typeof d.med==="object");
+    st.med=clean(had?d.med:null,true);
+    queue=[]; toastT=0; curB=null;
+    if(!had) retro();
+    return r;
+  };
+  const _new=newGame;
+  newGame=function(){
+    const r=_new.apply(this,arguments);
+    st.med=fresh(true); queue=[]; toastT=0; curB=null;
+    return r;
+  };
+  /* 옛 저장 → 지금 상태로 이미 만족하는 훈장을 조용히 채우고, 알림은 한 번(몇 개)만 */
+  function retro(){
+    let n=0;
+    MED.forEach(function(q){
+      if(!q.retro||st.med.got[q.id]) return;
+      let ok=false; try{ ok=!!q.test(); }catch(e){}
+      if(ok){ st.med.got[q.id]=1; n++; }
+    });
+    if(n>0) queue.push("지난 걸음에서 훈장 "+n+"개를 찾았다.");
+    return n;
+  }
+  function check(){
+    if(!st.med||st.mode==="title") return 0;
+    let n=0;
+    MED.forEach(function(q){
+      if(st.med.got[q.id]) return;
+      let ok=false; try{ ok=!!q.test(); }catch(e){}
+      if(ok){ st.med.got[q.id]=1; queue.push("훈장 · "+q.name); n++; }
+    });
+    return n;
+  }
+
+  /* ---- 싸움 셈: 직접 친 박자만 ---- */
+  function countable(b){ return !!(b&&!b._practice&&!b._wallTrial&&!b._passTrial&&!b._galleryTrial&&b.phase!=="tut"&&b.phase!=="noteTut"&&!(typeof RHY!=="undefined"&&RHY&&RHY.tutStep>0)); }
+  function tally(b){ if(!b._m40) b._m40={perfect:0,hold:0,dbl:0,sync:0,combo:0,assist:false,done:false}; return b._m40; }
+  const _rj=rhyJudge;
+  rhyJudge=function(n,kind){
+    const was=n&&n.judged;
+    const r=_rj.apply(this,arguments);
+    try{
+      const b=st.battle;
+      if(b&&!was&&n&&n.judged===kind&&kind==="perfect"&&countable(b)){
+        const t=tally(b); t.perfect++;
+        if(n.typ==="hold") t.hold++; else if(n.typ==="dbl") t.dbl++; else if(n.typ==="sync") t.sync++;
+      }
+    }catch(e){}
+    return r;
+  };
+  const _ub=updateBattle;
+  updateBattle=function(){
+    const r=_ub.apply(this,arguments);
+    try{
+      const b=st.battle;
+      if(b&&countable(b)){
+        const t=tally(b);
+        if(st.assist===true||b._assistAuto>0) t.assist=true;
+        if(typeof RHY!=="undefined"&&RHY&&(RHY.combo||0)>t.combo) t.combo=RHY.combo;
+      }
+    }catch(e){}
+    return r;
+  };
+  function commit(b,win){
+    const t=b&&b._m40; if(!t||t.done) return; t.done=true;
+    if(t.assist) return;    // 도움을 켠 싸움은 셈에 넣지 않는다
+    const c=C();
+    c.perfect=num(c.perfect+t.perfect); c.hold=num(c.hold+t.hold); c.dbl=num(c.dbl+t.dbl); c.sync=num(c.sync+t.sync);
+    if(t.combo>c.combo) c.combo=num(t.combo);
+    if(!win) return;
+    const s=b.rStats||{perfect:0,good:0,miss:0};
+    const boss=(b.enemies||[]).filter(function(e){ return e&&ENEMIES[e.id]&&ENEMIES[e.id].boss; });
+    if(s.miss===0&&s.perfect+s.good>=12) c.clean=num(c.clean+1);
+    if(boss.length&&s.miss===0&&s.good===0&&s.perfect>=6){
+      boss.forEach(function(e){ c.pure[e.id]=1; });
+    }
+    if(boss.length&&hardNow()&&s.perfect+s.good+s.miss>=6) c.hard=num(c.hard+1);
+  }
+  const _bw=beginWin;
+  beginWin=function(){
+    const b=st.battle;
+    const r=_bw.apply(this,arguments);
+    try{ if(b&&b.phase==="win"&&b._m40){ commit(b,true); check(); } }catch(e){}
+    return r;
+  };
+  /* 연습: 박자 네 번 넘게 친 연습 한 번 = 1회, 갈래별 기록 */
+  function pracDone(b){
+    if(!b||!b._practice||b._wallTrial||b._passTrial||b._galleryTrial) return;
+    const s=b.rStats; if(!s||s.perfect+s.good+s.miss<4) return;
+    const c=C(); c.prac=num(c.prac+1);
+    const k=PRAC_KINDS.indexOf(b._practiceMode)>=0?b._practiceMode:"all"; c.kinds[k]=1;
+  }
+
+  /* ---- 알림: 놀이 중엔 위쪽 70, 싸움은 결과 화면(승리·패배)에서만 ---- */
+  function slot(){
+    if(st.menu||st.dialog||st.shop) return 0;
+    if(st.mode==="play"&&!(st.locBanner>0)&&!st.battle&&!(window.__RPG.goalBanner&&window.__RPG.goalBanner())) return 70;   // 목표 띠(위쪽 y42~)와 장소 이름이 떠 있는 동안은 기다린다
+    const b=st.battle;
+    if(st.mode==="battle"&&b&&(b.phase==="win"||b.phase==="lose")&&typeof LANE!=="undefined") return Math.round(LANE.y+(LANE.h-22)/2);   // 결과 화면에서 쉬는 박자 길 자리(위쪽 결과·수준 올림 글을 가리지 않음)
+    return 0;
+  }
+  function medToast(){
+    if(toastT>0){ if(slot()) toastT--; return; }
+    if(!queue.length||!slot()) return;
+    toastName=queue.shift(); toastT=150;
+    try{ syncAccessibleStatus(); }catch(e){}
+    try{ audio.sfx.ok(); }catch(e){}
+  }
+  function drawToast(){
+    const y=slot();
+    if(toastT<=0||!y) return;
+    const a=Math.max(0,Math.min(1,toastT/24,(150-toastT)/10+0.01));
+    ctx.save(); ctx.globalAlpha=a;
+    rr(26,y,140,22,"rgba(14,10,22,0.88)"); rr(26,y,140,1,"rgba(232,200,106,0.7)"); rr(26,y+21,140,1,"rgba(232,200,106,0.35)");
+    const g=ctx.createRadialGradient(40,y+11,1,40,y+11,12); g.addColorStop(0,"rgba(255,214,120,0.55)"); g.addColorStop(1,"rgba(255,214,120,0)");
+    ctx.fillStyle=g; ctx.beginPath(); ctx.arc(40,y+11,12,0,Math.PI*2); ctx.fill();
+    rr(37,y+14,2,4,"#c0584a"); rr(41,y+14,2,4,"#6a8ac0");
+    ctx.fillStyle="#e8c86a"; ctx.beginPath(); ctx.arc(40,y+10,3.2,0,Math.PI*2); ctx.fill();
+    const summary=toastName.indexOf("훈장 · ")!==0;
+    const label=summary?"":"훈장", body=summary?toastName:toastName.slice(5);
+    if(label) text(label, 50, y+6, "#c9a55a", 8);
+    const mp=window.__RPG.measurePx, room=summary?112:84;
+    let sz=10; if(mp&&mp(body,10)>room) sz=9;
+    text(body, summary?50:80, y+5, "#f4efe0", sz);
+    ctx.restore();
+  }
+  const _up=update;
+  update=function(){
+    _up.apply(this,arguments);
+    try{
+      const b=st.battle;
+      if(b!==curB){
+        if(curB&&curB._m40&&!curB._m40.done){ commit(curB,false); }
+        if(curB&&curB._practice) pracDone(curB);
+        curB=b||null; check();
+      }
+      if((st.tick%30)===0) check();
+      medToast();
+    }catch(e){}
+  };
+  const _dw=drawWorld;
+  drawWorld=function(){ _dw.apply(this,arguments); try{ drawToast(); }catch(e){} };
+  const _db=drawBattle;
+  drawBattle=function(){ _db.apply(this,arguments); try{ drawToast(); }catch(e){} };
+  const _acs=accessibleStatus;
+  accessibleStatus=function(){
+    let s=_acs.apply(this,arguments);
+    try{ if(toastT>0&&slot()) s+=", "+(toastName.indexOf("훈장 · ")===0?"훈장, "+toastName.slice(5):toastName); }catch(e){}
+    return s;
+  };
+
+  window.__SBJ_MEDALS={
+    total:MED.length,
+    list:function(){ return MED.map(function(q){ return {id:q.id,name:q.name,kind:q.kind,desc:q.desc,hidden:!!q.hidden,hint:q.hint||"",skill:!!q.skill,got:!!st.med.got[q.id]}; }); },
+    count:gotCount,
+    check:check,
+    retro:retro,
+    carry:function(sd){ st.med=clean(sd&&sd.med,true); queue=[]; toastT=0; },
+    counters:function(){ return JSON.parse(JSON.stringify(st.med.c)); },
+    toast:function(){ return {t:toastT,name:toastName,queue:queue.slice(),slot:slot()}; },
+    flushToast:function(){ queue=[]; toastT=0; },
+    tallyOf:function(b){ return b&&b._m40?Object.assign({},b._m40):null; },
+    commit:commit,
+    _dbg:{MED:MED}
+  };
+})();
+/* ===== v40 END ===== */
 
 })();
 })();
