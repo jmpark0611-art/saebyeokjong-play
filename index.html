@@ -26453,7 +26453,7 @@ updateVerticalMenu(m,n);
 if(m.tab===3&&tapped("a")){
 const e=collection()[m.idx];
 if(e&&e.song){try{audio.gesture();audio.setSong(e.song);}catch(err){}sfx("menu");sr();return;}
-if(e&&e.room){const hub=e.room==="recap"?window.__SBJ_RECAP:(e.room==="dex"||e.room==="stamp")?window.__SBJ_DEX:window.__SBJ_MUSIC;if(hub&&hub.openEntry(e.room,m))return;sr();return;}
+if(e&&e.room){const hub=e.room==="recap"?window.__SBJ_RECAP:(e.room==="dex"||e.room==="stamp")?window.__SBJ_DEX:e.room==="journ"?window.__SBJ_JOURNEY:window.__SBJ_MUSIC;if(hub&&hub.openEntry(e.room,m))return;sr();return;}
 sfx("cancel");if(m.onClose)m.onClose();else backToRoot("수첩");return;
 }
 if(tapped("b")||tapped("a")||tapped("start")){
@@ -28231,7 +28231,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
 (function(){
   const NAV=window.__SBJ_NAV, RQ=window.__SBJ_REQ;
   if(!NAV||!window.__RPG) return;
-  const BUILD="v55", SW_NAME="saebyeokjong-pwa-v55";
+  const BUILD="v56", SW_NAME="saebyeokjong-pwa-v56";
 
   /* ---------- 길잡이: 목표 글(goalText)에서 말투와 갈 곳을 고른다 ----------
      goalText가 진행 깃발을 읽어 만든 글을 기준으로 삼으므로, 목표 글이 바뀌어도 오래된 안내가 남지 않는다.
@@ -30161,13 +30161,14 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     return has(n)?"기록이 있다 · 덮기 전에 다시 묻는다":n+"번 칸에서 새로 시작한다";
   }
   function drawNgBadge(x,y){
-    // v55: 작은 종 + Ⅱ 도장(13×11). 칸 카드 첫째 줄, 「N번 칸」 오른쪽.
-    rr(x,y,13,11,"rgba(12,16,32,0.88)");
-    rr(x,y,13,1,GOLD()); rr(x,y+10,13,1,GOLD()); rr(x,y,1,11,GOLD()); rr(x+12,y,1,11,GOLD());
+    // v56: 종+Ⅱ 도장 22×18(2배 또렷한 점). 칸 카드 「N번 칸」 오른쪽, 둘째 줄 글과는 가로로 피한다.
+    const W=22,H=18;
+    rr(x,y,W,H,"rgba(12,16,32,0.90)");
+    rr(x,y,W,1,GOLD()); rr(x,y+H-1,W,1,GOLD()); rr(x,y,1,H,GOLD()); rr(x+W-1,y,1,H,GOLD());
     const m=["...#...","..###..",".#####.",".#####.",".#####.","#######","..###.."];
-    for(let r=0;r<7;r++) for(let c=0;c<7;c++) if(m[r][c]==="#") rr(x+1+c,y+2+r,1,1,GOLD());
-    rr(x+9,y+2,1,7,GOLD()); rr(x+11,y+2,1,7,GOLD());
-    return {x:x,y:y,w:13,h:11};
+    for(let r=0;r<7;r++) for(let c=0;c<7;c++) if(m[r][c]==="#") rr(x+1+c*2,y+2+r*2,2,2,GOLD());
+    rr(x+16,y+2,2,14,GOLD()); rr(x+19,y+2,2,14,GOLD());
+    return {x:x,y:y,w:W,h:H};
   }
   function drawPick(){
     const p=pick, g=geom();
@@ -30182,12 +30183,17 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
       if(n===active&&!L.empty) rr(r.x+r.w-3,r.y,3,r.h,"rgba(155,214,199,0.55)");
       text(L.a,r.x+8,r.y+4,sel?GOLD():TX(),10);
       let ngb=null;
-      if(p.info[n]&&p.info[n].ng){ const bx=r.x+8+Math.ceil(mpx(L.a,10))+3; ngb=drawNgBadge(bx,r.y+3); if(ngb.x+ngb.w>r.x+r.w-8) ngb=null; }
+      if(p.info[n]&&p.info[n].ng){
+        const bx=r.x+8+Math.ceil(mpx(L.a,10))+3, by=r.y+1;
+        const dateW=L.at?Math.ceil(mpx(L.at,8))+4:0;
+        if(bx+22<=r.x+r.w-6-dateW) ngb=drawNgBadge(bx,by);
+      }
       if(L.at) text(L.at,r.x+r.w-6,r.y+5,DIM(),8,"right");
       // v53: 칭호는 둘째 줄 오른쪽(「1장 · 장소」 맞은편)에 두고 칸 높이는 그대로 둔다
       const tw=L.t?Math.ceil(mpx(L.t,8))+10:0;
-      const roomB=r.w-16-(L.t?tw+8:0);
-      text(fit([L.b,L.b],Math.max(40,roomB),9),r.x+8,r.y+17,L.empty?DIM():(L.bad?RED:TX()),9);
+      const indent=ngb?ngb.x+ngb.w+3-(r.x+8):0;
+      const roomB=r.w-16-(L.t?tw+8:0)-Math.max(0,indent);
+      text(fit([L.b,L.b],Math.max(40,roomB),9),r.x+8+Math.max(0,indent),r.y+17,L.empty?DIM():(L.bad?RED:TX()),9);
       if(L.t){
         const tt=fit([L.t],r.w-24,8), tw2=Math.ceil(mpx(tt,8));
         rr(r.x+r.w-6-tw2-8,r.y+16,tw2+8,10,"rgba(232,200,106,0.22)"); rr(r.x+r.w-6-tw2-8,r.y+16,1,10,GOLD());
@@ -30418,7 +30424,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     try{ return _dw45.apply(this,arguments); } finally{ st.locBanner=lb; }
   };
   window.__SBJ_OVL={quiet:quiet};
-  window.__SBJ_SLOT={N:N,ngBadge:drawNgBadge,ngBadgeSize:{w:13,h:11},fmtPlay:fmtSlotPlay,active:function(){ return active; },setActive:setActive,has:has,any:any,used:used,info:info,tag:tag,raw:raw,keyOf:keyOf,PER:PER.slice(),SLOT_KEY:SLOT_KEY,
+  window.__SBJ_SLOT={N:N,ngBadge:drawNgBadge,ngBadgeSize:{w:22,h:18},fmtPlay:fmtSlotPlay,active:function(){ return active; },setActive:setActive,has:has,any:any,used:used,info:info,tag:tag,raw:raw,keyOf:keyOf,PER:PER.slice(),SLOT_KEY:SLOT_KEY,
     pointer:pointer,restoreUI:restoreUI,restoreSlot:function(n){ if(n>=1&&n<=N){ restoreSlot=n; const b=document.getElementById("bk-slots"); if(b) paintRestore(b.__sum||""); } return restoreSlot; },
     pick:function(){ return pick?{mode:pick.mode,idx:pick.idx,confirm:pick.confirm?{n:pick.confirm.n,idx:pick.confirm.idx,kind:pick.confirm.kind||"over",step:pick.confirm.step||1}:null,note:pick.note,lines:[1,2,3].map(function(n){ return slotLines(n,pick.info[n],pick.mode); })}:null; },
     openPick:function(m){ openPick(m==="new"?"new":"cont"); }, closePick:closePick, geom:function(){ return {pk:PK,g:geom(),cf:CF,rows:cfRows()}; }, refresh:function(){ hasCache=null; },
@@ -31744,7 +31750,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   function firstOf(f){ const d=DATA.find(function(x){ return !f||x.region===REGS[f-1]; }); return d?d.i:0; }
 
   const N=DATA.length;
-  const ROWS=7, ROW_TOP=32, ROW_H=27, ROW_L=12, ROW_R=180, PAGES=Math.max(1,Math.ceil(N/ROWS));
+  const ROWS=6, ROW_TOP=58, ROW_H=27, ROW_L=12, ROW_R=180, PAGES=Math.max(1,Math.ceil(N/ROWS));   // v56: 구역 줄 띠를 제목 아래 6px 띄우고 목록은 6줄
   const LINE="rgba(201,165,90,0.35)";
 
   /* ---- 저장소 ---- */
@@ -31920,18 +31926,19 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     const np=(p%PAGES+PAGES)%PAGES, off=m.idx%ROWS;
     m.idx=Math.min(N-1,np*ROWS+off); beep("page"); say();
   }
-  const FLT_Y=21;
+  const FLT_Y=38, FLT_H=14;
   function drawList(m){
     win(6,6,180,276);
-    text("만난 짐승 기록",18,8,C.gold,11,"left","title");
+    text("만난 짐승 기록",22,10,C.gold,11,"left","title");
     const k=counts();
-    text("만난 "+k.met+" / "+N,176,10,C.dim,8,"right");
+    text("만난 "+k.met+" / "+N,176,13,C.dim,8,"right");
     const f=fltOf(m), ids=fltIds(f), flab="◀  "+fltLabel(f)+"  ▶";
     const fon=m.focus==="flt";
-    if(fon){ rr(16,FLT_Y-2,160,12,"rgba(232,200,106,0.16)"); drawCursor(14,FLT_Y); }
+    rr(10,FLT_Y-2,172,FLT_H,fon?"rgba(232,200,106,0.16)":"rgba(8,6,20,0.35)");
+    if(fon) drawCursor(14,FLT_Y);
     text(flab,96,FLT_Y,fon?C.gold:C.tx,8,"center");
     if(f) text(ids.length+"마리",176,FLT_Y,C.dim,8,"right");
-    rr(16,30,160,1,LINE);
+    rr(16,52,160,1,LINE);
     const page=f?0:Math.floor(m.idx/ROWS), bs=beastTally();
     const view=f?ids.map(function(id){ return BYID[id].i; }):null;
     for(let r=0;r<ROWS;r++){
@@ -31943,21 +31950,21 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
       text(e.met?e.region:"아직 만나지 못했다",46,y+16,C.dim,8);
       const s=rowStatus(e); if(s) text(s,176,y+6,e.beaten?C.gold:C.dim,8,"right");
     }
-    rr(16,226,160,1,LINE);
+    rr(16,220,160,1,LINE);
     const S=window.__SBJ_STAMPS, PT=PAGES+(S?1:0);
-    if(!f) text("◀ "+(page+1)+" / "+PT+" ▶",176,229,C.gold,8,"right");
-    text("쓰러뜨림 "+k.beaten+" / "+N,18,229,C.dim,8);
+    if(!f) text("◀ "+(page+1)+" / "+PT+" ▶",176,223,C.gold,8,"right");
+    text("쓰러뜨림 "+k.beaten+" / "+N,18,223,C.dim,8);
     if(S){   // v53: 도장 8개를 한 줄로(눌러서 도장첩을 연다)
-      S.strip(18,238);
-      text(S.count()+" / "+S.total,176,242,S.count()===S.total?C.gold:C.dim,8,"right");
+      S.strip(18,236);
+      text(S.count()+" / "+S.total,176,240,S.count()===S.total?C.gold:C.dim,8,"right");
     }
     if(k.met===0){
       const cands=["아직 만난 짐승이 없다 · 싸움에서 만나면 적힌다","아직 없다 · 싸움에서 만나면 적힌다","아직 만난 짐승이 없다."];
       let one=cands[cands.length-1]; for(let i=0;i<cands.length;i++){ if(mpx(cands[i],8)<=158){ one=cands[i]; break; } }
-      text(one,18,253,C.tx,8);
+      text(one,18,252,C.tx,8);
     } else {
       const e=entry(DATA[m.idx].id);
-      text(e.met?"가장 좋은 박자 맞춤  "+accText(e):"만나면 그림이 열린다",18,253,e.met?C.tx:C.dim,8);
+      text(e.met?"가장 좋은 박자 맞춤  "+accText(e):"만나면 그림이 열린다",18,252,e.met?C.tx:C.dim,8);
     }
     text(m.focus==="flt"?"◀▶ 구역 · ↓ 목록 · B 뒤로":(f?"A 자세히 · ◀▶ 구역 · B 뒤로":"A 자세히 · ◀▶ 쪽 · B 뒤로"),96,265,C.dim,8,"center");
   }
@@ -32070,9 +32077,9 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
       if(Math.abs(dx)>=8||Math.abs(dy)>=8) return;
       if(to.y>=262){ if(m.view==="page"){ m.view="list"; beep("cancel"); say(); } else leave(m); return; }
       if(m.view==="page"){ setIdx(m,m.idx+(to.x<96?-1:1)); return; }
-      if(window.__SBJ_STAMPS&&to.y>=236&&to.y<252){ beep("menu"); window.__SBJ_STAMPS.open(m); return; }
-      if(to.y>=16&&to.y<31){ setFilter(m,fltOf(m)+(to.x<96?-1:1)); return; }
-      if(to.y>=224&&to.y<237){ if(fltOf(m)>0) setFilter(m,fltOf(m)+(to.x<96?-1:1)); else setPage(m,Math.floor(m.idx/ROWS)+(to.x<150?-1:1)); return; }
+      if(window.__SBJ_STAMPS&&to.y>=234&&to.y<250){ beep("menu"); window.__SBJ_STAMPS.open(m); return; }
+      if(to.y>=34&&to.y<52){ setFilter(m,fltOf(m)+(to.x<96?-1:1)); return; }
+      if(to.y>=219&&to.y<233){ if(fltOf(m)>0) setFilter(m,fltOf(m)+(to.x<96?-1:1)); else setPage(m,Math.floor(m.idx/ROWS)+(to.x<150?-1:1)); return; }
       if(to.x>=ROW_L&&to.x<ROW_R&&to.y>=ROW_TOP&&to.y<ROW_TOP+ROWS*ROW_H){
         const f=fltOf(m), ids=fltIds(f);
         let i;
@@ -32461,10 +32468,10 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   function drawChip(x,y){
     const S=window.__SBJ_SLOT;
     if(S&&S.ngBadge) return S.ngBadge(x,y);
-    rr(x,y,13,11,"rgba(12,16,32,0.88)");
-    rr(x,y,13,1,GOLD); rr(x,y+10,13,1,GOLD); rr(x,y,1,11,GOLD); rr(x+12,y,1,11,GOLD);
-    text("Ⅱ",x+3,y+1,GOLD,9);
-    return {x:x,y:y,w:13,h:11};
+    rr(x,y,22,18,"rgba(12,16,32,0.90)");
+    rr(x,y,22,1,GOLD); rr(x,y+17,22,1,GOLD); rr(x,y,1,18,GOLD); rr(x+21,y,1,18,GOLD);
+    text("Ⅱ",x+5,y+3,GOLD,9);
+    return {x:x,y:y,w:22,h:18};
   }
   // v46 층 머리표와 같은 자리식: 맞소리 띠(gy, 높이 14) 바로 아래가 층 글.
   function syncBox(){
@@ -32490,7 +32497,8 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   }
   function place(){
     if(!ngOn()||st.mode!=="battle"||!st.battle) return null;
-    const W0=typeof W==="number"?W:192, cw=13, ch=11, gap=3;
+    const sz=(window.__SBJ_SLOT&&window.__SBJ_SLOT.ngBadgeSize)||{w:22,h:18};
+    const W0=typeof W==="number"?W:192, cw=sz.w||22, ch=sz.h||18, gap=3;
     const sb=syncBox(), tb=towerBox();
     let x,y;
     if(tb){
@@ -32530,9 +32538,220 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
       return s;
     };
   }
-  window.__SBJ_NGBADGE={place:place,syncBox:syncBox,size:{w:13,h:11}};
+  window.__SBJ_NGBADGE={place:place,syncBox:syncBox,size:{w:22,h:18}};
 })();
 /* ===== v55 END ===== */
+/* ===== v56 START: 여정 기록 (tools/v56/v56_section.js → inject_v56.py) ===== */
+(function(){
+  if(!window.__RPG||typeof snapshot!=="function"||typeof applySnap!=="function"||typeof newGame!=="function"||typeof beginWin!=="function"||typeof tryMove!=="function"||typeof rhyBeginCommand!=="function"||typeof updateMenu!=="function"||typeof drawMenu!=="function"||typeof accessibleMenuStatus!=="function") return;
+  /* 수첩 「여정 기록」: 이 칸(PER)에서 이긴 싸움·맞힌 박·딱·가장 긴 연속·가장 많이 나선 이·걸음·놀이 시간·도장·만난 짐승을 보여 준다.
+     - 이긴 싸움·가장 긴 연속·놀이 시간은 이미 있는 기록(x.wins, x.combo, x.play)을 읽기만 한다. 옛 저장도 그 값은 바로 보인다.
+     - 맞힌 박·딱·걸음·나선 이는 덧붙인 열쇠 jrn. 옛 저장에 없으면 0에서 시작한다(지어 내지 않는다).
+     - 싸움의 셈·무작위·세기는 건드리지 않는다. 이긴 뒤에, 또는 걸음이 실제로 시작된 뒤에만 센다. */
+  const C={tx:"#f4efe0",dim:"#b8c0d4",gold:"#e8c86a"};
+  const LINE="rgba(201,165,90,0.35)";
+  const WHO=["haneui","soli","dalgae"];
+  const say=function(){ try{ if(typeof syncAccessibleStatus==="function") syncAccessibleStatus(); }catch(e){} };
+  const beep=function(k){ try{ (audio.sfx[k]||audio.sfx.menu)(); }catch(e){} };
+  const mpx=function(s,z){ try{ return window.__RPG.measurePx(String(s),z); }catch(e){ return String(s).length*z; } };
+  function cap(n){ n=Number(n); if(!Number.isFinite(n)||n<0) return 0; return Math.min(999999999,Math.floor(n)); }
+  function blank(){ return {beat:0,perf:0,walk:0,who:{haneui:0,soli:0,dalgae:0}}; }
+  function clean(raw){
+    const o=blank();
+    if(!raw||typeof raw!=="object"||Array.isArray(raw)) return o;
+    o.beat=cap(raw.beat); o.perf=cap(raw.perf); o.walk=cap(raw.walk);
+    const w=raw.who&&typeof raw.who==="object"?raw.who:{};
+    WHO.forEach(function(id){ o.who[id]=cap(w[id]); });
+    if(o.perf>o.beat) o.perf=o.beat;
+    return o;
+  }
+  function copy(d){ d=clean(d); return {beat:d.beat,perf:d.perf,walk:d.walk,who:{haneui:d.who.haneui,soli:d.who.soli,dalgae:d.who.dalgae}}; }
+  function worth(d){ d=d||st.jrn; if(!d) return false; return !!(d.beat||d.perf||d.walk||WHO.some(function(id){ return d.who&&d.who[id]; })); }
+  function rec(){ if(!st.jrn) st.jrn=blank(); return st.jrn; }
+  st.jrn=blank();
+
+  function liveX(){ try{ if(window.__SBJ_V8&&window.__SBJ_V8.X) return window.__SBJ_V8.X(); if(typeof X==="function") return X(); }catch(e){} return {}; }
+  function x9(){ const x=liveX(); try{ if(window.__SBJ_BOOK&&window.__SBJ_BOOK.x9) return Object.assign({},window.__SBJ_BOOK.x9(),{play:x.play||0}); }catch(e){} return x; }
+  function playFmt(sec){ try{ if(window.__SBJ_PLAYFMT) return window.__SBJ_PLAYFMT(sec); if(window.__SBJ_SLOT&&window.__SBJ_SLOT.fmtPlay) return window.__SBJ_SLOT.fmtPlay(sec); }catch(e){} return "1분 미만"; }
+  function whoName(id){ try{ if(typeof JOBS!=="undefined"&&JOBS[id]&&JOBS[id].name) return JOBS[id].name; }catch(e){} return {haneui:"하늬",soli:"솔이",dalgae:"달개"}[id]||id; }
+  function mostWho(d){
+    let best="", n=0;
+    WHO.forEach(function(id){ const v=d&&d.who?d.who[id]||0:0; if(v>n){ n=v; best=id; } });
+    return n>0?{id:best,name:whoName(best),n:n}:null;
+  }
+  function rows(){
+    const j=rec(), x=x9()||{};
+    const wins=cap(x.wins), combo=cap(x.combo), play=Number.isFinite(x.play)?x.play:0;
+    let stamps="0 / 0", dex="0 / 0";
+    try{ const S=window.__SBJ_STAMPS; if(S) stamps=S.count()+" / "+S.total; }catch(e){}
+    try{ const D=window.__SBJ_DEX, k=D&&D.counts&&D.counts(); if(k) dex=k.met+" / "+k.total; }catch(e){}
+    const mw=mostWho(j);
+    return [
+      {k:"win",lab:"이긴 싸움",val:String(wins)},
+      {k:"beat",lab:"맞힌 박",val:String(j.beat)},
+      {k:"perf",lab:"딱",val:String(j.perf)},
+      {k:"combo",lab:"가장 긴 연속",val:String(combo)},
+      {k:"who",lab:"가장 많이 나선 이",val:mw?mw.name:"아직 없음"},
+      {k:"walk",lab:"걸음",val:String(j.walk)},
+      {k:"play",lab:"놀이 시간",val:playFmt(play)},
+      {k:"stp",lab:"도장",val:stamps},
+      {k:"dex",lab:"만난 짐승",val:dex}
+    ];
+  }
+
+  const _snap=snapshot;
+  snapshot=function(){
+    const d=_snap.apply(this,arguments);
+    if(d&&worth(st.jrn)) d.jrn=copy(st.jrn);
+    return d;
+  };
+  const _apply=applySnap;
+  applySnap=function(d){
+    const r=_apply.apply(this,arguments);
+    st.jrn=clean(d&&d.jrn);
+    return r;
+  };
+  const _new=newGame;
+  newGame=function(){
+    const r=_new.apply(this,arguments);
+    st.jrn=blank();
+    return r;
+  };
+  function carry(sd){ st.jrn=clean(sd&&sd.jrn); return st.jrn; }
+  if(window.__SBJ_DEX&&typeof window.__SBJ_DEX.carry==="function"){
+    const _carry=window.__SBJ_DEX.carry;
+    window.__SBJ_DEX.carry=function(sd){
+      const r=_carry.apply(this,arguments);
+      carry(sd);
+      return r;
+    };
+  }
+
+  /* ---- 세기: 기록만. 싸움 수·박자 판정·걸음 시작 조건은 그대로. ---- */
+  const _tm=tryMove;
+  tryMove=function(){
+    const before=st.moving;
+    const r=_tm.apply(this,arguments);
+    try{
+      if(!st.battle&&st.mode==="play"&&before===0&&st.moving===16) rec().walk=cap(rec().walk+1);
+    }catch(e){}
+    return r;
+  };
+  const _bw=beginWin;
+  beginWin=function(){
+    const r=_bw.apply(this,arguments);
+    try{
+      const b=st.battle;
+      if(b&&b.phase==="win"&&!b._practice&&!b._x56hit){
+        b._x56hit=true;
+        const s=b.rStats||{perfect:0,good:0,miss:0};
+        rec().perf=cap(rec().perf+(s.perfect|0));
+        rec().beat=cap(rec().beat+((s.perfect|0)+(s.good|0)));
+      }
+    }catch(e){}
+    return r;
+  };
+  const _rbc=rhyBeginCommand;
+  rhyBeginCommand=function(){
+    const r=_rbc.apply(this,arguments);
+    try{
+      const b=st.battle;
+      if(b&&!b._practice&&b.phase==="command"){
+        const ch=st.party&&st.party[RHY.actor];
+        if(ch&&ch.id&&rec().who[ch.id]!=null) rec().who[ch.id]=cap(rec().who[ch.id]+1);
+      }
+    }catch(e){}
+    return r;
+  };
+
+  /* ---- 수첩 쪽 ---- */
+  const KIND="x56journ";
+  const ROW_TOP=40, ROW_H=22, ROW_L=16, ROW_R=176;
+  function open(prev){
+    st.mode="menu";
+    st.menu={kind:KIND,idx:0,prev:prev||null,opts:rows().map(function(r){ return r.lab; })};
+    beep("menu"); say();
+    return true;
+  }
+  function leave(m){
+    const prev=m.prev;
+    st.menu=prev||null; st.mode=prev?"menu":"play";
+    beep("cancel"); say();
+  }
+  function drawView(){
+    const list=rows();
+    win(6,6,180,276);
+    text("여정 기록",22,10,C.gold,11,"left","title");
+    rr(16,32,160,1,LINE);
+    for(let i=0;i<list.length;i++){
+      const y=ROW_TOP+i*ROW_H, r=list[i];
+      if(i%2===0) rr(ROW_L-4,y-2,ROW_R-(ROW_L-4)+4,ROW_H-2,"rgba(8,6,20,0.28)");
+      text(r.lab,ROW_L,y,C.dim,9);
+      text(r.val,ROW_R,y,C.tx,9,"right");
+    }
+    rr(16,ROW_TOP+list.length*ROW_H+2,160,1,LINE);
+    text("B · 돌아가기",18,265,C.dim,8);
+  }
+  function sr(m){
+    const list=rows();
+    return "여정 기록, "+list.map(function(r){ return r.lab+" "+r.val; }).join(", ")+", 돌아가려면 비.";
+  }
+
+  const _um=updateMenu;
+  updateMenu=function(){
+    const m=st.menu;
+    if(m&&m.kind===KIND){
+      if(tapped("b")||tapped("start")) leave(m);
+      else if(tapped("a")||tapped("up")||tapped("down")||tapped("left")||tapped("right")){ /* 보기만 하는 쪽 */ }
+      if(typeof clearJust==="function") clearJust();
+      return;
+    }
+    return _um.apply(this,arguments);
+  };
+  const _dm=drawMenu;
+  drawMenu=function(){
+    const m=st.menu;
+    if(m&&m.kind===KIND){ drawView(m); return; }
+    return _dm.apply(this,arguments);
+  };
+  const _ams=accessibleMenuStatus;
+  accessibleMenuStatus=function(){
+    const m=st.menu;
+    if(m&&m.kind===KIND) return sr(m);
+    return _ams.apply(this,arguments);
+  };
+  (function wire(){
+    const cv=window.__RPG.canvas; if(!cv||cv.__v56Tap) return; cv.__v56Tap=true;
+    function toLogic(e){ const r=cv.getBoundingClientRect(); return {x:(e.clientX-r.left)*W/Math.max(1,r.width),y:(e.clientY-r.top)*H/Math.max(1,r.height)}; }
+    cv.addEventListener("pointerdown",function(e){
+      const m=st.menu; if(!m||m.kind!==KIND) return;
+      const to=toLogic(e);
+      if(to.y>=262) leave(m);
+    });
+  })();
+
+  if(window.__SBJ_DEX&&typeof window.__SBJ_DEX.book==="function"){
+    const D=window.__SBJ_DEX;
+    const _book=D.book;
+    D.book=function(){
+      const a=_book.apply(this,arguments);
+      a.push({k:"여정",name:"여정 기록",got:true,room:"journ",right:"",head:"여정 기록",lines:["이 칸에서 걸은 길과 맞힌 박을 본다.","A를 누르면 열린다."]});
+      return a;
+    };
+    const _oe=D.openEntry;
+    D.openEntry=function(which,prev){
+      if(which==="journ") return open(prev||null);
+      return _oe.apply(this,arguments);
+    };
+  }
+
+  window.__SBJ_JOURNEY={
+    open:open, openEntry:function(which,prev){ if(which==="journ") return open(prev||null); return false; },
+    rows:rows, rec:function(){ return copy(rec()); }, clean:clean, carry:carry, worth:worth,
+    state:function(){ const m=st.menu; return m&&m.kind===KIND?{open:true,prev:!!m.prev}:{open:false}; }
+  };
+})();
+/* ===== v56 END ===== */
 
 })();
 })();
