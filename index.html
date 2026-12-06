@@ -16497,6 +16497,8 @@ window.__MON_SIZE=window.__MON_SIZE||{};
     ["이야기와 그림, 그리고 박자","물결목에서 노을성까지","이름을 함께 들어 준 이들에게"],
     ["— 끝 —","새벽마다 이름 하나가 불린다.","이제 어디든 자유롭게 다닐 수 있다."]
   ];
+  // v42: 수첩의 「엔딩 다시 보기」가 같은 글을 읽어 가도록 내어 둔다(읽기만 한다)
+  window.__SBJ_CH8_END={lines:ch8Lines,credits:function(){ return CREDITS.map(function(c){ return c.slice(); }); }};
   function startCh8End(restored){
     ensureCh8();
     st.flags.ch8end=true; st.flags.ch8boss=true;
@@ -25928,9 +25930,7 @@ const done=chapDone(b[2]),c=done?b[1]:Math.min(b[1],cnt(f[b[0]]));
 out.push({k:"종",name:c>0||done?b[3]:"? ? ?",got:done,right:c+" / "+b[1],head:c>0||done?b[3]:"아직 깨우지 못한 종",lines:c>0||done?[b[4]]:["이 장에 가면 만날 수 있다."]});
 });
 if(window.__SBJ_REQ)window.__SBJ_REQ.book().forEach(function(e){out.push(e);});
-if(chapDone(8))JUKE.filter(function(s){return !s[2]||f[s[2]];}).forEach(function(s){
-out.push({k:"음악",name:s[1],got:true,right:"A 듣기",song:s[0],head:s[1],lines:["이야기를 마친 뒤 열린 곡.","A를 누르면 들려준다. B로 돌아간다."]});
-});
+if(window.__SBJ_MUSIC)window.__SBJ_MUSIC.book().slice().reverse().forEach(function(e){out.unshift(e);});
 NOTES.forEach(function(nn){
 const got=!!f[nn[0]];
 out.push({k:"구슬",name:got?nn[1]:"? ? ?",got:got,right:got?"익힘":"",head:got?nn[1]:"아직 만나지 못한 구슬",lines:got?[nn[2]]:["싸움에서 처음 만나면 알려 준다."]});
@@ -25938,7 +25938,7 @@ out.push({k:"구슬",name:got?nn[1]:"? ? ?",got:got,right:got?"익힘":"",head:g
 return out;
 }
 const JUKE=[["title","첫 종소리"],["town","물결목의 저녁"],["field","들길"],["cave","숨은굴"],["castle","노을성"],["mist","안개정"],["echo","메아리터"],["spire","종루"],["reed","갈숲나루"],["fork","갈림길"],["dawn","새벽 마당"],["ending","새벽종"],["hidden","숨은 종지기","pgDone"]];
-function collectionCount(){ const c=collection().filter(function(e){ return !e.song; }); return c.filter(function(e){ return e.got; }).length+" / "+c.length; }
+function collectionCount(){ const c=collection().filter(function(e){ return !e.song&&!e.room; }); return c.filter(function(e){ return e.got; }).length+" / "+c.length; }
 const BOOK_TAB_LEFT=13,BOOK_TAB_TOP=12,BOOK_TAB_WIDTH=30,BOOK_TAB_STEP=34,BOOK_TAB_HEIGHT=16;
 const BOOK_ROW_TOP=34,BOOK_ROW_LEFT=12,BOOK_ROW_RIGHT=180;
 const BOOK_ROWS=[9,9,5,9,9],BOOK_ROW_HEIGHT=[15,15,32,15,15];
@@ -26291,6 +26291,7 @@ updateVerticalMenu(m,n);
 if(m.tab===3&&tapped("a")){
 const e=collection()[m.idx];
 if(e&&e.song){try{audio.gesture();audio.setSong(e.song);}catch(err){}sfx("menu");sr();return;}
+if(e&&e.room&&window.__SBJ_MUSIC){if(window.__SBJ_MUSIC.openEntry(e.room,m))return;sr();return;}
 sfx("cancel");if(m.onClose)m.onClose();else backToRoot("수첩");return;
 }
 if(tapped("b")||tapped("a")||tapped("start")){
@@ -27288,6 +27289,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     x.play=Number.isFinite(c.play)?c.play:0;   // 놀이 시간도 이어 쌓는다
     x.eq={};
     try{ if(window.__SBJ_MEDALS) window.__SBJ_MEDALS.carry(sd); }catch(e){}   // v40: 훈장은 두 번째 새벽으로 이어 받는다
+    try{ if(window.__SBJ_MUSIC) window.__SBJ_MUSIC.carry(sd); }catch(e){}   // v42: 들은 곡과 결말을 본 기록도 이어 받는다
     if(carry.party.haneui&&carry.party.haneui.charm) wearCharm("haneui",carry.party.haneui.charm);
     setDiff(hard?"hard":"normal");
     st.hasSave=saveGame()||st.hasSave;
@@ -28013,7 +28015,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
 (function(){
   const NAV=window.__SBJ_NAV, RQ=window.__SBJ_REQ;
   if(!NAV||!window.__RPG) return;
-  const BUILD="v41", SW_NAME="saebyeokjong-pwa-v41";
+  const BUILD="v42", SW_NAME="saebyeokjong-pwa-v42";
 
   /* ---------- 길잡이: 목표 글(goalText)에서 말투와 갈 곳을 고른다 ----------
      goalText가 진행 깃발을 읽어 만든 글을 기준으로 삼으므로, 목표 글이 바뀌어도 오래된 안내가 남지 않는다.
@@ -29196,6 +29198,373 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   };
 })();
 /* ===== v41 END ===== */
+/* ===== v42 START: 음악실 · 엔딩 다시 보기 (tools/v42/v42_section.js → inject_v42.py) ===== */
+(function(){
+  if(!window.__RPG||typeof audio==="undefined"||typeof updateMenu!=="function"||typeof drawMenu!=="function"||typeof accessibleMenuStatus!=="function"||typeof update!=="function"||typeof snapshot!=="function"||typeof applySnap!=="function"||typeof newGame!=="function"||typeof drawEnding!=="function"||typeof endingPageHint!=="function"||typeof endingContinueHint!=="function"||typeof musicForMap!=="function") return;
+  /* 수첩 「모음」 맨 위의 두 줄: 「음악실」과 「엔딩 다시 보기」.
+     - 음악실: 게임의 곡 16개. 보통 놀이에서 처음 흐른 곡이 열린다(연습·오늘의 박자 안에서 흐른 곡은 세지 않음). 못 들은 곡은 「? ? ?」과 처음 들리는 장.
+       고르면 기존 소리 엔진(audio.setSong)으로 흐르고, 음량·소리 끔 설정을 그대로 따른다. 나갈 때 들판 음악으로 되돌린다.
+     - 저장: 맨 위 열쇠 mus={t:[열린 곡 ...], c:1(결말을 본 적 있음)} — 옛 저장에는 없으며, 없으면 끝낸 장에서 되살린다. 비어 있으면 적지 않는다.
+     - 엔딩 다시 보기: 8장을 마친 뒤(또는 이어 받은 기록) 열린다. 결말 글과 제작진을 다시 보여 주기만 하고 깃발·돈·훈장·저장을 건드리지 않는다. B로 건너뛴다. */
+  const say=function(){ try{ if(typeof syncAccessibleStatus==="function") syncAccessibleStatus(); }catch(e){} };
+  const sfxm=function(k){ try{ audio.sfx[k](); }catch(e){} };
+  /* id, 이름, 처음 들리는 장(0=처음부터, 99=결말 뒤), 흐르는 곳, 빠르기(곡 악보와 같음) */
+  const TRACKS=[
+    {id:"title",  name:"첫 종소리",     ch:0,  where:"제목 화면",                 bpm:80},
+    {id:"town",   name:"물결목의 저녁", ch:1,  where:"물결목 마을과 이웃 마을",    bpm:96},
+    {id:"field",  name:"들길",          ch:1,  where:"마을 밖 들길과 고갯길",      bpm:104},
+    {id:"cave",   name:"숨은굴",        ch:1,  where:"숨은굴 안",                  bpm:78},
+    {id:"battle", name:"맞서는 박자",   ch:1,  where:"싸움이 이어지는 동안",       bpm:118},
+    {id:"win",    name:"다시 고른 숨",  ch:1,  where:"싸움에서 이긴 뒤",           bpm:112},
+    {id:"boss",   name:"그늘 앞에 서다", ch:1, where:"우두머리와 맞설 때",         bpm:128},
+    {id:"ending", name:"새벽종",        ch:1,  where:"장을 마칠 때와 결말",        bpm:84},
+    {id:"mist",   name:"안개정",        ch:2,  where:"안개정과 이슬잠",            bpm:84},
+    {id:"castle", name:"노을성",        ch:2,  where:"노을성과 종루 길",           bpm:88},
+    {id:"echo",   name:"메아리터",      ch:3,  where:"메아리터와 물가의 우물",     bpm:70},
+    {id:"spire",  name:"종루",          ch:5,  where:"종루와 종 앞",               bpm:76},
+    {id:"reed",   name:"갈숲나루",      ch:6,  where:"갈숲나루와 갈숲",            bpm:72},
+    {id:"fork",   name:"갈림길",        ch:7,  where:"갈림길 강둑",                bpm:100},
+    {id:"dawn",   name:"새벽 마당",     ch:8,  where:"새벽 종 마당과 오름길",      bpm:88},
+    {id:"hidden", name:"숨은 종지기",   ch:99, where:"굴 가장 안쪽의 종지기",      bpm:92}
+  ];
+  const BYID={}; TRACKS.forEach(function(t,i){ t.i=i; BYID[t.id]=t; });
+  const ROWS=9, ROW_TOP=34, ROW_H=15, ROW_L=12, ROW_R=180;
+  function chLabel(t){ return t.ch===0?"처음부터":t.ch===99?"결말 뒤":t.ch+"장"; }
+
+  /* ---- 저장소 ---- */
+  function fresh(){ return {t:{},c:0}; }
+  function clean(raw){
+    const m=fresh();
+    if(!raw||typeof raw!=="object") return m;
+    if(Array.isArray(raw.t)) raw.t.slice(0,60).forEach(function(id){ if(typeof id==="string"&&BYID[id]&&id!=="title") m.t[id]=1; });
+    if(raw.c) m.c=1;
+    return m;
+  }
+  st.mus=fresh();
+  function worth(){ return st.mus.c||Object.keys(st.mus.t).length>0; }
+  function ids(){ return TRACKS.filter(function(t){ return st.mus.t[t.id]; }).map(function(t){ return t.id; }); }
+  /* 옛 저장 → 끝낸 장까지 들었을 곡을 되살린다(진행 깃발로) */
+  function retroFrom(f,m){
+    f=f&&typeof f==="object"?f:{};
+    let top=0; for(let n=1;n<=8;n++) if(f["ch"+n+"end"]) top=n;
+    TRACKS.forEach(function(t){
+      if(t.ch>=1&&t.ch<=8&&t.ch<=top) m.t[t.id]=1;
+      if(t.id==="hidden"&&f.pgDone) m.t[t.id]=1;
+    });
+    if(f.ch8end) m.c=1;
+    return m;
+  }
+  function isOpen(id){ return id==="title"||!!(st.mus&&st.mus.t[id]); }
+  function openCount(){ return TRACKS.filter(function(t){ return isOpen(t.id); }).length; }
+  function endingOpen(){ return !!((st.flags&&st.flags.ch8end)||(st.mus&&st.mus.c)); }
+  const _snap=snapshot;
+  snapshot=function(){
+    const d=_snap.apply(this,arguments);
+    if(d&&st.mus&&worth()){ const o={t:ids()}; if(st.mus.c) o.c=1; d.mus=o; }
+    return d;
+  };
+  const _apply=applySnap;
+  applySnap=function(d){
+    const r=_apply.apply(this,arguments);
+    const had=!!(d&&d.mus&&typeof d.mus==="object");
+    st.mus=clean(had?d.mus:null);
+    if(!had) retroFrom(st.flags,st.mus);
+    lastSong=""; 
+    return r;
+  };
+  const _new=newGame;
+  newGame=function(){
+    const r=_new.apply(this,arguments);
+    st.mus=fresh(); lastSong="";
+    return r;
+  };
+
+  /* ---- 곡이 처음 흐를 때 열기(보통 놀이에서만) ---- */
+  let lastSong="";
+  function inScreen(){ const m=st.menu, e=st.ending; return !!((m&&m.kind==="x42music")||(e&&e.x42)); }
+  function track(){
+    if(!st.mus||st.mode==="title"||inScreen()) return;
+    const b=st.battle; if(b&&b._practice) return;
+    const s=audio.song;
+    if(s!==lastSong){
+      lastSong=s;
+      if(BYID[s]&&s!=="title") st.mus.t[s]=1;
+    }
+    if(st.flags&&st.flags.ch8end&&!st.mus.c) st.mus.c=1;
+  }
+
+  /* ---- 박 따라 깜빡이는 작은 그림(곡이 시작한 때부터 센다) ---- */
+  let pulseT=0;
+  const _tick=audio.tickMusic;
+  audio.tickMusic=function(dt){
+    const m=st.menu, e=st.ending;
+    if((m&&m.kind==="x42music"&&m.playing)||(e&&e.x42)) pulseT+=dt;
+    return _tick.apply(this,arguments);
+  };
+  function restart(id){
+    // 같은 곡이 이미 흐르는 중이면 setSong이 그냥 돌아오므로, 다른 곡을 거쳐 처음부터 다시 흐르게 한다
+    try{ audio.gesture(); }catch(e){}
+    try{ if(audio.song===id) audio.setSong(id==="title"?"town":"title"); audio.setSong(id); }catch(e){}
+    pulseT=0;
+  }
+  function restoreSong(prev){
+    try{ if(prev&&BYID[prev]) audio.setSong(prev); else musicForMap(); }catch(e){ try{ musicForMap(); }catch(e2){} }
+  }
+  function audioNote(){
+    if(!(window.AudioContext||window.webkitAudioContext)) return "이 기기에서는 소리를 낼 수 없다";
+    if(st.muted) return "소리 끔 · 설정에서 켜면 들린다";
+    return "";
+  }
+
+  /* ---- 음악실 ---- */
+  function openRoom(prev){
+    st.mode="menu";
+    st.menu={kind:"x42music",idx:0,top:0,prev:prev||null,prevSong:audio.song,playing:"",opts:TRACKS.map(function(t){ return t.name; })};
+    sfxm("menu"); say();
+  }
+  function stopTrack(m,quiet){
+    if(!m.playing) return;
+    m.playing="";
+    restoreSong(m.prevSong);
+    if(!quiet) sfxm("cancel");
+  }
+  function leaveRoom(m){
+    stopTrack(m,true);
+    const prev=m.prev;
+    st.menu=prev||null; st.mode=prev?"menu":"play";
+    lastSong=audio.song;
+    sfxm("cancel"); say();
+  }
+  function roomAct(m){
+    const t=TRACKS[m.idx];
+    if(!isOpen(t.id)){ sfxm("cancel"); say(); return; }
+    if(m.playing===t.id){ stopTrack(m); say(); return; }
+    m.playing=t.id; restart(t.id); say();
+  }
+  function roomMove(m,d){
+    const n=TRACKS.length;
+    m.idx=(m.idx+n+d)%n;
+    if(m.idx<m.top) m.top=m.idx;
+    if(m.idx>=m.top+ROWS) m.top=m.idx-ROWS+1;
+    sfxm("menu"); say();
+  }
+  function drawBars(x,y,on){
+    // 흐르는 곡 표시: 세 줄이 박 따라 오르내린다
+    const t=pulseT*6;
+    for(let k=0;k<3;k++){ const h=on?2+Math.round(3+3*Math.sin(t+k*1.7)):2; rr(x+k*3,y+8-h,2,h,"#e8c86a"); }
+  }
+  function drawRoom(m){
+    const C=COL;
+    win(6,6,180,276);
+    text("음악실",18,13,C.gold,11,"left","title");
+    const cnt="들은 곡 "+openCount()+" / "+TRACKS.length;
+    text(cnt,176,15,C.dim,8,"right");
+    rr(16,28,160,1,"rgba(201,165,90,0.35)");
+    const n=TRACKS.length;
+    if(m.idx<m.top) m.top=m.idx; if(m.idx>=m.top+ROWS) m.top=m.idx-ROWS+1;
+    for(let k=0;k<ROWS&&m.top+k<n;k++){
+      const i=m.top+k, t=TRACKS[i], y=ROW_TOP+2+k*ROW_H, on=i===m.idx, open=isOpen(t.id), play=m.playing===t.id;
+      if(on){ rr(ROW_L,y-2,ROW_R-ROW_L,ROW_H-1,"rgba(232,200,106,0.16)"); rr(ROW_L,y+ROW_H-4,ROW_R-ROW_L,1,"rgba(232,200,106,0.35)"); drawCursor(10,y); }
+      text(String(i+1).padStart(2,"0"),22,y+1,C.dim,8);
+      text(open?t.name:"? ? ?",40,y,open?(on||play?C.gold:C.tx):C.dim,10);
+      if(play) drawBars(166,y+1,true);
+      else if(!open) text(chLabel(t),176,y+1,C.dim,8,"right");
+    }
+    if(n>ROWS){ const sh=ROWS*ROW_H, bh=Math.max(10,sh*ROWS/n), by=ROW_TOP+2+(sh-bh)*(m.top/(n-ROWS)); rr(181,ROW_TOP+2,2,sh,"rgba(255,255,255,0.08)"); rr(181,by,2,bh,"rgba(232,200,106,0.6)"); }
+    // 지금 흐르는 곡
+    rr(16,172,160,1,"rgba(201,165,90,0.35)");
+    const pt=m.playing?BYID[m.playing]:null;
+    text("지금 흐르는 곡",18,178,C.dim,8);
+    if(pt){
+      drawBars(18,190,true);
+      text(pt.name,34,190,C.gold,10);
+      const beat=60/pt.bpm, ph=(pulseT%beat)/beat, bi=Math.floor(pulseT/beat)%4;
+      for(let k=0;k<4;k++){ const on=k===bi; ctx.save(); ctx.globalAlpha=on?1:0.35; ctx.fillStyle=on?"#e8c86a":"#9a8a6a"; ctx.beginPath(); ctx.arc(120+k*9,196,on?2.6:1.8,0,Math.PI*2); ctx.fill(); ctx.restore(); }
+      ctx.save(); ctx.globalAlpha=0.75*(1-ph); ctx.strokeStyle="#e8c86a"; ctx.lineWidth=1; ctx.beginPath(); ctx.arc(162,196,2+(1-ph)*5,0,Math.PI*2); ctx.stroke(); ctx.restore();
+      text("분당 "+pt.bpm+"박",176,178,C.dim,8,"right");
+    } else {
+      text("흐르는 곡 없음",18,190,C.dim,10);
+    }
+    rr(16,208,160,1,"rgba(201,165,90,0.35)");
+    const sel=TRACKS[m.idx], open=isOpen(sel.id);
+    text(open?sel.name:"아직 듣지 못한 곡",18,212,C.gold,9);
+    const lines=open?["흐르는 곳 · "+sel.where,"빠르기 분당 "+sel.bpm+"박 · "+chLabel(sel)+"부터"]:[chLabel(sel)+"에서 들을 수 있다.","이야기를 이어 가면 열린다."];
+    lines.forEach(function(l,i){ wrapPx(l,156,9).slice(0,1).forEach(function(w){ text(w,18,226+i*12,C.tx,9); }); });
+    const note=audioNote();
+    if(note) text(note,96,250,"#f0c0a0",8,"center");
+    text("터치 · A "+(m.playing===sel.id?"멈춤":"듣기")+" · B 돌아가기",96,263,C.dim,8,"center");
+  }
+  function roomSR(m){
+    const t=TRACKS[m.idx], open=isOpen(t.id), play=m.playing===t.id;
+    let s="음악실, "+(open?t.name+(play?", 지금 흐르는 중, ":", ")+"흐르는 곳 "+t.where:"아직 듣지 못한 곡, "+chLabel(t)+"에서 들을 수 있음");
+    s+=", "+(m.idx+1)+" / "+TRACKS.length+", 들은 곡 "+openCount()+" / "+TRACKS.length;
+    const note=audioNote(); if(note) s+=", "+note;
+    return s+", A "+(open?(play?"멈추기":"듣기"):"열리지 않음")+", B 돌아가기, 터치로 선택, 방향키 사용 가능";
+  }
+
+  /* ---- 엔딩 다시 보기 ---- */
+  const endImg=new Image(); let endReady=false;
+  endImg.onload=function(){ endReady=true; };
+  try{ endImg.src=SBJ_ASSET("end_dawn"); }catch(e){}
+  function openEnding(prev){
+    const E=window.__SBJ_CH8_END;
+    if(!E||!endingOpen()){ sfxm("cancel"); return false; }
+    const story=E.lines(), cred=E.credits();
+    st.mode="ending"; st.menu=null;
+    st.ending={x42:true,i:0,t:0,lines:story.concat(cred.map(function(c){ return c.join(" · "); })),story:story.length,credits:cred,prev:prev||null,prevSong:audio.song};
+    restart("ending"); say();
+    return true;
+  }
+  function leaveEnding(e){
+    const prev=e.prev, ps=e.prevSong;
+    st.ending=null;
+    st.menu=prev||null; st.mode=prev?"menu":"play";
+    restoreSong(ps); lastSong=audio.song;
+    sfxm("cancel"); say();
+  }
+  function endStep(e){
+    e.t++;
+    if(tapped("select")){ try{ audio.toggleMute(); }catch(err){} }
+    const last=e.i>=e.lines.length-1;
+    if(tapped("b")||tapped("start")){ leaveEnding(e); }
+    else if(tapped("a")){
+      if(last) leaveEnding(e);
+      else { e.i++; sfxm("talk"); say(); }
+    }
+    if(typeof clearJust==="function") clearJust();
+  }
+  function drawReplay(e){
+    const credit=e.i>=e.story, t=e.t||0, C=COL;
+    rr(0,0,W,H,credit?"#141a30":"#1a1a2c");
+    if(endReady){
+      ctx.save(); ctx.globalAlpha=credit?0.55:1;
+      ctx.drawImage(endImg,0,0,endImg.width,endImg.height,0,0,W,108);
+      ctx.restore();
+      const g=ctx.createLinearGradient(0,84,0,112); g.addColorStop(0,"rgba(20,22,40,0)"); g.addColorStop(1,credit?"#141a30":"#1a1a2c");
+      ctx.fillStyle=g; ctx.fillRect(0,84,W,28);
+    }
+    if(credit){
+      const c=(e.credits[e.i-e.story])||[];
+      c.forEach(function(ln,i){ text(ln,96,128+i*20+(i?6:0),i?C.tx:C.gold,i?11:14,"center",i?undefined:"title"); });
+    } else {
+      win(10,112,172,110);
+      text("새벽종  ·  8장",96,119,C.gold,12,"center","title");
+      wrapPx(e.lines[e.i]||"",156,11).slice(0,5).forEach(function(ln,i){ text(ln,18,140+i*16,C.tx,11); });
+      if((t>>4)&1) text("▼",166,206,C.gold,11);
+    }
+    text("다시 보기 · 저장은 바뀌지 않는다",96,236,C.dim,8,"center");
+    const last=e.i>=e.lines.length-1;
+    text(last?"A 돌아가기":"A 다음 ("+(e.i+1)+"/"+e.lines.length+") · B 건너뛰기",96,252,last?C.gold:C.dim,9,"center");
+  }
+  const _ech=endingContinueHint;
+  endingContinueHint=function(){
+    const e=st.ending;
+    if(st.mode==="ending"&&e&&e.x42) return e.i>=e.lines.length-1?"A 돌아가기":"";
+    return _ech.apply(this,arguments);
+  };
+  const _eph=endingPageHint;
+  endingPageHint=function(){
+    const e=st.ending;
+    if(e&&e.x42) return "A 다음 ("+(e.i+1)+"/"+e.lines.length+"), B 건너뛰기";
+    return _eph.apply(this,arguments);
+  };
+  const _de=drawEnding;
+  drawEnding=function(){
+    const e=st.ending;
+    if(e&&e.x42) return drawReplay(e);
+    return _de.apply(this,arguments);
+  };
+  const _up=update;
+  update=function(){
+    const e=st.ending;
+    if(st.mode==="ending"&&e&&e.x42){ endStep(e); return; }
+    track();
+    return _up.apply(this,arguments);
+  };
+
+  /* ---- 메뉴 연결 ---- */
+  const _um=updateMenu;
+  updateMenu=function(){
+    const m=st.menu;
+    if(m&&m.kind==="x42music"){
+      if(tapped("up")) roomMove(m,-1);
+      else if(tapped("down")) roomMove(m,1);
+      else if(tapped("a")) roomAct(m);
+      else if(tapped("b")||tapped("start")) leaveRoom(m);
+      if(typeof clearJust==="function") clearJust();
+      return;
+    }
+    return _um.apply(this,arguments);
+  };
+  const _dm=drawMenu;
+  drawMenu=function(){
+    const m=st.menu;
+    if(m&&m.kind==="x42music"){ drawRoom(m); return; }
+    return _dm.apply(this,arguments);
+  };
+  const _ams=accessibleMenuStatus;
+  accessibleMenuStatus=function(){
+    const m=st.menu;
+    if(m&&m.kind==="x42music") return roomSR(m);
+    return _ams.apply(this,arguments);
+  };
+  // 터치: 줄을 누르면 고르고, 고른 줄을 다시 누르면 A, 아래 안내줄은 B, 위아래로 밀면 목록이 움직인다
+  (function wire(){
+    const cv=window.__RPG.canvas; if(!cv||cv.__v42Tap) return; cv.__v42Tap=true;
+    function toLogic(e){ const r=cv.getBoundingClientRect(); return {x:(e.clientX-r.left)*W/Math.max(1,r.width),y:(e.clientY-r.top)*H/Math.max(1,r.height)}; }
+    let from=null;
+    cv.addEventListener("pointerdown",function(e){
+      const m=st.menu;
+      if(st.mode==="menu"&&m&&m.kind==="x42music"&&e.isPrimary&&e.button===0){ from={id:e.pointerId,p:toLogic(e),m:m}; e.preventDefault(); } else from=null;
+    },{passive:false});
+    ["pointerup","pointercancel"].forEach(function(type){ cv.addEventListener(type,function(e){
+      const f=from; if(!f||f.id!==e.pointerId) return; from=null;
+      const m=st.menu; if(type!=="pointerup"||st.mode!=="menu"||m!==f.m) return;
+      const to=toLogic(e), dy=f.p.y-to.y, dx=Math.abs(f.p.x-to.x), n=TRACKS.length;
+      const inList=function(p){ return p.x>=ROW_L&&p.x<ROW_R&&p.y>=ROW_TOP&&p.y<ROW_TOP+ROWS*ROW_H; };
+      if(Math.abs(dy)>=8&&dx<=Math.abs(dy)){
+        if(!inList(f.p)) return;
+        const top=Math.max(0,Math.min(n-ROWS,m.top+Math.round(dy/ROW_H)));
+        if(top!==m.top){ m.top=top; m.idx=Math.max(top,Math.min(top+ROWS-1,m.idx)); sfxm("menu"); say(); }
+        return;
+      }
+      if(dx>=8||Math.abs(dy)>=8) return;
+      if(to.y>=255){ just.b=1; return; }
+      if(!inList(to)) return;
+      const idx=m.top+Math.floor((to.y-ROW_TOP)/ROW_H);
+      if(idx>=n) return;
+      if(idx===m.idx) just.a=1; else { m.idx=idx; sfxm("menu"); say(); }
+    }); });
+  })();
+
+  /* ---- 수첩 「모음」 맨 위 두 줄(tools/v9_section.js가 불러간다) ---- */
+  function book(){
+    const open=endingOpen();
+    return [
+      {k:"음악",name:"음악실",got:true,room:"music",right:openCount()+" / "+TRACKS.length,head:"음악실",lines:["지금까지 들은 곡을 다시 들을 수 있다.","A를 누르면 문이 열린다. B로 돌아간다."]},
+      {k:"엔딩",name:"엔딩 다시 보기",got:open,room:"ending",right:open?"A 보기":"잠김",head:"엔딩 다시 보기",lines:open?["새벽종을 울린 날의 끝을 다시 본다.","저장은 바뀌지 않는다. B로 건너뛴다."]:["아직 열리지 않았다.","8장을 마치면 열린다."]}
+    ];
+  }
+  function openEntry(which,prev){
+    if(which==="music"){ openRoom(prev); return true; }
+    if(which==="ending"){ return openEnding(prev); }
+    return false;
+  }
+
+  window.__SBJ_MUSIC={
+    tracks:TRACKS.map(function(t){ return {id:t.id,name:t.name,ch:t.ch,where:t.where,bpm:t.bpm,open:isOpen(t.id)}; }),
+    list:function(){ return TRACKS.map(function(t){ return {id:t.id,name:t.name,ch:t.ch,where:t.where,bpm:t.bpm,open:isOpen(t.id)}; }); },
+    count:openCount, total:TRACKS.length, isOpen:isOpen, endingOpen:endingOpen,
+    book:book, openEntry:openEntry, openRoom:openRoom, openEnding:openEnding,
+    carry:function(sd){ st.mus=clean(sd&&sd.mus); if(!(sd&&sd.mus)) retroFrom(sd&&sd.flags,st.mus); lastSong=""; },
+    retroFrom:function(f){ return retroFrom(f,fresh()); },
+    clean:clean, ids:ids, track:track,
+    pulse:function(){ return pulseT; },
+    state:function(){ const m=st.menu; return {room:!!(m&&m.kind==="x42music"),playing:m&&m.kind==="x42music"?m.playing:"",idx:m&&m.kind==="x42music"?m.idx:-1,top:m&&m.kind==="x42music"?m.top:-1,ending:!!(st.ending&&st.ending.x42),endI:st.ending&&st.ending.x42?st.ending.i:-1,last:lastSong}; },
+    note:audioNote
+  };
+})();
+/* ===== v42 END ===== */
 
 })();
 })();
