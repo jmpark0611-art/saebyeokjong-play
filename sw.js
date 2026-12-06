@@ -1,4 +1,4 @@
-const CACHE="saebyeokjong-pwa-v48";
+const CACHE="saebyeokjong-pwa-v49";
 const ASSETS=[
 "./",
 "./index.html",
@@ -6,6 +6,8 @@ const ASSETS=[
 "./favicon.ico",
 "./icon-192.png",
 "./icon-512.png",
+"./icon-maskable-192.png",
+"./icon-maskable-512.png",
 "./apple-touch-icon.png",
 "./assets/fonts/Galmuri11.woff2?v=1f09ad8ded",
 "./assets/fonts/Galmuri11Bold.woff2?v=72a11adb27",
