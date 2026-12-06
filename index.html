@@ -1484,6 +1484,9 @@ const audio=(()=>{
     "hidden":makeScore(92,"V1i1I3C1i1V3R3V1i1V7V1i1I3S1O1I3C5I1C7O3I3C3i3C1i1V3R3V3H3R3V1i1C3V78","T3G3T3G3P3A3P3A3L3g3L3g3P3A3G3Z3A3T3A3T3M3g3P3A3G3Z3G3Q3T3G3T7")
   };
   /* ===== SCORES END ===== */
+  // v67: 첫새벽울림 전용 곡(음악실 16곡 목록 밖). 종루·결말 곡을 다시 쓰지 않는다.
+  SONGS.firstdawn=makeScore(90,"i3V3N3V3i3O1S1W7O3i3V3i3C3i1V1R7V3i3O3W3j7W7O3S3W3S3O3i3O7","M7g7M7g7T7g7P7A7M7g7M7U7M7g7M78");
+  PERC.firstdawn=4;
   function setSong(name){
     if(song===name && cur===SONGS[name]) return;
     song=name; cur=SONGS[name]||SONGS.town; idx=0; acc=0; bpm=cur.bpm||90;
@@ -28277,7 +28280,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
 (function(){
   const NAV=window.__SBJ_NAV, RQ=window.__SBJ_REQ;
   if(!NAV||!window.__RPG) return;
-  const BUILD="v66", SW_NAME="saebyeokjong-pwa-v66";
+  const BUILD="v67", SW_NAME="saebyeokjong-pwa-v67";
 
   /* ---------- 길잡이: 목표 글(goalText)에서 말투와 갈 곳을 고른다 ----------
      goalText가 진행 깃발을 읽어 만든 글을 기준으로 삼으므로, 목표 글이 바뀌어도 오래된 안내가 남지 않는다.
@@ -34350,6 +34353,89 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   };
 })();
 /* ===== v66 END ===== */
+/* ===== v67 START: 들판 아래 조작 안내 · 첫새벽울림 곡 (tools/v67/v67_section.js → inject_v67.py) ===== */
+(function(){
+  "use strict";
+
+  const WALK_HINT="방향 이동 · A 살피기 · 메뉴";
+
+  function walkingField(){
+    if(!st||st.mode!=="play"||st.dialog||st.menu||st.shop||st.battle||st.ending) return false;
+    if(typeof controlMode==="function"&&controlMode()!=="field") return false;
+    const warning=typeof encounterWarning==="function"&&encounterWarning()||"";
+    const held=typeof heldEncounterHint==="function"&&heldEncounterHint()||"";
+    return !(warning||held);
+  }
+
+  function underWalkHint(){
+    if(!walkingField()) return null;
+    const notice=typeof encounterEscapeNotice==="function"&&encounterEscapeNotice()||"";
+    const rat=typeof firstRatHint==="function"&&firstRatHint()||"";
+    const parts=[];
+    if(notice) parts.push(notice);
+    if(rat){
+      parts.push(rat);
+      if(typeof FIRST_RAT_DETOUR==="string"&&FIRST_RAT_DETOUR) parts.push(FIRST_RAT_DETOUR);
+    }
+    parts.push(WALK_HINT);
+    return parts.join("\n");
+  }
+
+  function isObjectiveValue(value){
+    const raw=String(value==null?"":value);
+    if(!raw) return false;
+    if(typeof FIELD_CONTROL_HINT==="string"&&raw===FIELD_CONTROL_HINT) return true;
+    let field="";
+    try{ if(typeof fieldControlHint==="function") field=fieldControlHint()||""; }catch(e){}
+    if(!field) return false;
+    if(raw===field||raw.indexOf(field)>=0||field.indexOf(raw)>=0&&raw.length>=8) return true;
+    const lines=field.split("\n").filter(Boolean);
+    return lines.length>0&&lines.every(function(l){ return raw.indexOf(l)>=0; });
+  }
+  if(typeof updateControlHint==="function"){
+    const _uch=updateControlHint;
+    updateControlHint=function(value){
+      const walk=underWalkHint();
+      if(walk!=null&&isObjectiveValue(value)) value=walk;
+      return _uch.call(this,value);
+    };
+  }
+
+
+  function isFirstdawnFight(){
+    const b=st.battle;
+    if(!b) return false;
+    const ens=b.enemies||[];
+    return ens.some(function(e){ return e&&(e.id==="firstdawn"||e.mon==="firstdawn"); });
+  }
+  if(typeof musicForMap==="function"){
+    const _mfm=musicForMap;
+    musicForMap=function(){
+      if(st.mode!=="title"&&st.mode!=="ending"){
+        if(isFirstdawnFight()){ try{ audio.setSong("firstdawn"); }catch(e){} return; }
+        if(st.mode!=="battle"&&st.mapId==="dawnbell"){ try{ audio.setSong("firstdawn"); }catch(e){} return; }
+      }
+      return _mfm.apply(this,arguments);
+    };
+  }
+  if(typeof startBattle==="function"){
+    const _sb=startBattle;
+    startBattle=function(ids,isBoss){
+      const r=_sb.apply(this,arguments);
+      if(isFirstdawnFight()){ try{ audio.setSong("firstdawn"); }catch(e){} }
+      return r;
+    };
+  }
+
+  window.__SBJ_V67={
+    walkHint:WALK_HINT,
+    underWalkHint:underWalkHint,
+    walkingField:walkingField,
+    isFirstdawnFight:isFirstdawnFight,
+    song:"firstdawn"
+  };
+})();
+/* ===== v67 END ===== */
 
 })();
 })();
