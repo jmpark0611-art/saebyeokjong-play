@@ -28135,7 +28135,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
 (function(){
   const NAV=window.__SBJ_NAV, RQ=window.__SBJ_REQ;
   if(!NAV||!window.__RPG) return;
-  const BUILD="v49", SW_NAME="saebyeokjong-pwa-v49";
+  const BUILD="v50", SW_NAME="saebyeokjong-pwa-v50";
 
   /* ---------- 길잡이: 목표 글(goalText)에서 말투와 갈 곳을 고른다 ----------
      goalText가 진행 깃발을 읽어 만든 글을 기준으로 삼으므로, 목표 글이 바뀌어도 오래된 안내가 남지 않는다.
@@ -29943,7 +29943,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
        localStorage에서 그 네 열쇠만 지금 칸의 열쇠로 바꿔 읽고 쓴다. 그래서 자동 저장·저장 장소·두 번째 새벽·기록 코드가 모두 그 칸 안에서만 일어난다.
      - 칸마다 따로: 저장 글 전체(훈장·들은 곡·난이도·박자 돕기는 저장 글 안에 있다). 기기 공통: 본 대사·오늘의 박자·설정·박자 최고 기록 등 다른 열쇠.
      - 옛 기록(칸 열쇠 없음)은 1번 칸으로 읽히고, 다음 저장 전까지 글자 하나 바뀌지 않는다(칸 열쇠도 1번이면 적지 않는다).
-     - 칸 지우기는 두지 않는다(새로 시작으로 덮을 때만, 위험 확인을 거쳐서). */
+     - 칸 지우기(v50): 찬 칸에서 ◀ 또는 「지우기」. 두 번 확인(「정말 지울까요?」·「두 번 확인」) 뒤에 그 칸의 저장 열쇠만 지운다(저장 글 안의 훈장·들은 곡·난이도·박자 돕기·탑 기록과, 그 칸의 맡김 백업 셋). 다른 칸과 기기 열쇠는 건드리지 않는다. */
   const LS=(function(){ try{ return window.localStorage; }catch(e){ return null; } })();
   if(!LS) return;
   const PER=["saebyeokjong_ch1_save","saebyeokjong_save_clear_backup","saebyeokjong_save_backup_prev","saebyeokjong_save_archive"];
@@ -29967,6 +29967,36 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     n=n|0; if(n<1||n>N) return false;
     if(n!==active){ try{ s0.call(LS,SLOT_KEY,String(n)); }catch(e){ return false; } active=n; clearCaches(); }
     return true;
+  }
+  /* v50: 한 칸만 지운다. 진짜 열쇠 이름으로 바로 지운다(바꿔 읽기를 타면 지금 칸이 지워질 수 있다). */
+  function slotKeyList(n){ const a=[]; for(let i=0;i<PER.length;i++) a.push(keyOf(n,i)); return a; }
+  function clearSlot(n){
+    n=n|0; if(n<1||n>N) return false;
+    if(!has(n)) return false;
+    slotKeyList(n).forEach(function(k){ try{ r0.call(LS,k); }catch(e){} });
+    hasCache=null;
+    let fell=0;
+    if(active===n){
+      let next=0; for(let k=1;k<=N;k++) if(has(k)){ next=k; break; }
+      fell=next||1;
+      if(fell!==active){ try{ s0.call(LS,SLOT_KEY,String(fell)); }catch(e){ return false; } active=fell; }
+    }
+    clearCaches();
+    try{ st.hasSave=any(); }catch(e){}
+    if(pick){
+      pick.info[n]=info(n);
+      pick.confirm=null;
+      pick.note=n+"번 칸을 지웠다"+(fell?" · 지금 칸은 "+fell+"번":"");
+      if(pick.mode==="cont"&&!any()) closePick();
+      else if(pick.mode==="cont"&&pick.idx===n-1){ for(let k=1;k<=N;k++) if(has(k)){ pick.idx=k-1; break; } }
+    }
+    say();
+    return true;
+  }
+  function startErase(n){
+    if(!pick||!has(n)) return false;
+    pick.confirm={kind:"del",n:n,idx:0,step:1}; pick.note="";
+    beep("menu"); say(); return true;
   }
   const say=function(){ try{ if(typeof syncAccessibleStatus==="function") syncAccessibleStatus(); }catch(e){} };
   const beep=function(k){ try{ audio.sfx[k](); }catch(e){} };
@@ -30002,7 +30032,9 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   let pick=null;             // {mode:"cont"|"new", idx, info:[...], confirm:null|{n,idx}}
   const PK={x:12,y:40,w:168,head:34,row:44,gap:4,back:18};
   function geom(){ const top=PK.y+PK.head, rows=[]; for(let i=0;i<N;i++) rows.push({x:PK.x+6,y:top+i*PK.row,w:PK.w-12,h:PK.row-PK.gap});
-    const back={x:PK.x+6,y:top+N*PK.row,w:PK.w-12,h:PK.back}; const help=back.y+back.h+6; return {rows:rows,back:back,help:help,foot:help+12,h:help+12+19-PK.y}; }
+    const back={x:PK.x+6,y:top+N*PK.row,w:PK.w-12,h:PK.back}; const help=back.y+back.h+6;
+    const erase=rows.map(function(r){ const ew=mpx("지우기",8)+12; return {x:r.x+r.w-4-ew,y:r.y+r.h-17,w:ew,h:16}; });
+    return {rows:rows,back:back,help:help,foot:help+12,h:help+12+19-PK.y,erase:erase}; }
   function openPick(mode){
     const inf=[null]; for(let k=1;k<=N;k++) inf[k]=info(k);
     let idx=active-1;
@@ -30043,27 +30075,49 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
       text(L.a,r.x+8,r.y+4,sel?GOLD():TX(),10);
       if(L.at) text(L.at,r.x+r.w-6,r.y+5,DIM(),8,"right");
       text(L.b,r.x+8,r.y+17,L.empty?DIM():(L.bad?RED:TX()),9);
-      text(L.c,r.x+8,r.y+29,L.empty?DIM():"#c9eee4",8);
+      if(L.empty) text(L.c,r.x+8,r.y+29,DIM(),8);
+      else {
+        const maxc=r.w-16-mpx("지우기",8)-8;
+        text(fit([L.c,L.c.replace("놀이 ","")],maxc,8),r.x+8,r.y+29,"#c9eee4",8);
+        text("지우기",r.x+r.w-6,r.y+29,sel?"#ff9aa2":"rgba(184,192,212,0.75)",8,"right");
+      }
     }
     const b=g.back, bs=p.idx===N&&!p.confirm;
     rr(b.x,b.y,b.w,b.h,bs?"rgba(232,200,106,0.20)":"rgba(255,255,255,0.05)");
     text("돌아가기",b.x+8,b.y+4,bs?GOLD():TX(),10);
     rr(PK.x+10,g.help-4,PK.w-20,1,"rgba(232,200,106,0.30)");
     text(fit([helpLine()],PK.w-16,8),96,g.help,p.note?RED:TX(),8,"center");
-    text("↑↓ 고르기 · A 결정 · B 돌아가기",96,g.foot,DIM(),8,"center");
+    const canErase=p.idx<N&&has(p.idx+1)&&!p.confirm;
+    text(canErase?"◀ 지우기 · A 결정 · B 돌아가기":"↑↓ 고르기 · A 결정 · B 돌아가기",96,g.foot,DIM(),8,"center");
     if(p.confirm) drawConfirm(p.confirm);
   }
   const CF={x:18,y:84,w:156,h:132,row:18};
-  function cfRows(){ const y0=CF.y+72; return [{x:CF.x+8,y:y0,w:CF.w-16,h:CF.row-2,label:"그만두기"},{x:CF.x+8,y:y0+CF.row+2,w:CF.w-16,h:CF.row-2,label:"덮어쓰고 새로 시작"}]; }
+  function cfRows(){
+    const y0=CF.y+72, c=pick&&pick.confirm;
+    const lab=(c&&c.kind==="del")?((c.step|0)>=2?"정말 지운다":"지운다"):"덮어쓰고 새로 시작";
+    return [{x:CF.x+8,y:y0,w:CF.w-16,h:CF.row-2,label:"그만두기"},{x:CF.x+8,y:y0+CF.row+2,w:CF.w-16,h:CF.row-2,label:lab}];
+  }
   function drawConfirm(c){
     rr(0,0,W,H,"rgba(20,4,8,0.55)");
     win(CF.x,CF.y,CF.w,CF.h);
     rr(CF.x+10,CF.y+21,CF.w-20,1,RED_LINE);
-    const inf=pick.info[c.n];
-    text(c.n+"번 칸에 기록이 있다",96,CF.y+8,RED,10,"center");
-    text(fit([inf&&!inf.bad?inf.ch+" · "+inf.place:"",inf&&!inf.bad?inf.ch:"읽을 수 없는 기록"],CF.w-20,8),96,CF.y+27,TX(),8,"center");
-    text("새로 시작해 저장하면",96,CF.y+40,DIM(),8,"center");
-    text("이 기록은 덮여 사라진다",96,CF.y+52,RED,8,"center");
+    const inf=pick.info[c.n], del=c.kind==="del", step=(c.step|0)||1;
+    if(del){
+      text(step>=2?"두 번 확인":"정말 지울까요?",96,CF.y+8,RED,10,"center");
+      text(fit([inf&&!inf.bad?inf.ch+" · "+inf.place:"",inf&&!inf.bad?inf.ch:"읽을 수 없는 기록",c.n+"번 칸"],CF.w-20,8),96,CF.y+27,TX(),8,"center");
+      if(step>=2){
+        text("이 칸의 저장은 되돌릴 수 없다",96,CF.y+40,RED,8,"center");
+        text("다른 칸과 이 기기는 그대로다",96,CF.y+52,DIM(),8,"center");
+      } else {
+        text(c.n+"번 칸의 기록이 사라진다",96,CF.y+40,RED,8,"center");
+        text("다른 칸과 이 기기는 그대로다",96,CF.y+52,DIM(),8,"center");
+      }
+    } else {
+      text(c.n+"번 칸에 기록이 있다",96,CF.y+8,RED,10,"center");
+      text(fit([inf&&!inf.bad?inf.ch+" · "+inf.place:"",inf&&!inf.bad?inf.ch:"읽을 수 없는 기록"],CF.w-20,8),96,CF.y+27,TX(),8,"center");
+      text("새로 시작해 저장하면",96,CF.y+40,DIM(),8,"center");
+      text("이 기록은 덮여 사라진다",96,CF.y+52,RED,8,"center");
+    }
     cfRows().forEach(function(r,i){
       const sel=c.idx===i;
       rr(r.x,r.y,r.w,r.h,sel?(i===1?"rgba(224,120,128,0.30)":"rgba(232,200,106,0.20)"):"rgba(255,255,255,0.05)");
@@ -30097,6 +30151,12 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   }
   function confirmChoose(){
     const c=pick&&pick.confirm; if(!c) return;
+    if(c.kind==="del"){
+      if(c.idx===0){ beep("cancel"); pick.confirm=null; say(); return; }
+      if((c.step|0)<2){ c.step=2; c.idx=0; beep("menu"); say(); return; }
+      if(clearSlot(c.n)) beep("ok"); else beep("cancel");
+      return;
+    }
     if(c.idx===0){ beep("cancel"); pick.confirm=null; say(); return; }
     go("new",c.n);
   }
@@ -30114,8 +30174,12 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     if(tapped("up")){ p.idx=(p.idx+n-1)%n; p.note=""; beep("menu"); say(); return; }
     if(tapped("down")){ p.idx=(p.idx+1)%n; p.note=""; beep("menu"); say(); return; }
     if(tapped("b")){ beep("cancel"); closePick(); return; }
+    if(tapped("left")||tapped("select")){
+      if(p.idx<N&&has(p.idx+1)) startErase(p.idx+1); else beep("cancel");
+      return;
+    }
     if(tapped("a")||tapped("start")){ choose(); return; }
-    tapped("left"); tapped("right");
+    tapped("right");
   }
   function inR(p,r){ return p.x>=r.x&&p.x<r.x+r.w&&p.y>=r.y&&p.y<r.y+r.h; }
   function pointer(p){
@@ -30128,6 +30192,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
       return true;
     }
     const g=geom();
+    for(let i=0;i<N;i++) if(has(i+1)&&inR(p,g.erase[i])){ pick.idx=i; pick.note=""; startErase(i+1); return true; }
     for(let i=0;i<N;i++) if(inR(p,g.rows[i])){ pick.idx=i; pick.note=""; choose(); return true; }
     if(inR(p,g.back)){ pick.idx=N; choose(); return true; }
     if(!inR(p,{x:PK.x,y:PK.y,w:PK.w,h:g.h})){ beep("cancel"); closePick(); }
@@ -30169,6 +30234,10 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     if(st.mode==="title"&&pick){
       const p=pick;
       if(p.confirm){ const c=p.confirm, inf=p.info[c.n];
+        if(c.kind==="del"){
+          const step=(c.step|0)||1;
+          return (step>=2?"두 번 확인, ":"정말 지울까요, ")+c.n+"번 칸, "+(inf&&!inf.bad?inf.ch+" "+inf.place+", ":"")+(step>=2?"이 칸의 저장은 되돌릴 수 없다, 다른 칸과 이 기기는 그대로다, ":"이 칸의 기록이 사라진다, 다른 칸과 이 기기는 그대로다, ")+cfRows()[c.idx].label+", "+(c.idx+1)+" / 2, A 결정, B 그만두기";
+        }
         return c.n+"번 칸에 기록이 있다, "+(inf&&!inf.bad?inf.ch+" "+inf.place+", ":"")+"새로 시작해 저장하면 이 기록은 덮여 사라진다, "+cfRows()[c.idx].label+", "+(c.idx+1)+" / 2, A 결정, B 그만두기"; }
       const head=p.mode==="new"?"처음부터, 기록 칸 고르기":"이어 하기, 기록 칸 고르기";
       let row="돌아가기";
@@ -30231,8 +30300,9 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   window.__SBJ_OVL={quiet:quiet};
   window.__SBJ_SLOT={N:N,fmtPlay:fmtSlotPlay,active:function(){ return active; },setActive:setActive,has:has,any:any,used:used,info:info,tag:tag,raw:raw,keyOf:keyOf,PER:PER.slice(),SLOT_KEY:SLOT_KEY,
     pointer:pointer,restoreUI:restoreUI,restoreSlot:function(n){ if(n>=1&&n<=N){ restoreSlot=n; const b=document.getElementById("bk-slots"); if(b) paintRestore(b.__sum||""); } return restoreSlot; },
-    pick:function(){ return pick?{mode:pick.mode,idx:pick.idx,confirm:pick.confirm?{n:pick.confirm.n,idx:pick.confirm.idx}:null,note:pick.note,lines:[1,2,3].map(function(n){ return slotLines(n,pick.info[n],pick.mode); })}:null; },
-    openPick:function(m){ openPick(m==="new"?"new":"cont"); }, closePick:closePick, geom:function(){ return {pk:PK,g:geom(),cf:CF,rows:cfRows()}; }, refresh:function(){ hasCache=null; }};
+    pick:function(){ return pick?{mode:pick.mode,idx:pick.idx,confirm:pick.confirm?{n:pick.confirm.n,idx:pick.confirm.idx,kind:pick.confirm.kind||"over",step:pick.confirm.step||1}:null,note:pick.note,lines:[1,2,3].map(function(n){ return slotLines(n,pick.info[n],pick.mode); })}:null; },
+    openPick:function(m){ openPick(m==="new"?"new":"cont"); }, closePick:closePick, geom:function(){ return {pk:PK,g:geom(),cf:CF,rows:cfRows()}; }, refresh:function(){ hasCache=null; },
+    clearSlot:clearSlot, startErase:startErase, keysOf:slotKeyList };
 })();
 /* ===== v45 END ===== */
 /* ===== v46 START: 메아리 탑 — 결말 뒤 열 층 박자 도전 (tools/v46/v46_section.js → inject_v46.py) ===== */
@@ -31139,6 +31209,132 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   };
 })();
 /* ===== v49 END ===== */
+/* ===== v50 START: 짧은 방 여백의 반복을 깨고 소품을 드문드문 둠 (기록 칸 지우기는 v45) (tools/v50/v50_section.js → inject_v50.py) ===== */
+(function(){
+  if(typeof window.__x49margin!=="function") return;
+
+  /* v49는 방 가장자리를 거울처럼 이어 붙여 짧은 방의 빈 칸을 채웠다. 같은 기둥이 좌우·위아래로 반복되어 보였다.
+     v50은 띠(고리)마다 정해진 만큼 밀어 붙이고 일부 칸을 뒤집어, 같은 무늬가 되풀이되지 않게 한다.
+     문·사람 근처를 피해 항아리·통·상자 같은 소품을 드문드문 둔다. 네트워크는 쓰지 않는다.
+     비교용으로 window.__SBJ_ROOMFILL.useLegacy(true) 를 켜면 v49 거울만 쓴다. */
+  const _legacy=window.__x49margin;
+  const SHORT_TYP={interior:1,cave:1,castle:1};
+  const DECOR=["pot","barrel","crate","sack","bucket","firewood"];
+
+  function hash(s){
+    let h=2166136261;
+    s=String(s);
+    for(let i=0;i<s.length;i++) h=Math.imul(h^s.charCodeAt(i),16777619);
+    return h>>>0;
+  }
+  function unfold(dist,p0,len){
+    if(len<=0) return p0;
+    const ring=Math.floor(dist/len), rem=dist%len;
+    return (ring%2===0)?(p0+len-1-rem):(p0+rem);   // 첫 고리는 거울, 다음 고리는 같은 방향으로
+  }
+  function blocked(tx,ty,m){
+    const warps=m.warps||[], npcs=m.npcs||[];
+    for(let i=0;i<warps.length;i++){
+      const w=warps[i], wx=w.x|0, wy=w.y|0;
+      if(Math.abs(wx-tx)<=1&&Math.abs(wy-ty)<=1) return true;
+      const dir=w.dir||"down";
+      if(dir==="down"&&Math.abs(wx-tx)<=1&&ty>=wy) return true;
+      if(dir==="up"&&Math.abs(wx-tx)<=1&&ty<=wy) return true;
+      if(dir==="left"&&Math.abs(wy-ty)<=1&&tx<=wx) return true;
+      if(dir==="right"&&Math.abs(wy-ty)<=1&&tx>=wx) return true;
+    }
+    for(let i=0;i<npcs.length;i++){
+      const n=npcs[i];
+      if(Math.abs((n.x|0)-tx)<=1&&Math.abs((n.y|0)-ty)<=1) return true;
+    }
+    return false;
+  }
+
+  window.__x49margin=function(m,rec,cx,cy,TW,S,VW,VH,gx,gy,imgScale){
+    const RF=window.__SBJ_ROOMFILL;
+    if(window.__SBJ_NOROOMFILL||!m||!SHORT_TYP[m.typ]||!rec||!rec.g||!rec.gOk) return;
+    if(RF&&RF.legacy) return _legacy.apply(this,arguments);
+    const img=rec.g, iw=img.naturalWidth||img.width||0, ih=img.naturalHeight||img.height||0; if(!iw||!ih) return;
+    let b; if(m.typ==="interior"&&typeof interiorBounds==="function") b=interiorBounds(m); else b={x0:0,y0:0,x1:m.w,y1:m.h};
+    const rx=b.x0*TW-cx, ry=b.y0*TW-cy, rw=(b.x1-b.x0)*TW, rh=(b.y1-b.y0)*TW;
+    const hasL=rx>0.5, hasR=rx+rw<VW-0.5, hasT=ry>0.5, hasB=ry+rh<VH-0.5;
+    if(!(hasL||hasR||hasT||hasB)) return;
+    const padX=rec.padX||0, padY=rec.padY||0, wx=b.x1-b.x0, wy=b.y1-b.y0;
+    if(wx<=0||wy<=0) return;
+    const sm=ctx.imageSmoothingEnabled; ctx.imageSmoothingEnabled=false;
+    const id=st.mapId||m.name||"";
+    const tx0=Math.floor(cx/TW)-1, ty0=Math.floor(cy/TW)-1, tx1=Math.ceil((cx+VW)/TW)+1, ty1=Math.ceil((cy+VH)/TW)+1;
+    let n=0;
+    const decors=[];
+    const sideCount={t:0,b:0,l:0,r:0};
+
+    for(let ty=ty0;ty<ty1;ty++){
+      for(let tx=tx0;tx<tx1;tx++){
+        if(tx>=b.x0&&tx<b.x1&&ty>=b.y0&&ty<b.y1) continue;   // 방 안은 이미 그려져 있다
+        const outX=tx<b.x0||tx>=b.x1, outY=ty<b.y0||ty>=b.y1;
+        if(!outX&&!outY) continue;
+        let side="t";
+        if(outY&&ty<b.y0) side="t"; else if(outY&&ty>=b.y1) side="b"; else if(tx<b.x0) side="l"; else side="r";
+        const distY=ty<b.y0?b.y0-1-ty:ty>=b.y1?ty-b.y1:-1;
+        const distX=tx<b.x0?b.x0-1-tx:tx>=b.x1?tx-b.x1:-1;
+        const ring=Math.max(distX,distY,0);
+        const hStrip=hash(id+"|"+side+"|"+ring);
+        const offX=(hStrip%Math.max(1,Math.min(3,wx)));         // 띠마다 0~2칸 밀어 붙임
+        const offY=((hStrip>>>4)%Math.max(1,Math.min(3,wy)));
+        let sx=tx, sy=ty;
+        if(outX) sx=unfold(distX,b.x0,wx); else sx=tx;
+        if(outY) sy=unfold(distY,b.y0,wy); else sy=ty;
+        if(outY) sx=b.x0+((sx-b.x0+offX)%wx+wx)%wx;
+        if(outX) sy=b.y0+((sy-b.y0+offY)%wy+wy)%wy;
+        const hTile=hash(id+"|"+tx+","+ty);
+        const flipH=!!(hStrip&4)||((hTile%6)===0);
+        const flipV=!!(hStrip&8)&&((hTile%7)===0);
+        const srcX=(sx+padX)*32, srcY=(sy+padY)*32;
+        if(srcX<0||srcY<0||srcX+32>iw+0.5||srcY+32>ih+0.5) continue;
+        const dx=Math.round(tx*TW-cx), dy=Math.round(ty*TW-cy);
+        if(dx>=VW||dy>=VH||dx+TW<=0||dy+TW<=0) continue;
+        ctx.save();
+        ctx.translate(dx+(flipH?TW:0),dy+(flipV?TW:0));
+        ctx.scale(flipH?-1:1,flipV?-1:1);
+        ctx.drawImage(img,srcX,srcY,32,32,0,0,TW,TW);
+        ctx.restore();
+        n++;
+        // 소품: 드물고, 문·사람 옆은 피하고, 한쪽마다 세 개까지
+        if(!blocked(tx,ty,m)&&sideCount[side]<3&&(hTile%11===0)){
+          const kind=DECOR[(hTile>>>8)%DECOR.length];
+          decors.push({dx:dx,dy:dy,tx:tx,ty:ty,kind:kind,side:side});
+          sideCount[side]++;
+        }
+      }
+    }
+    if(typeof blit32==="function"){
+      for(let i=0;i<decors.length;i++){
+        const d=decors[i];
+        try{ blit32(d.kind,d.dx,d.dy,TW,TW); }catch(e){}
+      }
+    }
+    // 둘레 그늘(v49와 같은 세기): 방 가장자리에서 화면 끝으로 갈수록 어둡게
+    const A0=0.34, A1=0.9, dark=function(a){ return "rgba(14,9,22,"+a+")"; };
+    function shade(x,y,w,h,x0,y0,x1,y1){ if(w<=0||h<=0) return; const g=ctx.createLinearGradient(x0,y0,x1,y1); g.addColorStop(0,dark(A0)); g.addColorStop(1,dark(A1)); ctx.fillStyle=g; ctx.fillRect(x,y,w,h); }
+    if(hasT) shade(0,0,VW,ry,0,ry,0,0);
+    if(hasB) shade(0,ry+rh,VW,VH-(ry+rh),0,ry+rh,0,VH);
+    const y0s=Math.max(0,ry), y1s=Math.min(VH,ry+rh);
+    if(hasL) shade(0,y0s,rx,y1s-y0s,rx,0,0,0);
+    if(hasR) shade(rx+rw,y0s,VW-(rx+rw),y1s-y0s,rx+rw,0,VW,0);
+    ctx.imageSmoothingEnabled=sm;
+    if(RF&&RF.stats){ RF.stats.draws++; RF.stats.last={id:id,n:n,decor:decors.length,decors:decors.map(function(d){return {tx:d.tx,ty:d.ty,side:d.side,kind:d.kind};}),L:hasL,R:hasR,T:hasT,B:hasB}; }
+  };
+
+  const prev=window.__SBJ_ROOMFILL||{stats:{fills:0,draws:0,last:null},off:function(v){ window.__SBJ_NOROOMFILL=!!v; }};
+  window.__SBJ_ROOMFILL={
+    stats:prev.stats||{fills:0,draws:0,last:null},
+    off:function(v){ window.__SBJ_NOROOMFILL=!!v; },
+    useLegacy:function(v){ this.legacy=!!v; },
+    legacy:false,
+    hash:hash
+  };
+})();
+/* ===== v50 END ===== */
 
 })();
 })();
