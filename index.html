@@ -28288,7 +28288,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
 (function(){
   const NAV=window.__SBJ_NAV, RQ=window.__SBJ_REQ;
   if(!NAV||!window.__RPG) return;
-  const BUILD="v70", SW_NAME="saebyeokjong-pwa-v70";
+  const BUILD="v71", SW_NAME="saebyeokjong-pwa-v71";
 
   /* ---------- 길잡이: 목표 글(goalText)에서 말투와 갈 곳을 고른다 ----------
      goalText가 진행 깃발을 읽어 만든 글을 기준으로 삼으므로, 목표 글이 바뀌어도 오래된 안내가 남지 않는다.
@@ -34666,6 +34666,128 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   };
 })();
 /* ===== v70 END ===== */
+/* ===== v71 START: 메아리 우물에서 이름을 부르면 위패가 떨리고 물결이 인다 (tools/v71/v71_section.js → inject_v71.py) ===== */
+(function(){
+  if(!window.__RPG||typeof interact!=="function"||typeof drawWorld!=="function") return;
+  /* 이야기 성경: 위패는 「누가 부르면 잠깐 떨린다」. 3장 메아리 우물에서 이름을 바른 차례로 만지면
+     그 위패 위에 이름이 낮게 떠서 떨리고, 우물 물에 동심 물결이 인다. 차례가 틀리면 짧게 흐트러진다.
+     바른 이름은 그 장이 리셋되기 전까지 희미하게 남는다. 대사·깃발·차례·rhyWin 은 그대로다.
+     window.__SBJ_V71_OFF=true 로 끈다. */
+  const CALL_MS=2400, FAIL_MS=900, LISTEN_MS=2200, LINGER=0.38;
+  const NAMES={dew:"이슬",star:"별",river:"강"};
+  const COL={dew:"#9be7e0",star:"#f0e2a8",river:"#8ec4f0"};
+  const STATS={calls:0,fails:0,listens:0,last:null};
+  let evs=[]; // {kind:"call"|"fail"|"listen", id, at, tab}
+
+  function now(){ return (typeof performance!=="undefined"&&performance.now)?performance.now():Date.now(); }
+  function sfx(k){ try{ if(audio&&audio.sfx&&typeof audio.sfx[k]==="function") audio.sfx[k](); }catch(e){} }
+  function tabOf(id){ const m=typeof map==="function"?map():null; return (m&&m.tablets||[]).find(function(t){ return t.id===id; })||null; }
+  function waterTiles(){ const m=map(), tiles=m&&m.tiles||[], out=[]; for(let y=0;y<tiles.length;y++) for(let x=0;x<tiles[y].length;x++) if(tiles[y][x]==="~") out.push({x:x,y:y}); return out; }
+  function push(kind,id){
+    evs=evs.filter(function(e){ return now()-e.at<CALL_MS+200 || e.kind==="call"&&e.id!==id; });
+    evs.push({kind:kind,id:id||null,at:now(),tab:id?tabOf(id):null});
+    STATS.last=kind;
+  }
+  function listen(){ if(window.__SBJ_V71_OFF) return; push("listen",null); STATS.listens++; sfx("wind"); }
+  function call(id,ok){ if(window.__SBJ_V71_OFF) return; push(ok?"call":"fail",id); if(ok) STATS.calls++; else STATS.fails++; sfx(ok?"magic":"cancel"); }
+  function age(e){ return now()-e.at; }
+  function active(){ return evs.some(function(e){ const m=e.kind==="fail"?FAIL_MS:e.kind==="listen"?LISTEN_MS:CALL_MS; return age(e)<m; }); }
+  function prime(ms){ evs.forEach(function(e){ e.at=now()-(ms||80); }); }
+
+  const _in=interact;
+  interact=function(){
+    if(window.__SBJ_V71_OFF||st.mapId!=="well") return _in.apply(this,arguments);
+    const before=(st.flags.ch3names||[]).slice();
+    const heard=!!(st.x8&&st.x8.wellOrderHeard);
+    const d=DIRS[st.dir]||[0,1], fx=st.x+d[0], fy=st.y+d[1];
+    const tab=typeof reachableWellTablet==="function"?reachableWellTablet(fx,fy):null;
+    const atWell=typeof canListenToWell==="function"&&canListenToWell(fx,fy);
+    _in.apply(this,arguments);
+    const after=st.flags.ch3names||[];
+    const heard2=!!(st.x8&&st.x8.wellOrderHeard);
+    if(atWell&&(heard2&&!heard||st.mode==="dialog"&&(st.dialog&&/물결이 낮게/.test((st.dialog.lines||[]).join(" "))))) listen();
+    else if(tab&&after.length>before.length) call(tab.id,true);
+    else if(tab&&st.mode==="dialog"&&/흐트러졌다/.test((st.dialog.lines||[]).join(" "))) call(tab.id,false);
+    else if(tab&&st.flags.ch3gate&&st.mode==="dialog"&&/제자리에 돌려/.test((st.dialog.lines||[]).join(" "))) call(tab.id,true);
+  };
+
+  function drawFx(){
+    if(window.__SBJ_V71_OFF||st.mapId!=="well") return;
+    const m=map(); if(!m||m.typ!=="cave") return;
+    const S=2, TW=16*S, VW=384, VH=576, cam=camera(), cx=cam.camX*S, cy=cam.camY*S;
+    ctx.save(); ctx.setTransform(1,0,0,1,0,0); ctx.imageSmoothingEnabled=false;
+    const tnow=now();
+    // 물결
+    const waters=waterTiles();
+    if(waters.length){
+      let sx=0,sy=0; waters.forEach(function(w){ sx+=(w.x+.5)*TW; sy+=(w.y+.5)*TW; });
+      const wx=sx/waters.length-cx, wy=sy/waters.length-cy;
+      evs.forEach(function(e){
+        const life=e.kind==="fail"?FAIL_MS:LISTEN_MS, a=tnow-e.at; if(a<0||a>life) return;
+        const k=a/life, rings=e.kind==="fail"?2:4;
+        for(let i=0;i<rings;i++){
+          const u=(k+i/rings)%1.0001, r=8+u*(e.kind==="listen"?54:36), al=(1-u)*(e.kind==="fail"?0.28:0.42);
+          ctx.beginPath(); ctx.strokeStyle="rgba(150,210,230,"+al+")"; ctx.lineWidth=2; ctx.ellipse(wx,wy,r,r*0.45,0,0,Math.PI*2); ctx.stroke();
+        }
+      });
+    }
+    // 위패: 바른 이름은 남고, 지금 부르는 것은 떨린다
+    const got=st.flags.ch3names||[], gated=!!st.flags.ch3gate;
+    const tabs=m.tablets||[];
+    tabs.forEach(function(tab){
+      const kept=gated||got.indexOf(tab.id)>=0;
+      const ev=evs.filter(function(e){ return e.id===tab.id; }).pop();
+      const calling=ev&&(tnow-ev.at)<(ev.kind==="fail"?FAIL_MS:CALL_MS);
+      if(!kept&&!calling) return;
+      const x0=tab.x*TW-cx, y0=tab.y*TW-cy, w=((tab.also&&tab.also[0]?Math.abs(tab.also[0][0]-tab.x)+1:1)*TW), h=TW;
+      const waters=waterTiles(); let wcx=0,wcy=0;
+      if(waters.length){ waters.forEach(function(w){ wcx+=(w.x+.5)*TW; wcy+=(w.y+.5)*TW; }); wcx=wcx/waters.length-cx; wcy=wcy/waters.length-cy; }
+      const mx=x0+w/2+(wcx?Math.sign(wcx-(x0+w/2))*8:0), my=y0-24;
+      let jx=0, jy=0, glow=kept?LINGER:0, shake=0;
+      if(calling){
+        const life=ev.kind==="fail"?FAIL_MS:CALL_MS, u=Math.max(0,1-(tnow-ev.at)/life);
+        shake=ev.kind==="fail"?u*2.6:u*1.8;
+        jx=Math.sin((tnow-ev.at)/18)*shake; jy=Math.cos((tnow-ev.at)/14)*shake*0.45;
+        glow=ev.kind==="fail"?u*0.5:0.55+u*0.45;
+      }
+      const col=COL[tab.id]||"#cde";
+      // 바탕 빛
+      const g=ctx.createRadialGradient(mx+jx,my+4+jy,2,mx+jx,my+4+jy,26);
+      g.addColorStop(0,"rgba(220,255,240,"+(0.18*glow)+")"); g.addColorStop(1,"rgba(220,255,240,0)");
+      ctx.fillStyle=g; ctx.beginPath(); ctx.arc(mx+jx,my+4+jy,26,0,Math.PI*2); ctx.fill();
+      // 이름
+      const name=NAMES[tab.id]||tab.name, fs=calling&&ev.kind!=="fail"?16:15;
+      ctx.save(); ctx.globalAlpha=Math.min(1,glow+(calling?0.2:0));
+      ctx.font="bold "+fs+"px Galmuri11, sans-serif"; ctx.textAlign="center"; ctx.textBaseline="middle";
+      const tx=mx+jx, ty=my+jy-8;
+      ctx.lineJoin="round"; ctx.lineWidth=3; ctx.strokeStyle="rgba(12,18,24,0.9)"; ctx.strokeText(name,tx,ty);
+      ctx.shadowColor=col; ctx.shadowBlur=calling?10:5;
+      ctx.fillStyle=col; ctx.fillText(name,tx,ty);
+      ctx.restore();
+      if(calling&&ev.kind==="call"){
+        // 반짝임
+        const u=Math.max(0,1-(tnow-ev.at)/CALL_MS);
+        for(let i=0;i<5;i++){
+          const ang=i*1.256+ (tnow-ev.at)/180, rr=10+(1-u)*14, al=u*0.7;
+          ctx.fillStyle="rgba(255,255,230,"+al+")";
+          ctx.beginPath(); ctx.arc(mx+Math.cos(ang)*rr, my+Math.sin(ang)*rr*0.55, 1.6,0,Math.PI*2); ctx.fill();
+        }
+      }
+    });
+    ctx.restore();
+  }
+
+  const _dw=drawWorld;
+  drawWorld=function(){ _dw.apply(this,arguments); try{ drawFx(); }catch(e){} };
+
+  window.__SBJ_V71={
+    listen:listen, call:call, prime:prime, active:active, age:age,
+    events:function(){ return evs.slice(); },
+    stats:STATS, CALL_MS:CALL_MS, NAMES:NAMES,
+    clear:function(){ evs=[]; }
+  };
+})();
+/* ===== v71 END ===== */
 
 })();
 })();
