@@ -28235,7 +28235,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
 (function(){
   const NAV=window.__SBJ_NAV, RQ=window.__SBJ_REQ;
   if(!NAV||!window.__RPG) return;
-  const BUILD="v59", SW_NAME="saebyeokjong-pwa-v59";
+  const BUILD="v60", SW_NAME="saebyeokjong-pwa-v60";
 
   /* ---------- 길잡이: 목표 글(goalText)에서 말투와 갈 곳을 고른다 ----------
      goalText가 진행 깃발을 읽어 만든 글을 기준으로 삼으므로, 목표 글이 바뀌어도 오래된 안내가 남지 않는다.
@@ -33032,6 +33032,24 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   function pages(){ return Math.max(1,Math.ceil(ERR.length/PER)); }
   function pageOf(i){ return Math.floor(i/PER); }
   function flip(m,d){ const n=pages(); if(n<2) return; const pg=(pageOf(m.idx)+d+n)%n; m.idx=Math.min(ERR.length-1,pg*PER+(m.idx%PER)); beep("menu"); say(); }
+  // v60: 쪽 표시는 아래 안내줄에 둔다(제목 「마을 심부름」과 붙지 않게). 폭이 넘치면 짧은 글로 맞춘다.
+  const FOOT_X=18, FOOT_MAX=162;   // 창 오른쪽(186)에서 6px, 왼쪽 18
+  function footLabel(m){
+    const np=pages();
+    if(np<2) return "↑↓ 고르기 · B 돌아가기";
+    const pg=pageOf(m.idx)+1;
+    const cands=["↑↓ 고르기 · ◀▶ "+pg+"/"+np+"쪽 · B 돌아가기","↑↓ · ◀▶ "+pg+"/"+np+"쪽 · B 돌아가기","◀▶ "+pg+"/"+np+"쪽 · B 돌아가기"];
+    for(let i=0;i<cands.length;i++) if(mpx(cands[i],8)<=FOOT_MAX) return cands[i];
+    return cands[cands.length-1];
+  }
+  function footPageHit(m,x){
+    const lab=footLabel(m), i=lab.indexOf("◀");
+    if(i<0) return false;
+    const x0=FOOT_X+mpx(lab.slice(0,i),8)-4;
+    let j=lab.indexOf("쪽",i); if(j<0) j=i+2;
+    const x1=FOOT_X+mpx(lab.slice(0,j+1),8)+4;
+    return x>=x0&&x<x1;
+  }
   // v58: 띄어쓰기에서만 줄을 바꾸고, 「…」로 묶은 이름은 한 덩이로 둔다(안의 띄어쓰기에서도 끊지 않음). 한 덩이가 너무 길면 그때만 글자 단위로 자른다.
   function chunks(s){
     const out=[]; let cur="", depth=0;
@@ -33072,9 +33090,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     win(6,6,180,276);
     text("마을 심부름",22,10,C.gold,11,"left","title");
     const pg=pageOf(m.idx), np=pages();
-    const cnt=count()+" / "+ERR.length;
-    text(cnt,184,13,C.dim,8,"right");   // v59: 쪽 표시를 제목 줄에 두어 4/6·첫째 줄 강조와 겹치지 않게
-    if(np>1) text("◀ "+(pg+1)+" / "+np+"쪽 ▶",184-mpx(cnt,8)-6,13,C.dim,8,"right");
+    text(count()+" / "+ERR.length,184,13,C.dim,8,"right");
     rr(16,32,160,1,LINE);
     for(let i=pg*PER;i<Math.min(ERR.length,pg*PER+PER);i++){
       const e=ERR[i];
@@ -33089,7 +33105,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     rr(12,DET_Y-4,168,1,LINE);
     const e=ERR[m.idx], lines=[]; detail(e).forEach(function(l){ wrap(l,156,8).forEach(function(w){ lines.push(w); }); });
     lines.slice(0,7).forEach(function(l,i){ text(l,18,DET_Y+i*11,i===0?C.dim:C.tx,8); });
-    text(np>1?"↑↓ 고르기 · ◀▶ 쪽 · B 돌아가기":"↑↓ 고르기 · B 돌아가기",18,265,C.dim,8);
+    text(footLabel(m),FOOT_X,265,C.dim,8);
   }
   function srText(m){
     const e=ERR[m.idx];
@@ -33119,8 +33135,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     cv.addEventListener("pointerdown",function(ev){
       const m=st.menu; if(!m||m.kind!==KIND) return;
       const to=toLogic(ev);
-      if(to.y>=262){ leave(m); return; }
-      if(to.y<32&&to.x>=100&&pages()>1){ flip(m,1); return; }   // 오른쪽 위 「◀ 1 / 2쪽 ▶」를 누르면 다음 쪽(끝에서는 처음으로)
+      if(to.y>=262){ if(pages()>1&&footPageHit(m,to.x)) flip(m,1); else leave(m); return; }
       const base=pageOf(m.idx)*PER;
       if(to.x>=12&&to.x<180&&to.y>=ROW_TOP-3&&to.y<ROW_TOP+PER*ROW_H){ const i=base+Math.floor((to.y-(ROW_TOP-3))/ROW_H); if(i>=0&&i<ERR.length&&i!==m.idx){ m.idx=i; beep("menu"); say(); } }
     });
@@ -33146,6 +33161,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     startTiny:function(id){ startTiny(BY[id]); },
     lines:function(){ const o=[]; ERR.forEach(function(e){ ["idle","offer","wait","found","retry","fail","done","thanks"].forEach(function(k){ if(e[k]) o.push.apply(o,e[k]); }); }); return o; },
     state:function(){ const m=st.menu; return m&&m.kind===KIND?{open:true,idx:m.idx,page:pageOf(m.idx),pages:pages(),prev:!!m.prev}:{open:false}; },
+    footLabel:function(){ const m=st.menu; return m&&m.kind===KIND?footLabel(m):""; },
     wrap:wrap, detail:function(id){ return detail(BY[id]); },
     extend:function(defs){ (defs||[]).forEach(function(e){ if(BY[e.id]) return; ERR.push(e); BY[e.id]=e; NPCID[e.npc]=e; }); }
   };
@@ -33267,6 +33283,12 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   };
 })();
 /* ===== v59 END ===== */
+/* ===== v60 START: 쪽 표시를 아래 줄로, 첫 내려받기 크기 (tools/v60/v60_section.js → inject_v60.py) ===== */
+(function(){
+  /* v60 본문은 v57 목록(쪽 표시를 아래 안내줄 「↑↓ 고르기 · ◀▶ n/n쪽 · B 돌아가기」로 옮김)과
+     글꼴·그림 파일 크기를 줄인 일에 있다. 이 마디는 주입 자리를 지킬 뿐, 화면을 바꾸지 않는다. */
+})();
+/* ===== v60 END ===== */
 
 })();
 })();
