@@ -28294,7 +28294,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
 (function(){
   const NAV=window.__SBJ_NAV, RQ=window.__SBJ_REQ;
   if(!NAV||!window.__RPG) return;
-  const BUILD="v73", SW_NAME="saebyeokjong-pwa-v73";
+  const BUILD="v74", SW_NAME="saebyeokjong-pwa-v74";
 
   /* ---------- 길잡이: 목표 글(goalText)에서 말투와 갈 곳을 고른다 ----------
      goalText가 진행 깃발을 읽어 만든 글을 기준으로 삼으므로, 목표 글이 바뀌어도 오래된 안내가 남지 않는다.
@@ -34739,15 +34739,16 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
         }
       });
     }
-    // 위패: 바른 이름은 남고, 지금 부르는 것은 떨린다
+    // 위패: 바른 이름은 남고, 지금 부르는 것은 떨린다. 자리는 돌 바로 위, 겹치면 v74가 세로로 밀어 낸다.
     const got=st.flags.ch3names||[], gated=!!st.flags.ch3gate;
     const tabs=m.tablets||[];
+    const items=[];
     tabs.forEach(function(tab){
       const kept=gated||got.indexOf(tab.id)>=0;
       const ev=evs.filter(function(e){ return e.id===tab.id; }).pop();
       const calling=ev&&(tnow-ev.at)<(ev.kind==="fail"?FAIL_MS:CALL_MS);
       if(!kept&&!calling) return;
-      const x0=tab.x*TW-cx, y0=tab.y*TW-cy, w=((tab.also&&tab.also[0]?Math.abs(tab.also[0][0]-tab.x)+1:1)*TW), h=TW;
+      const x0=tab.x*TW-cx, y0=tab.y*TW-cy, w=((tab.also&&tab.also[0]?Math.abs(tab.also[0][0]-tab.x)+1:1)*TW);
       const waters=waterTiles(); let wcx=0,wcy=0;
       if(waters.length){ waters.forEach(function(w){ wcx+=(w.x+.5)*TW; wcy+=(w.y+.5)*TW; }); wcx=wcx/waters.length-cx; wcy=wcy/waters.length-cy; }
       const mx=x0+w/2+(wcx?Math.sign(wcx-(x0+w/2))*8:0), my=y0-24;
@@ -34758,32 +34759,38 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
         jx=Math.sin((tnow-ev.at)/18)*shake; jy=Math.cos((tnow-ev.at)/14)*shake*0.45;
         glow=ev.kind==="fail"?Math.max(0.55,u):Math.max(LINGER,0.7+u*0.3);
       }else if(kept){
-        jy=Math.sin(tnow/420)*2.2;   // 남는 이름은 작게 천천히 떠다닌다
+        jy=Math.sin(tnow/420)*2.2;
         glow=LINGER;
       }
-      const col=COL[tab.id]||"#fff1cc";
       const name=NAMES[tab.id]||tab.name, fs=calling&&ev.kind!=="fail"?FS_CALL:FS;
+      const col=COL[tab.id]||"#fff1cc";
       ctx.font=fs+"px Galmuri14, Galmuri11Bold, Galmuri11, sans-serif";
-      ctx.textAlign="center"; ctx.textBaseline="middle";
-      let tx=mx+jx, ty=my+jy-8;
-      const half=(ctx.measureText(name).width/2)+2;
-      tx=Math.max(PAD+half, Math.min(VW-PAD-half, tx));
-      ty=Math.max(PAD+fs/2, Math.min(VH-PAD-fs/2, ty));
-      BOXES[tab.id]={tx:tx,ty:ty,left:tx-half,right:tx+half,fs:fs,name:name,pad:PAD};
+      const L=window.__SBJ_LABELS, msr=L&&L.measure?L.measure(ctx,name,fs):{half:(ctx.measureText(name).width/2)+2,halfH:fs/2+2};
+      items.push({id:tab.id,tx:mx+jx,ty:my+jy-8,half:msr.half,halfH:msr.halfH,fs:fs,name:name,col:col,glow:glow,calling:calling,ev:ev});
+    });
+    if(window.__SBJ_LABELS&&window.__SBJ_LABELS.layout) window.__SBJ_LABELS.layout(items);
+    else items.forEach(function(it){
+      it.tx=Math.max(PAD+it.half,Math.min(VW-PAD-it.half,it.tx));
+      it.ty=Math.max(PAD+it.halfH,Math.min(VH-PAD-it.halfH,it.ty));
+      it.left=it.tx-it.half; it.right=it.tx+it.half;
+    });
+    Object.keys(BOXES).forEach(function(k){ delete BOXES[k]; });
+    items.forEach(function(it){
+      const tx=it.tx, ty=it.ty;
+      BOXES[it.id]={id:it.id,tx:tx,ty:ty,left:tx-it.half,right:tx+it.half,half:it.half,halfH:it.halfH,fs:it.fs,name:it.name,pad:PAD,preferX:it.preferX,preferY:it.preferY};
       const g=ctx.createRadialGradient(tx,ty+12,2,tx,ty+12,28);
-      g.addColorStop(0,"rgba(255,236,180,"+(0.16*glow)+")"); g.addColorStop(1,"rgba(255,236,180,0)");
+      g.addColorStop(0,"rgba(255,236,180,"+(0.16*it.glow)+")"); g.addColorStop(1,"rgba(255,236,180,0)");
       ctx.fillStyle=g; ctx.beginPath(); ctx.arc(tx,ty+12,28,0,Math.PI*2); ctx.fill();
-      ctx.save(); ctx.globalAlpha=glow;
-      ctx.font=fs+"px Galmuri14, Galmuri11Bold, Galmuri11, sans-serif";
+      ctx.save(); ctx.globalAlpha=it.glow;
+      ctx.font=it.fs+"px Galmuri14, Galmuri11Bold, Galmuri11, sans-serif";
       ctx.textAlign="center"; ctx.textBaseline="middle";
-      ctx.lineJoin="round"; ctx.miterLimit=2; ctx.lineWidth=2; ctx.strokeStyle="#141018"; ctx.strokeText(name,tx,ty);
-      ctx.fillStyle=col; ctx.fillText(name,tx,ty);
+      ctx.lineJoin="round"; ctx.miterLimit=2; ctx.lineWidth=2; ctx.strokeStyle="#141018"; ctx.strokeText(it.name,tx,ty);
+      ctx.fillStyle=it.col; ctx.fillText(it.name,tx,ty);
       ctx.restore();
-      if(calling&&ev.kind==="call"){
-        // 반짝임
-        const u=Math.max(0,1-(tnow-ev.at)/CALL_MS);
+      if(it.calling&&it.ev&&it.ev.kind==="call"){
+        const u=Math.max(0,1-(tnow-it.ev.at)/CALL_MS);
         for(let i=0;i<5;i++){
-          const ang=i*1.256+ (tnow-ev.at)/180, rr=10+(1-u)*14, al=u*0.7;
+          const ang=i*1.256+(tnow-it.ev.at)/180, rr=10+(1-u)*14, al=u*0.7;
           ctx.fillStyle="rgba(255,255,230,"+al+")";
           ctx.beginPath(); ctx.arc(tx+Math.cos(ang)*rr, ty+8+Math.sin(ang)*rr*0.55, 1.6,0,Math.PI*2); ctx.fill();
         }
@@ -34834,9 +34841,10 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
      읽으면 이름과 거품이 물에서 떠오르고, 읽은 돌 위에 또렷이 남는다. 대사·깃발·
      차례·rhyWin·이야기 수치는 그대로다. window.__SBJ_V73_OFF=true 로 끈다. */
   const STONES={
-    oar:{name:"노",cells:[[4,11],[4,12]],col:"#fff3d2"},
-    lamp:{name:"등불",cells:[[12,12],[13,12]],col:"#ffe9b4"},
-    reed:{name:"갈대",cells:[[2,10],[2,11]],col:"#ffe6c8"}
+    // ax·topY 는 그림 속 표식의 가운데·꼭대기(칸). 이름은 그 바로 위에 둔다.
+    oar:{name:"노",cells:[[4,11],[4,12]],col:"#fff3d2",ax:4.5,topY:9.45},
+    lamp:{name:"등불",cells:[[12,12],[13,12]],col:"#ffe9b4",ax:13.0,topY:10.05},
+    reed:{name:"갈대",cells:[[2,10],[2,11]],col:"#ffe6c8",ax:2.20,topY:8.28}
   };
   const IDS=["oar","lamp","reed"];
   const RISE_MS=2000, LINGER=0.85, FS=24, PAD=8;
@@ -34886,31 +34894,45 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     const S=2, TW=16*S, cam=camera(), cx=cam.camX*S, cy=cam.camY*S, tnow=now();
     const got=st.flags.ch6stones||[];
     ctx.save(); ctx.setTransform(1,0,0,1,0,0); ctx.imageSmoothingEnabled=false;
+    const items=[];
     IDS.forEach(function(id){
       const sn=STONES[id];
       const kept=got.indexOf(id)>=0;
       const ev=evs.filter(function(e){ return e.id===id; }).pop();
       const rising=ev&&(tnow-ev.at)<RISE_MS;
       if(!kept&&!rising) return;
-      let minx=1e9,miny=1e9,maxx=-1e9,maxy=-1e9;
-      sn.cells.forEach(function(c){ minx=Math.min(minx,c[0]); miny=Math.min(miny,c[1]); maxx=Math.max(maxx,c[0]); maxy=Math.max(maxy,c[1]); });
-      const mx=((minx+maxx+1)/2)*TW-cx, my=miny*TW-cy-12;
-      let rise=0, glow=kept?LINGER:0;
+      const mx=sn.ax*TW-cx, top=sn.topY*TW-cy;
+      const name=sn.name, fs=rising?FS+2:FS, col=sn.col;
+      ctx.font=fs+"px Galmuri14, Galmuri11Bold, Galmuri11, sans-serif";
+      const L=window.__SBJ_LABELS, msr=L&&L.measure?L.measure(ctx,name,fs):{half:(ctx.measureText(name).width/2)+2,halfH:fs/2+2};
+      const rest=top-(msr.halfH+6); // 표식 꼭대기 바로 위, 작은 틈
+      let ty, glow=kept?LINGER:0;
       if(rising){
         const u=Math.max(0,Math.min(1,(tnow-ev.at)/RISE_MS));
-        rise=-36*u;
+        ty=(top+10)*(1-u)+rest*u; // 돌·물에서 올라와 자리에 멈춘다
         glow=Math.max(LINGER,0.55+0.45*u);
       }else{
-        rise=-36+Math.sin(tnow/420)*2.2;
+        ty=rest+Math.sin(tnow/420)*2.2;
         glow=LINGER;
       }
       const bubbles=ev&&ev.bubbles?ev.bubbles:[0,1,2,3,4].map(function(i){ return {dx:(i-2)*4.2, dy:6, s:2+(i%2)*0.6, ph:i*1.1, sp:0.45}; });
-      bubbles.forEach(function(b){
+      items.push({id:id,tx:mx,ty:ty,half:msr.half,halfH:msr.halfH,fs:fs,name:name,col:col,glow:glow,rising:rising,ev:ev,bubbles:bubbles,mx:mx,top:top});
+    });
+    if(window.__SBJ_LABELS&&window.__SBJ_LABELS.layout) window.__SBJ_LABELS.layout(items);
+    else items.forEach(function(it){
+      it.tx=Math.max(PAD+it.half,Math.min(384-PAD-it.half,it.tx));
+      it.ty=Math.max(PAD+it.halfH,Math.min(576-PAD-it.halfH,it.ty));
+      it.left=it.tx-it.half; it.right=it.tx+it.half;
+    });
+    Object.keys(BOXES).forEach(function(k){ delete BOXES[k]; });
+    items.forEach(function(it){
+      it.bubbles.forEach(function(b){
+        const ev=it.ev, rising=it.rising;
         const k=rising?Math.max(0,Math.min(1,(tnow-ev.at)/RISE_MS)):((tnow/900+b.ph)%1);
-        const al=(rising?(1-k)*0.75:0.32)*glow;
+        const al=(rising?(1-k)*0.75:0.32)*it.glow;
         if(al<=0.04) return;
-        const bx=mx+b.dx+Math.sin(tnow/220+b.ph)*3.2;
-        const by=my+10+b.dy-k*40*b.sp;
+        const bx=it.mx+b.dx+Math.sin(tnow/220+b.ph)*3.2;
+        const by=it.top+8+b.dy-k*28*b.sp;
         ctx.beginPath();
         ctx.fillStyle="rgba(210,240,255,"+al+")";
         ctx.strokeStyle="rgba(160,210,230,"+(al*0.85)+")";
@@ -34918,20 +34940,17 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
         ctx.ellipse(bx,by,b.s*(1+k*0.45),b.s*(1+k*0.6)*0.88,0,0,Math.PI*2);
         ctx.fill(); ctx.stroke();
       });
-      const name=sn.name, fs=rising?FS+2:FS, col=sn.col;
-      ctx.font=fs+"px Galmuri14, Galmuri11Bold, Galmuri11, sans-serif";
-      ctx.textAlign="center"; ctx.textBaseline="middle";
-      const p=clamp(ctx, mx, my+rise-4, name, fs);
-      BOXES[id]={tx:p.tx,ty:p.ty,left:p.tx-p.half,right:p.tx+p.half,fs:fs,name:name,pad:PAD};
-      const g=ctx.createRadialGradient(p.tx,p.ty+10,2,p.tx,p.ty+10,26);
-      g.addColorStop(0,"rgba(255,236,180,"+(0.16*glow)+")"); g.addColorStop(1,"rgba(255,236,180,0)");
-      ctx.fillStyle=g; ctx.beginPath(); ctx.arc(p.tx,p.ty+10,26,0,Math.PI*2); ctx.fill();
-      ctx.save(); ctx.globalAlpha=glow;
-      ctx.font=fs+"px Galmuri14, Galmuri11Bold, Galmuri11, sans-serif";
+      const tx=it.tx, ty=it.ty;
+      BOXES[it.id]={id:it.id,tx:tx,ty:ty,left:tx-it.half,right:tx+it.half,half:it.half,halfH:it.halfH,fs:it.fs,name:it.name,pad:PAD,preferX:it.preferX,preferY:it.preferY,top:it.top};
+      const g=ctx.createRadialGradient(tx,ty+10,2,tx,ty+10,26);
+      g.addColorStop(0,"rgba(255,236,180,"+(0.16*it.glow)+")"); g.addColorStop(1,"rgba(255,236,180,0)");
+      ctx.fillStyle=g; ctx.beginPath(); ctx.arc(tx,ty+10,26,0,Math.PI*2); ctx.fill();
+      ctx.save(); ctx.globalAlpha=it.glow;
+      ctx.font=it.fs+"px Galmuri14, Galmuri11Bold, Galmuri11, sans-serif";
       ctx.textAlign="center"; ctx.textBaseline="middle";
       ctx.lineJoin="round"; ctx.miterLimit=2; ctx.lineWidth=2; ctx.strokeStyle="#141018";
-      ctx.strokeText(name,p.tx,p.ty);
-      ctx.fillStyle=col; ctx.fillText(name,p.tx,p.ty);
+      ctx.strokeText(it.name,tx,ty);
+      ctx.fillStyle=it.col; ctx.fillText(it.name,tx,ty);
       ctx.restore();
     });
     ctx.restore();
@@ -34949,6 +34968,72 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   };
 })();
 /* ===== v73 END ===== */
+/* ===== v74 START: 떠 있는 이름을 돌 바로 위에 두고, 겹치면 세로로 살짝 밀어 낸다 (tools/v74/v74_section.js → inject_v74.py) ===== */
+(function(){
+  /* v73_sunken_names 검토: 갈대(y≈170)와 노(y≈198)가 가로로 겹쳐 거의 붙었고,
+     둘 다 제 돌 바로 위에 있지 않았다. 왼쪽 돌(≈80,270) 위에는 이름이 없었다.
+     위패·잠김골(그리고 같은 방식으로 뜨는 이름)은 먼저 제 돌·위패 바로 위에 놓고,
+     글·윤곽이 화면 안쪽 8px 안에 머물게 고정한 뒤, 가로로 겹치면 세로로 밀어
+     상자 사이가 적어도 4px 떨어지게 한다. 가로로 이미 밀린 이름을 더 움직인다.
+     rhyWin·이야기 수치는 그대로다. window.__SBJ_LABELS 로 위패(v71)·잠김골(v73)이 함께 쓴다. */
+  const PAD=8, GAP=4, VW=384, VH=576;
+
+  function measure(ctx,name,fs){
+    ctx.font=fs+"px Galmuri14, Galmuri11Bold, Galmuri11, sans-serif";
+    return {half:(ctx.measureText(name).width/2)+2, halfH:fs/2+2};
+  }
+  function overlapsX(a,b){ return a.left<b.right-0.01&&b.left<a.right-0.01; }
+  function clampX(it){ it.tx=Math.max(PAD+it.half,Math.min(VW-PAD-it.half,it.tx)); it.left=it.tx-it.half; it.right=it.tx+it.half; }
+  function clampY(it){ it.ty=Math.max(PAD+it.halfH,Math.min(VH-PAD-it.halfH,it.ty)); }
+
+  function layout(items){
+    if(!items||!items.length) return items||[];
+    items.forEach(function(it){
+      if(it.half==null||it.halfH==null){ it.half=it.half||12; it.halfH=it.halfH||14; }
+      it.preferX=it.tx; it.preferY=it.ty;
+      clampX(it); clampY(it);
+      it.shiftX=Math.abs(it.tx-it.preferX);
+    });
+    let moved=true, guard=24;
+    while(moved&&guard--){
+      moved=false;
+      for(let i=0;i<items.length;i++){
+        for(let j=i+1;j<items.length;j++){
+          const a=items[i], b=items[j];
+          if(!overlapsX(a,b)) continue;
+          const need=a.halfH+b.halfH+GAP, d=Math.abs(a.ty-b.ty);
+          if(d>=need-0.01) continue;
+          const slack=need-d, sa=a.shiftX||0, sb=b.shiftX||0;
+          let wa,wb;
+          if(sa+sb>0.5){ wa=sa/(sa+sb); wb=sb/(sa+sb); }
+          else { wa=0.5; wb=0.5; }
+          if(a.ty<=b.ty){ a.ty-=slack*wa; b.ty+=slack*wb; }
+          else { b.ty-=slack*wb; a.ty+=slack*wa; }
+          clampY(a); clampY(b);
+          moved=true;
+        }
+      }
+    }
+    items.forEach(function(it){ it.left=it.tx-it.half; it.right=it.tx+it.half; });
+    return items;
+  }
+
+  function overlaps(items){
+    const list=items||[], bad=[];
+    for(let i=0;i<list.length;i++){
+      for(let j=i+1;j<list.length;j++){
+        const a=list[i], b=list[j];
+        if(!overlapsX(a,b)) continue;
+        const g=Math.abs(a.ty-b.ty)-a.halfH-b.halfH;
+        if(g<GAP-0.05) bad.push({a:a.id,b:b.id,gap:g});
+      }
+    }
+    return bad;
+  }
+
+  window.__SBJ_LABELS={PAD:PAD,GAP:GAP,VW:VW,VH:VH,measure:measure,layout:layout,overlaps:overlaps,overlapsX:overlapsX};
+})();
+/* ===== v74 END ===== */
 
 })();
 })();
