@@ -28140,8 +28140,10 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     });
     (npcsHere()||[]).forEach(function(n){
       const k=n&&want[n.id]; if(!k) return;
-      const sx=Math.round(((n.x+0.5)*TS-cam.camX)*z), sy=Math.round(((n.y-1.3)*TS-cam.camY)*z-(z>1?9:0)+Math.sin(t/12)*1.2);   // 실내는 이름표(「저장」 등) 위로 조금 더 올린다
-      if(sx<10||sx>W-10||sy<46||sy>H-12) return;   // 화면 밖·윗단 위에는 그리지 않는다
+      let sx=Math.round(((n.x+0.5)*TS-cam.camX)*z), sy=Math.round(((n.y-1.3)*TS-cam.camY)*z-(z>1?9:0)+Math.sin(t/12)*1.2);   // 실내는 이름표(「저장」 등) 위로 조금 더 올린다
+      const put=window.__SBJ_V80&&window.__SBJ_V80.placeMark, pos=put?put(sx,sy,k):((sx<10||sx>W-10||sy<46||sy>H-12)?null:{sx:sx,sy:sy});
+      if(!pos) return;
+      sx=pos.sx; sy=pos.sy;
       glow(sx,sy,10,k==="turn"?"rgba(160,230,210,0.6)":"rgba(255,214,120,0.6)");
       ctx.fillStyle="rgba(18,14,30,0.82)"; ctx.beginPath(); ctx.arc(sx,sy,5.5,0,Math.PI*2); ctx.fill();
       ctx.strokeStyle=k==="turn"?"#9bd6c7":"#e8c86a"; ctx.lineWidth=1; ctx.beginPath(); ctx.arc(sx,sy,5.5,0,Math.PI*2); ctx.stroke();
@@ -28294,7 +28296,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
 (function(){
   const NAV=window.__SBJ_NAV, RQ=window.__SBJ_REQ;
   if(!NAV||!window.__RPG) return;
-  const BUILD="v79", SW_NAME="saebyeokjong-pwa-v79";
+  const BUILD="v80", SW_NAME="saebyeokjong-pwa-v80";
 
   /* ---------- 길잡이: 목표 글(goalText)에서 말투와 갈 곳을 고른다 ----------
      goalText가 진행 깃발을 읽어 만든 글을 기준으로 삼으므로, 목표 글이 바뀌어도 오래된 안내가 남지 않는다.
@@ -33061,8 +33063,10 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
       if(e.map!==st.mapId||s<0||s===3) return;
       const kind=(s===0)?"offer":((e.type==="find"&&s===2)||(e.type==="bring"&&bagHas(e.item||"herb")))?"turn":null;
       if(!kind) return;
-      const sx=Math.round(((e.x+0.5)*TS-cam.camX)*z), sy=Math.round(((e.y-1.3)*TS-cam.camY)*z-(z>1?9:0)+Math.sin(t/12)*1.2);
-      if(sx<10||sx>W-10||sy<46||sy>H-12) return;
+      let sx=Math.round(((e.x+0.5)*TS-cam.camX)*z), sy=Math.round(((e.y-1.3)*TS-cam.camY)*z-(z>1?9:0)+Math.sin(t/12)*1.2);
+      const put=window.__SBJ_V80&&window.__SBJ_V80.placeMark, pos=put?put(sx,sy,kind):((sx<10||sx>W-10||sy<46||sy>H-12)?null:{sx:sx,sy:sy});
+      if(!pos) return;
+      sx=pos.sx; sy=pos.sy;
       glow(sx,sy,10,kind==="turn"?"rgba(160,230,210,0.6)":"rgba(255,214,120,0.6)");
       ctx.fillStyle="rgba(18,14,30,0.82)"; ctx.beginPath(); ctx.arc(sx,sy,5.5,0,Math.PI*2); ctx.fill();
       ctx.strokeStyle=kind==="turn"?"#9bd6c7":"#e8c86a"; ctx.lineWidth=1; ctx.beginPath(); ctx.arc(sx,sy,5.5,0,Math.PI*2); ctx.stroke();
@@ -35321,8 +35325,9 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
      작은 빛줄기가 날아간다. 하늬만 있으면 하늬에게로 돌아오고, 솔이·달개가 함께면 세 갈래로 나뉜다.
      응원 구슬은 그 마을 빛깔을 타고, 딱을 세 번 잇으면 이름 둘레에 따뜻한 빛무리가 잠시 숨 쉰다.
      v79: 줄기가 대사 글(「하늬의 소리가 닿았습니다」)과 칸 테두리를 가로지르지 않게, 글 상자 오른쪽 틈을
-     따라 올라간 뒤 이름 줄 높이에서 왼쪽으로 꺾인다. 그릴 때도 글 상자 안은 잘라 글자를 덮지 않는다.
-     이름 줄의 도착 빛은 그대로 보인다. 판정 창(rhyWin)·체력·경험·골드·대사·콤보 숫자는 그대로다.
+     따라 올라간 뒤 이름 줄 높이에서 멈춘다. 그릴 때도 글 상자 안은 잘라 글자를 덮지 않는다.
+     v80: 도착 빛은 큰 둥근 빛이 아니라 이름 아래 짧은 밑줄로 두고, 오른쪽 틈은 「기40」 숫자보다
+     더 오른쪽에 둔다. 숫자 칸은 잘라 글자를 덮지 않는다. 판정 창(rhyWin)·체력·경험·골드·대사·콤보 숫자는 그대로다.
      새 저장 열쇠 없음. window.__SBJ_V78_OFF=true 로 끈다. */
   if(window.__SBJ_V78_OFF) return;
   const FLY_MS=560, GLOW_MS=420, NEED=3, BEAM_R=14, CLIP=3;
@@ -35353,6 +35358,32 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   }
   function living(){ return ports().filter(function(p){ return !p.dead; }); }
 
+  function meas(s,z){
+    try{ return window.__RPG.measurePx(String(s),z); }
+    catch(e){ return String(s).length*z; }
+  }
+  // 일행 줄의 체력·기력 숫자 상자(캔버스 좌표). 도착 빛·줄기가 이 칸을 덮지 않게 쓴다.
+  function numBoxes(){
+    const party=(st&&st.party)||[], statusY=120, rowH=18, colR=186, GAP=4, INKR=4, PAD=2;
+    let mpColW=0, hpColW=0;
+    party.forEach(function(p){
+      mpColW=Math.max(mpColW, meas("기"+(p.mp|0),8), meas("기99",8));
+      const num=(p.hp)+"/"+(p.maxHp);
+      hpColW=Math.max(hpColW, meas(num,8));
+    });
+    return party.map(function(p,i){
+      const y=statusY+5+i*rowH;
+      const mpL=colR-INKR-mpColW, hpR=colR-mpColW-GAP, hpL=hpR-INKR-hpColW;
+      return {
+        id:p.id, name:p.name,
+        mp:{l:(mpL-PAD)*2,t:(y-1)*2,r:(colR+1)*2,b:(y+12)*2},
+        hp:{l:(hpL-PAD)*2,t:(y-1)*2,r:(hpR+PAD)*2,b:(y+12)*2},
+        // 이름 밑줄: 글(9px) 아래, 막대(y+14) 위
+        ul:{x:98*2+4, y:(y+11)*2, w:Math.max(10,meas(p.name,9)*2), h:2}
+      };
+    });
+  }
+
   function layout(){
     const b=st&&st.battle, party=(st&&st.party)||[];
     const nP=Math.max(1,party.length), rowH=18;
@@ -35380,15 +35411,20 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     const text={l:(tx-CLIP)*2,t:(ty-CLIP)*2,r:(tx+tw+CLIP)*2,b:(ty+Math.max(1,lines.length)*lh+CLIP)*2,
                 lines:lines,tx:tx,ty:ty,tw:tw,lh:lh,sz:sz,port:!!port};
     const panel={l:8,t:msgTop*2,r:376,b:(msgTop+usedH)*2,msgTop:msgTop,usedH:usedH,statusH:statusH};
-    lastLay={text:text,panel:panel};
+    lastLay={text:text,panel:panel,nums:numBoxes()};
     return lastLay;
   }
   function gutterX(lay,k,n){
     const t=lay&&lay.text, p=lay&&lay.panel;
-    const minX=(t?t.r:300)+8;
-    const maxX=Math.min(384-8,(p?p.r:376)-4);
-    const spread=(k-(n-1)/2)*5;
-    return Math.max(8,Math.min(maxX,Math.max(minX,360)+spread));
+    let numR=t?t.r:300;
+    (lay&&lay.nums||[]).forEach(function(row){
+      if(row.mp) numR=Math.max(numR,row.mp.r);
+      if(row.hp) numR=Math.max(numR,row.hp.r);
+    });
+    const minX=numR+6;
+    const maxX=Math.min(384-3,(p?p.r:376)+8);
+    const spread=Math.max(0,(k-(n-1)/2)*3);
+    return Math.max(minX,Math.min(maxX,minX+spread));
   }
   function route(from,to,k,n,lay){
     const gx=gutterX(lay,k,n);
@@ -35411,6 +35447,15 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     const p=pad||0;
     return x>=t.l-p&&x<=t.r+p&&y>=t.t-p&&y<=t.b+p;
   }
+  function inNums(x,y,lay,pad){
+    const p=pad||0;
+    return ((lay&&lay.nums)||[]).some(function(row){
+      return [row.mp,row.hp].some(function(b){
+        return b&&x>=b.l-p&&x<=b.r+p&&y>=b.t-p&&y<=b.b+p;
+      });
+    });
+  }
+  function covered(x,y,lay,pad){ return inText(x,y,lay,pad)||inNums(x,y,lay,pad); }
 
   function tokOf(){ return (st&&st.battle)||null; }
   function resetIfNew(){
@@ -35452,10 +35497,17 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     ctx.fillStyle=col||"#ffffff"; ctx.fillRect(Math.round(x),Math.round(y),1,1);
   }
   function clipOutText(lay){
-    const t=lay&&lay.text; if(!t) return false;
+    const t=lay&&lay.text;
+    const nums=(lay&&lay.nums)||[];
+    if(!t&&!nums.length) return false;
     ctx.beginPath();
     ctx.rect(0,0,384,576);
-    ctx.rect(t.l,t.t,Math.max(1,t.r-t.l),Math.max(1,t.b-t.t));
+    if(t) ctx.rect(t.l,t.t,Math.max(1,t.r-t.l),Math.max(1,t.b-t.t));
+    nums.forEach(function(row){
+      [row.mp,row.hp].forEach(function(b){
+        if(b) ctx.rect(b.l,b.t,Math.max(1,b.r-b.l),Math.max(1,b.b-b.t));
+      });
+    });
     ctx.clip("evenodd");
     return true;
   }
@@ -35496,7 +35548,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
         ctx.globalCompositeOperation="lighter";
         ctx.strokeStyle="rgba(255,230,160,0.42)"; ctx.lineWidth=2; ctx.lineJoin="round"; ctx.lineCap="round";
         drawPath(m);
-        if(!inText(p.x,p.y,lay,BEAM_R)){
+        if(!covered(p.x,p.y,lay,BEAM_R)){
           const g=ctx.createRadialGradient(p.x,p.y,0,p.x,p.y,BEAM_R);
           g.addColorStop(0,"rgba(255,252,230,1)");
           g.addColorStop(0.35,m.col); g.addColorStop(1,"rgba(255,200,80,0)");
@@ -35504,7 +35556,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
           ctx.fillStyle="#fffdf0"; ctx.fillRect(Math.round(p.x)-2,Math.round(p.y)-2,5,5);
           for(let k=1;k<=6;k++){
             const q=at(m,Math.max(0,u-k*0.05));
-            if(inText(q.x,q.y,lay,4)) continue;
+            if(covered(q.x,q.y,lay,4)) continue;
             ctx.globalAlpha=0.5-k*0.06; ctx.fillStyle=m.col; ctx.fillRect(Math.round(q.x)-1,Math.round(q.y)-1,3,3);
           }
           ctx.globalAlpha=1;
@@ -35515,14 +35567,21 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     });
     ctx.restore();
 
-    // 도착 빛·이름 줄 빛무리는 글 상자 밖(상태칸)에 그린다
+    // 도착 빛: 이름 아래 짧은 밑줄. 기력·체력 숫자는 덮지 않는다.
+    const nums=lay.nums||numBoxes();
     motes.forEach(function(m){
       if(!m.done) return;
-      const a=1-Math.min(1,(m.arr||0)/GLOW_MS), R=8+10*(1-a);
+      const a=1-Math.min(1,(m.arr||0)/GLOW_MS);
+      const row=nums.filter(function(r){ return r.id===m.who; })[0];
+      const ul=row&&row.ul;
+      if(!ul) return;
       ctx.globalCompositeOperation="lighter";
-      ctx.globalAlpha=0.7*a;
-      ctx.fillStyle=m.col; ctx.beginPath(); ctx.arc(m.ax,m.ay,R,0,Math.PI*2); ctx.fill();
-      glint(m.ax,m.ay,2+2*a,0.9*a,m.col);
+      ctx.globalAlpha=0.9*a;
+      ctx.fillStyle=m.col||"#ffe3a0";
+      ctx.fillRect(ul.x,ul.y,ul.w,ul.h);
+      ctx.globalAlpha=0.65*a;
+      ctx.fillStyle="#fff8dc";
+      ctx.fillRect(ul.x,ul.y,ul.w,1);
       ctx.globalAlpha=1; ctx.globalCompositeOperation="source-over";
     });
     ctx.restore();
@@ -35579,13 +35638,71 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     prime:prime, clear:clearAll,
     motes:function(){ return motes.slice(); },
     ports:ports, judge:judge, layout:layout, msgBox:function(){ return (lastLay||layout()).text; },
-    samples:samples, at:at,
+    numBoxes:function(){ return (lastLay||layout()).nums||numBoxes(); },
+    samples:samples, at:at, inNums:inNums,
     streak:function(){ return streak; }, glow:glowK,
     bursting:function(){ return motes.some(function(m){ return !m.done; }); }
   };
   window.__SBJ_V79={msgBox:function(){ return window.__SBJ_V78.msgBox(); }, layout:layout, samples:samples};
 })();
 /* ===== v78 END ===== */
+/* ===== v80 START: 안내 띠와 NPC 「!」가 겹치지 않게 · 나눔 도착 빛은 이름 밑줄 (tools/v80/v80_section.js → inject_v80.py) ===== */
+(function(){
+  /* 맨 아랫줄 안내 띠 위에 심부름·부탁 「!」(또는 「…」)가 올라타지 않게 한다.
+     표는 띠 바로 위로 올리고, 윗단보다 더 올라가야 하면 숨긴다. 이야기 수치·대사는 그대로.
+     새 저장 열쇠 없음. window.__SBJ_V80_OFF=true 로 끈다. */
+  if(window.__SBJ_V80_OFF) return;
+  const H0=typeof H==="undefined"?288:H, W0=typeof W==="undefined"?192:W;
+  const CLEAR=11; // 빛무리 반지름 10 + 틈
+  let hintBox=null, lastMarks=[];
+
+  if(typeof rr==="function"){
+    const _rr=rr;
+    rr=function(x,y,w,h,c){
+      try{
+        if(st&&st.mode==="play"&&!st.battle&&!st.dialog&&x===8&&w===176&&h>=12&&h<90
+           &&typeof c==="string"&&c.indexOf("rgba(12,16,32,0.84)")===0){
+          hintBox={x:x,y:y,w:w,h:h};
+        }
+      }catch(e){}
+      return _rr.apply(this,arguments);
+    };
+  }
+  if(typeof drawWorld==="function"){
+    const _dw=drawWorld;
+    drawWorld=function(){
+      hintBox=null; lastMarks=[];
+      return _dw.apply(this,arguments);
+    };
+  }
+
+  function hintTop(){ return hintBox?hintBox.y:H0; }
+  function placeMark(sx,sy,kind){
+    const raw={sx:sx,sy:sy,kind:kind||"!"};
+    if(window.__SBJ_V80_OFF){
+      const ok=!(sx<10||sx>W0-10||sy<46||sy>H0-12);
+      const placed=ok?{sx:sx,sy:sy}:null;
+      lastMarks.push({raw:raw,placed:placed,nudged:false,hidden:!ok});
+      return placed;
+    }
+    let y=sy, nudged=false, hidden=false;
+    const limit=hintBox?(hintBox.y-CLEAR):(H0-12);
+    if(y>limit){ y=limit; nudged=true; }
+    if(sx<10||sx>W0-10||y<46) hidden=true;
+    const placed=hidden?null:{sx:sx,sy:y};
+    lastMarks.push({raw:raw,placed:placed,nudged:nudged&&!hidden,hidden:hidden,limit:limit,hintY:hintBox?hintBox.y:null});
+    return placed;
+  }
+
+  window.__SBJ_V80={
+    hintBox:function(){ return hintBox?{x:hintBox.x,y:hintBox.y,w:hintBox.w,h:hintBox.h}:null; },
+    hintTop:hintTop,
+    placeMark:placeMark,
+    marks:function(){ return lastMarks.slice(); },
+    CLEAR:CLEAR
+  };
+})();
+/* ===== v80 END ===== */
 
 })();
 })();
