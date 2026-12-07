@@ -28733,7 +28733,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
 (function(){
   const NAV=window.__SBJ_NAV, RQ=window.__SBJ_REQ;
   if(!NAV||!window.__RPG) return;
-  const BUILD="v91", SW_NAME="saebyeokjong-pwa-v91";
+  const BUILD="v92", SW_NAME="saebyeokjong-pwa-v92";
 
   /* ---------- 길잡이: 목표 글(goalText)에서 말투와 갈 곳을 고른다 ----------
      goalText가 진행 깃발을 읽어 만든 글을 기준으로 삼으므로, 목표 글이 바뀌어도 오래된 안내가 남지 않는다.
@@ -37540,7 +37540,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
 
   const _uch=updateControlHint;
   updateControlHint=function(value){
-    try{ value=dedupe(value); }catch(e){ lastErr=String(e&&e.message||e); }
+    try{ value=(window.__SBJ_V90&&typeof window.__SBJ_V90.dedupe==="function"?window.__SBJ_V90.dedupe:dedupe)(value); }catch(e){ lastErr=String(e&&e.message||e); }
     return _uch.call(this, value);
   };
 
@@ -37565,6 +37565,114 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   };
 })();
 /* ===== v90 END ===== */
+/* ===== v92 START: 박자·조작 안내는 결보다 앞에 둔다 (tools/v92/v92_section.js → inject_v92.py) ===== */
+(function(){
+  /* v90 회귀: 어두운 숨에서 아래 안내가 「닫힌여음 · 닫힌 소리가 남는다」로 바뀌어,
+     「어두운 숨 · A 누르지 않기」를 가렸다. 지금 써야 하는 박자·조작 안내는 결보다
+     앞에 두고, 결은 그런 안내가 없을 때만, 캔버스와 겹치지 않을 때만 남긴다.
+     싸움 명령에서 길 머리줄을 되풀이하지 않는 v90 규칙은 그대로다.
+     어두운 숨이 오면 등불 위로 옅은 숨결이 오른다. Math.random은 그릴 때 쓰지 않는다.
+     이야기 수치는 그대로. window.__SBJ_V92_OFF=true 로 끈다. */
+  if(window.__SBJ_V92_OFF) return;
+  if(!window.__SBJ_V90||typeof window.__SBJ_V90.dedupe!=="function") return;
+
+  const _dedupe=window.__SBJ_V90.dedupe;
+  let lastOut="", lastErr="";
+
+  function modeNow(){
+    try{ return typeof controlMode==="function"?controlMode():(st&&st.mode||""); }catch(e){ return ""; }
+  }
+  function beatMode(m){
+    return m==="battleBeat"||m==="practiceBeat"||m==="wallTrialBeat";
+  }
+  function flavorNow(){
+    try{ return window.__SBJ_V90.flavor?window.__SBJ_V90.flavor():""; }catch(e){ return ""; }
+  }
+
+  function dedupe(value){
+    const raw=String(value==null?"":value);
+    const mode=modeNow();
+    let cooked;
+    try{ cooked=_dedupe(value); }catch(e){ lastErr=String(e&&e.message||e); cooked=raw; }
+    if(!beatMode(mode)){ lastOut=cooked; return cooked; }
+    const lines=raw.split("\n").map(function(s){ return s.replace(/^[ \t]+|[ \t]+$/g,""); });
+    while(lines.length&&lines[lines.length-1]==="") lines.pop();
+    const action=lines[0]||"";
+    if(!action){ lastOut=cooked; return cooked; }
+    const fl=flavorNow();
+    const out=[action];
+    for(let i=1;i<lines.length;i++){
+      if(lines[i]&&lines[i]!==fl) out.push(lines[i]);
+    }
+    lastOut=out.join("\n");
+    return lastOut;
+  }
+
+  window.__SBJ_V90.dedupe=dedupe;
+
+  /* 어두운 숨이 다음 박일 때 등불 위로 옅은 숨결. 틱만 쓴다. */
+  function hushNext(){
+    try{
+      if(!st||st.mode!=="battle"||!st.battle) return null;
+      if(typeof rhyAcceptsTap==="function"&&!rhyAcceptsTap()) return null;
+      const n=typeof rhyNextNote==="function"?rhyNextNote((typeof RHY!=="undefined"&&RHY.notes)||[]):null;
+      return n&&n.hush?n:null;
+    }catch(e){ return null; }
+  }
+  function drawHushBreath(){
+    if(window.__SBJ_V92_OFF) return;
+    if(!hushNext()) return;
+    const L=typeof LANE==="object"?LANE:null;
+    if(!L||typeof rr!=="function"||typeof ctx==="undefined") return;
+    const jx=L.judgeX, by=L.y+8, t=st.tick||0;
+    ctx.save();
+    ctx.setTransform(2,0,0,2,0,0);
+    ctx.imageSmoothingEnabled=false;
+    for(let i=0;i<3;i++){
+      const per=42+i*8, life=((t+i*13)%per)/per;
+      const wob=((t+i*5)%17)/17-0.5;
+      const x=jx+wob*6, y=by-life*16, a=0.42*(1-life), h=1+life*2;
+      rr(x-1,y-h,2,h,"rgba(210,226,255,"+a.toFixed(3)+")");
+    }
+    ctx.restore();
+  }
+  if(typeof drawBattle==="function"){
+    const _db=drawBattle;
+    drawBattle=function(){
+      const r=_db.apply(this,arguments);
+      try{ drawHushBreath(); }catch(e){ lastErr=String(e&&e.message||e); }
+      return r;
+    };
+  }
+
+  /* v90이 길 머리줄과 같다고 아래 줄에서 거둘 수 있었던, 지금 써야 하는 박자·조작 안내 */
+  const AUDIT=[
+    "어두운 숨 · A 누르지 않기",
+    "듣기 · 누르지 않기",
+    "누르지 않기",
+    "적 공격 · 등불에 닿을 때 A로 막기",
+    "막기 · 등불에 닿을 때 A",
+    "공격 · 등불에 닿을 때 A",
+    "방어 · 등불에 닿을 때 A",
+    "박자 미리 보기",
+    "기억한 박자에 A",
+    "기억한 엇박에 A",
+    "다시 부르기",
+    "등불에서 A 길게 누르기",
+    "등불에서 A 두 번 누르기",
+    "마름모가 등불에 닿을 때 A",
+    "A 놓기"
+  ];
+
+  window.__SBJ_V92={
+    dedupe:dedupe,
+    last:function(){ return lastOut; },
+    err:function(){ return lastErr; },
+    hush:hushNext,
+    audit:function(){ return AUDIT.slice(); }
+  };
+})();
+/* ===== v92 END ===== */
 
 })();
 })();
