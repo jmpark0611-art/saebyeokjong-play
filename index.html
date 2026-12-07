@@ -28397,7 +28397,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
 (function(){
   const NAV=window.__SBJ_NAV, RQ=window.__SBJ_REQ;
   if(!NAV||!window.__RPG) return;
-  const BUILD="v89", SW_NAME="saebyeokjong-pwa-v89";
+  const BUILD="v90", SW_NAME="saebyeokjong-pwa-v90";
 
   /* ---------- 길잡이: 목표 글(goalText)에서 말투와 갈 곳을 고른다 ----------
      goalText가 진행 깃발을 읽어 만든 글을 기준으로 삼으므로, 목표 글이 바뀌어도 오래된 안내가 남지 않는다.
@@ -36927,6 +36927,308 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   };
 })();
 /* ===== v89 END ===== */
+/* ===== v90 START: 아래 안내가 캔버스 길 머리줄과 같은 말을 되풀이하지 않게 한다 (tools/v90/v90_section.js → inject_v90.py) ===== */
+(function(){
+  /* v89_battle 에서 아래 안내 둘째 줄이 「삼킨그늘 · 등불에 닿을 때 A로 막기」로,
+        길 머리줄의 「등불에 닿을 때 A로 막기」를 되풀이했다. 캔버스에 이미 보이는
+        안내(싸움 머리줄·들판 안내 띠·대화 상자 경고)는 아래 줄에서 빼고,
+        싸움 명령에서는 이름과 짧은 결을 한 줄로 둔다. 조작 안내(명령 터치, A/B 다음,
+        방향 이동)는 그대로 둔다. 이야기 수치는 그대로. window.__SBJ_V90_OFF=true 로 끈다. */
+  if(window.__SBJ_V90_OFF) return;
+  if(typeof updateControlHint!=="function") return;
+
+  let lastErr="", lastWarm="", warmSaid=0, still=0, lastOut="";
+
+  const FLAVOR={
+    boss:"종을 삼킨 고요다",
+    swallowed:"큰 종을 가슴에 숨긴다",
+    rat:"작은 그늘의 발소리다",
+    moss:"이끼에 박자가 스민다",
+    moth:"안개 사이로 난다",
+    beetle:"단단한 등이다",
+    wight:"긴 그늘이 드리운다",
+    wisp:"숨결처럼 흩어진다",
+    echo:"닫힌 소리가 남는다",
+    shade:"우물 안 그늘이다",
+    plaque:"이름 없는 패다",
+    unname:"부르지 못한 이름이다",
+    longshade:"길게 늘어진 그늘이다",
+    falseecho:"헛된 메아리다",
+    hushbell:"잠재운 종소리다",
+    lastfare:"남은 인사다",
+    namemist:"이름 안개다",
+    echospawn:"남은 여음이다",
+    reedcry:"갈대가 운다",
+    drownlamp:"물속의 등롱이다",
+    silthand:"앙금의 손이다",
+    sunkpeal:"잠긴 울림이다",
+    twinchime:"두 방울이 맞선다",
+    rustbell:"녹슨 방울이다",
+    strayecho:"떠도는 메아리다",
+    discord:"어긋난 합창이다",
+    ashbell:"재가 된 방울이다",
+    moltecho:"쇳물 메아리다",
+    nightrope:"밤줄의 그늘이다",
+    firstdawn:"첫 새벽의 울림이다",
+    hidekeeper:"숨은 종지기다"
+  };
+  const FALLBACK="박자를 머금은 상대다";
+  const WALK="방향 이동 · A 살피기 · 메뉴";
+  const CHROME={};
+
+  function markChrome(s){
+    String(s||"").split(/\s*·\s*/).forEach(function(t){
+      t=t.replace(/^[ \t]+|[ \t]+$/g,"");
+      if(t) CHROME[t]=1;
+    });
+  }
+  markChrome("명령 터치 · 방향/A · 쉬움 난이도");
+  markChrome("대상 터치/방향 선택 · A 결정 · B 뒤로");
+  markChrome("방향 이동 · A 살피기 · 메뉴");
+  markChrome("방향 선택 · A 결정 · B/닫기 종료");
+  markChrome("방향 선택 · A 결정 · B 뒤로");
+  markChrome("A/B 다음");
+  markChrome("A/B 계속");
+  markChrome("B 뒤로");
+  markChrome("B 돌아가기");
+  markChrome("B 연습 목록");
+  markChrome("A 다음");
+  markChrome("A 놓기");
+  markChrome("메뉴");
+  markChrome("소리");
+  markChrome("쉬움");
+
+  function isChromeTok(t){
+    t=String(t||"").replace(/^[ \t]+|[ \t]+$/g,"");
+    if(!t) return true;
+    if(CHROME[t]) return true;
+    if(/^(A\/B |명령 터치|방향 이동|방향 선택|터치\/방향)/.test(t)) return true;
+    if(/쉬움 난이도/.test(t)) return true;
+    return false;
+  }
+
+  function addHint(list, s){
+    String(s==null?"":s).split("\n").forEach(function(line){
+      line=line.replace(/^[ \t]+|[ \t]+$/g,"");
+      if(line && list.indexOf(line)<0) list.push(line);
+    });
+  }
+
+  function panelHints(){
+    const hints=[];
+    try{
+      if(st&&st.mode==="battle"){
+        const ens=typeof battleAliveE==="function"?battleAliveE():((st.battle&&st.battle.enemies)||[]);
+        const e=ens&&ens[0];
+        if(e){
+          if(typeof enemyRhythmWarning==="function") addHint(hints, enemyRhythmWarning(e));
+          if(typeof intentTxt==="function") addHint(hints, intentTxt(e,false));
+        }
+        if(window.__LANE_WARN) addHint(hints, window.__LANE_WARN);
+        if(typeof rhyAcceptsTap==="function"&&rhyAcceptsTap()){
+          if(typeof rhyBattleTapHint==="function") addHint(hints, rhyBattleTapHint(false));
+          if(typeof rhySpecialInputHint==="function") addHint(hints, rhySpecialInputHint(typeof rhyNextNote==="function"?rhyNextNote(RHY.notes):null));
+        }
+        if(st.battle&&st.battle.phase==="noteTut"&&typeof noteTutorialPrompt==="function") addHint(hints, noteTutorialPrompt());
+      }else if(st&&st.mode==="dialog"){
+        const raw=typeof dialogNextHint==="function"?dialogNextHint(undefined,true)||"":"";
+        const parts=String(raw).split("\n");
+        if(parts[1]) addHint(hints, parts[1]);
+      }else if(st&&st.mode==="play"){
+        if(typeof encounterWarning==="function") addHint(hints, encounterWarning());
+        if(typeof heldEncounterHint==="function") addHint(hints, heldEncounterHint());
+        if(typeof firstRatHint==="function") addHint(hints, firstRatHint());
+        if(typeof FIRST_RAT_DETOUR==="string") addHint(hints, FIRST_RAT_DETOUR);
+        if(typeof encounterEscapeNotice==="function") addHint(hints, encounterEscapeNotice());
+        if(typeof fieldControlHint==="function") addHint(hints, fieldControlHint());
+        if(typeof openingChildHint==="function") addHint(hints, openingChildHint());
+      }
+    }catch(e){ lastErr=String(e&&e.message||e); }
+    return hints;
+  }
+
+  function tokDup(tok, panels){
+    if(isChromeTok(tok)) return false;
+    const t=String(tok||"").replace(/^[ \t]+|[ \t]+$/g,"");
+    if(!t) return false;
+    for(let i=0;i<panels.length;i++){
+      const p=panels[i];
+      if(!p) continue;
+      if(t===p) return true;
+      if(p.indexOf(t)>=0 && t.length>=4) return true;
+      if(t.indexOf(p)>=0 && p.length>=6) return true;
+    }
+    return false;
+  }
+
+  function hintW(s){
+    try{ if(window.__SBJ_HTIDY&&typeof window.__SBJ_HTIDY.width==="function") return window.__SBJ_HTIDY.width(s); }catch(e){}
+    try{
+      const el=document.getElementById("hint");
+      const ctx=document.createElement("canvas").getContext("2d");
+      ctx.font=el?getComputedStyle(el).font:'14px Galmuri11, "Galmuri", sans-serif';
+      return ctx.measureText(String(s||"")).width;
+    }catch(e){ return String(s||"").length*14; }
+  }
+  function hintMax(){
+    try{ if(window.__SBJ_HTIDY&&typeof window.__SBJ_HTIDY.maxW==="function") return window.__SBJ_HTIDY.maxW(); }catch(e){}
+    const el=document.getElementById("hint");
+    if(!el) return 382;
+    const cs=getComputedStyle(el);
+    const pad=(parseFloat(cs.paddingLeft)||0)+(parseFloat(cs.paddingRight)||0);
+    return Math.max(120,(el.clientWidth||390)-pad);
+  }
+
+  function enemyOf(){
+    try{
+      const ens=typeof battleAliveE==="function"?battleAliveE():((st.battle&&st.battle.enemies)||[]);
+      return ens&&ens[0]||null;
+    }catch(e){ return null; }
+  }
+  function flavorLine(e){
+    if(!e) return "";
+    const name=(typeof enemyLabel==="function"?enemyLabel(e):e.name)||"";
+    const bit=FLAVOR[e.id]||FALLBACK;
+    const max=hintMax();
+    const cands=[name?name+" · "+bit:bit, name, bit];
+    for(let i=0;i<cands.length;i++){
+      if(cands[i]&&hintW(cands[i])<=max) return cands[i];
+    }
+    return name||"";
+  }
+
+  function lineDup(raw, panels){
+    if(isChromeTok(raw)) return false;
+    for(let i=0;i<panels.length;i++){
+      const p=panels[i];
+      if(!p) continue;
+      if(raw===p) return true;
+      if(p.indexOf(raw)>=0 && raw.length>=6) return true;
+      if(raw.indexOf(p)>=0 && p.length>=6) return true;
+    }
+    return false;
+  }
+  function cleanLine(line, panels){
+    const raw=String(line||"").replace(/^[ \t]+|[ \t]+$/g,"");
+    if(!raw) return "";
+    if(lineDup(raw, panels)) return "";
+    if(raw.indexOf(" · ")<0){
+      return tokDup(raw, panels)?"":raw;
+    }
+    const kept=raw.split(" · ").filter(function(t){ return !tokDup(t, panels); });
+    return kept.join(" · ").replace(/^[ \t]+|[ \t]+$/g,"").replace(/^(?:·\s*)+|(?:\s*·)+$/g,"");
+  }
+  function walkingQuiet(){
+    if(!st||st.mode!=="play"||st.dialog||st.menu||st.shop||st.battle||st.ending) return false;
+    if(typeof controlMode==="function"&&controlMode()!=="field") return false;
+    const warning=typeof encounterWarning==="function"&&encounterWarning()||"";
+    const held=typeof heldEncounterHint==="function"&&heldEncounterHint()||"";
+    return !(warning||held);
+  }
+
+  function looksLikeFieldBanner(value, panels){
+    const raw=String(value==null?"":value);
+    if(!raw) return true;
+    try{
+      if(typeof FIELD_CONTROL_HINT==="string"&&raw===FIELD_CONTROL_HINT) return true;
+      const field=typeof fieldControlHint==="function"&&fieldControlHint()||"";
+      if(field&&(raw===field||raw.indexOf(field)>=0||(field.indexOf(raw)>=0&&raw.length>=8))) return true;
+      const fl=field.split("\n").filter(Boolean);
+      if(fl.length&&fl.every(function(l){ return raw.indexOf(l)>=0; })) return true;
+    }catch(e){}
+    const lines=raw.split("\n").map(function(s){ return s.replace(/^[ \t]+|[ \t]+$/g,""); }).filter(Boolean);
+    if(lines.some(function(l){ return /^탐색 ·/.test(l)||(typeof FIRST_RAT_DETOUR==="string"&&l===FIRST_RAT_DETOUR); })) return true;
+    if(lines.length&&lines.every(function(l){ return isChromeTok(l)||lineDup(l,panels)||tokDup(l,panels); })) return true;
+    return false;
+  }
+
+  function dedupe(value){
+    const raw=String(value==null?"":value);
+    const panels=panelHints();
+    const lines=raw.split("\n").map(function(s){ return s.replace(/[ \t]+$/g,"").replace(/^[ \t]+/g,""); });
+    while(lines.length && lines[lines.length-1]==="") lines.pop();
+    const out=[];
+    for(let i=0;i<lines.length;i++){
+      const cleaned=cleanLine(lines[i], panels);
+      if(cleaned) out.push(cleaned);
+    }
+    const mode=typeof controlMode==="function"?controlMode():(st&&st.mode||"");
+    if(mode==="battleCommand"||mode==="battleTarget"||mode==="battleBeat"){
+      const e=enemyOf();
+      if(e){
+        const fl=flavorLine(e);
+        const name=(typeof enemyLabel==="function"?enemyLabel(e):e.name)||"";
+        let placed=false;
+        for(let i=0;i<out.length;i++){
+          if(name && (out[i]===name || out[i]===name+" ·" || out[i].indexOf(name+" · ")===0 && out[i]!==fl)){
+            if(fl){ out[i]=fl; placed=true; }
+          }
+        }
+        const hasFlavor=out.some(function(l){ return l===fl || (l.indexOf(" · ")>=0 && !isChromeTok(l.split(" · ")[0])); });
+        if(fl && !hasFlavor && !placed) out.push(fl);
+      }
+    }
+    if(walkingQuiet() && looksLikeFieldBanner(raw, panels)){
+      const notice=typeof encounterEscapeNotice==="function"&&encounterEscapeNotice()||"";
+      const parts=[];
+      if(notice && !lineDup(notice, panels) && !tokDup(notice, panels)) parts.push(notice);
+      parts.push(WALK);
+      lastOut=parts.join("\n");
+      return lastOut;
+    }
+    if(mode==="field" && out.length===0) out.push(WALK);
+    const joined=out.join("\n");
+    lastOut=joined;
+    return joined;
+  }
+
+  const BELL_MAPS={shrine:1,yard:1,peak:1,dawnbell:1,bellyard:1};
+  function tickWarm(){
+    if(window.__SBJ_V90_OFF) return;
+    if(!st||st.mode!=="play"||st.dialog||st.menu||st.shop||st.battle||st.ending){ still=0; return; }
+    if(!BELL_MAPS[st.mapId]){ still=0; return; }
+    if((st.moving||0)>0||(st.locBanner||0)>0){ still=0; return; }
+    still++;
+    if(still>=480 && !warmSaid && !(st.toastT>0)){
+      const line="종이 아직 따뜻하다.";
+      try{ if(typeof toast==="function") toast(line, 126); }catch(e){ lastErr=String(e&&e.message||e); return; }
+      warmSaid=1;
+      lastWarm=line;
+    }
+  }
+  function forceWarm(){
+    const line="종이 아직 따뜻하다.";
+    try{ if(typeof toast==="function") toast(line, 126); }catch(e){ lastErr=String(e&&e.message||e); return ""; }
+    warmSaid=1; lastWarm=line; return line;
+  }
+
+  const _uch=updateControlHint;
+  updateControlHint=function(value){
+    try{ value=dedupe(value); }catch(e){ lastErr=String(e&&e.message||e); }
+    return _uch.call(this, value);
+  };
+
+  if(typeof update==="function"){
+    const _up=update;
+    update=function(){
+      const r=_up.apply(this, arguments);
+      try{ tickWarm(); }catch(e){ lastErr=String(e&&e.message||e); }
+      return r;
+    };
+  }
+
+  window.__SBJ_V90={
+    dedupe:dedupe,
+    panelHints:panelHints,
+    flavor:function(e){ return flavorLine(e||enemyOf()); },
+    last:function(){ return lastOut; },
+    warm:forceWarm,
+    lastWarm:function(){ return lastWarm; },
+    err:function(){ return lastErr; },
+    resetWarm:function(){ warmSaid=0; lastWarm=""; still=0; }
+  };
+})();
+/* ===== v90 END ===== */
 
 })();
 })();
