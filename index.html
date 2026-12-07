@@ -29372,7 +29372,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
 (function(){
   const NAV=window.__SBJ_NAV, RQ=window.__SBJ_REQ;
   if(!NAV||!window.__RPG) return;
-  const BUILD="v108", SW_NAME="saebyeokjong-pwa-v108";
+  const BUILD="v109", SW_NAME="saebyeokjong-pwa-v109";
 
   /* ---------- 길잡이: 목표 글(goalText)에서 말투와 갈 곳을 고른다 ----------
      goalText가 진행 깃발을 읽어 만든 글을 기준으로 삼으므로, 목표 글이 바뀌어도 오래된 안내가 남지 않는다.
@@ -41739,27 +41739,8 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     ctx.restore();
     return {x:dx,y:y|0,w:w,h:9};
   }
-  // 틱만으로 노리개 이름 위를 지나가는 작은 빛줄기(Math.random 없음)
-  function sweep(x,y,w,c1){
-    if(w<6) return null;
-    const t=((typeof st!=="undefined"&&st&&st.tick)|0);
-    const span=w+14, u=(t*2)%span-7;
-    const a=0.25+0.50*(0.5+0.5*Math.sin(t*0.19));
-    ctx.save(); ctx.setTransform(1,0,0,1,0,0);
-    ctx.beginPath();
-    ctx.rect((x|0)*2,(y|0)*2,(w|0)*2,22);
-    ctx.clip();
-    const X=(x+u)*2, Y=(y+1)*2;
-    const g=ctx.createLinearGradient(X,Y,X+10,Y);
-    g.addColorStop(0,"rgba(255,255,255,0)");
-    g.addColorStop(0.45,"rgba(255,255,255,"+(0.85*a)+")");
-    g.addColorStop(0.55,c1||"#fff");
-    g.addColorStop(1,"rgba(255,255,255,0)");
-    ctx.fillStyle=g;
-    ctx.fillRect(X,Y,10,18);
-    ctx.restore();
-    return {x:x+u,y:y+1,w:5,h:9,a:a};
-  }
+  // v109: 노리개 이름 위 빛줄기는 글을 가려서 없앴다.
+  function sweep(){ return null; }
   function drawStatus(m){
     if(!on()) return;
     const U=window.__SBJ_V104_PAGES&&window.__SBJ_V104_PAGES.ui;
@@ -41886,46 +41867,9 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     ctx.restore();
     return {x:dx,y:y|0,w:w,h:9};
   }
-  function sweep(x,y,w,c1){
-    if(w<6) return null;
-    const t=((typeof st!=="undefined"&&st&&st.tick)|0);
-    const span=w+14, u=(t*2)%span-7;
-    const a=0.25+0.50*(0.5+0.5*Math.sin(t*0.19));
-    ctx.save(); ctx.setTransform(1,0,0,1,0,0);
-    ctx.beginPath();
-    ctx.rect((x|0)*2,(y|0)*2,(w|0)*2,22);
-    ctx.clip();
-    const X=(x+u)*2, Y=(y+1)*2;
-    const g=ctx.createLinearGradient(X,Y,X+10,Y);
-    g.addColorStop(0,"rgba(255,255,255,0)");
-    g.addColorStop(0.45,"rgba(255,255,255,"+(0.85*a)+")");
-    g.addColorStop(0.55,c1||"#fff");
-    g.addColorStop(1,"rgba(255,255,255,0)");
-    ctx.fillStyle=g;
-    ctx.fillRect(X,Y,10,18);
-    ctx.restore();
-    return {x:x+u,y:y+1,w:5,h:9,a:a};
-  }
-  // 틱만: 이름표와 값 사이 틈에 작은 바느질 땀이 차례로 밝아진다(Math.random 없음)
-  function stitch(x0,x1,y,col){
-    const gap=x1-x0;
-    if(gap<6) return null;
-    const t=((typeof st!=="undefined"&&st&&st.tick)|0);
-    const n=3, pad=1, span=gap-pad*2, step=span/n;
-    ctx.save(); ctx.setTransform(1,0,0,1,0,0);
-    const lit=(Math.floor(t/7)%n);
-    for(let i=0;i<n;i++){
-      const a=0.20+0.65*(i===lit?1:0.28);
-      const bob=Math.sin((t*0.22)+i*1.3)*0.7;
-      const X=(x0+pad+i*step)*2, Y=(y+5+bob)*2;
-      ctx.globalAlpha=a;
-      ctx.fillStyle=col||"#e8c86a";
-      ctx.fillRect(X,Y,5,2);
-      ctx.fillRect(X+2,Y+2,5,2);
-    }
-    ctx.restore();
-    return {x:x0,y:y,w:gap,h:8};
-  }
+  // v109: 노리개 이름 위 빛줄기(sweep)와 이름표·값 사이 바느질 땀(stitch)은 글을 가리거나 붙어 보여 없앴다.
+  function sweep(){ return null; }
+  function stitch(){ return null; }
   function drawStatus(m){
     if(!on()) return;
     const U=window.__SBJ_V104_PAGES&&window.__SBJ_V104_PAGES.ui;
@@ -41939,7 +41883,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     const spells=(p.spells||[]).map(function(id){ return SPELLS[id].name; });
     const wpn=EQUIPS[p.weapon], arm=EQUIPS[p.armor];
     const charm=worn(p);
-    const nameX=colX(M,20,["무기","옷","노리개","마법"],8);
+    const nameX=colX(M,20,["무기","옷","노리개","마법"],11);
     const nameW=safeW(nameX);
     const spLines=spells.length?wrap(spells.join(", "),nameW).slice(0,2):["익힌 마법이 없다."];
     const Y={name:34,lv:50,xp:66,nx:82,xpbar:99,hp:114,mp:130,s1:148,s2:163,eq1:181,eq2:196,eq3:211,sp:227};
@@ -41986,8 +41930,6 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     T("노리개",20,Y.eq3,dim());
     const shown=fit(cn,nameW);
     T(shown,nameX,Y.eq3,charm?tx():dim());
-    stitchPos=stitch(20+M("노리개"),nameX,Y.eq3,tint);
-    if(charm) shine=sweep(nameX,Y.eq3,M(shown),tint);
 
     T("마법",20,Y.sp,dim());
     spLines.forEach(function(s,i){ T(s,nameX,Y.sp+i*LP,spells.length?tx():dim()); });
@@ -42030,7 +41972,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     if(stats[1]) equipPair(stats[1].l,stats[1].v,120,172,62);
     if(stats[2]) equipPair(stats[2].l,stats[2].v,58,108,78);
     if(stats[3]) equipPair(stats[3].l,stats[3].v,120,172,78);
-    const nameX=colX(M,20,["무기","옷","노리개"],8);
+    const nameX=colX(M,20,["무기","옷","노리개"],11);
     const tint=(charm&&charm.c1)||gold2();
     blocks.forEach(function(b){
       const r=b.r;
@@ -42039,7 +41981,6 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
       T(fit(r.name||"비어 있음",maxW),nameX,b.y,r.name?tx():dim());
       if(r.stat) T(r.stat,172,b.y,num(),"right");
       if(r.charm&&drawCharmIcon) drawCharmIcon(r.charm.id,158,b.y-1,1);
-      if(r.label==="노리개") stitchPos=stitch(20+M("노리개"),nameX,b.y,tint);
       b.dl.forEach(function(l,i){ T(l,20,b.y+LP+i*LP,dim()); });
     });
   }
