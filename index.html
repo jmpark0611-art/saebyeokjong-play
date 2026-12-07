@@ -28397,7 +28397,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
 (function(){
   const NAV=window.__SBJ_NAV, RQ=window.__SBJ_REQ;
   if(!NAV||!window.__RPG) return;
-  const BUILD="v86", SW_NAME="saebyeokjong-pwa-v86";
+  const BUILD="v87", SW_NAME="saebyeokjong-pwa-v87";
 
   /* ---------- 길잡이: 목표 글(goalText)에서 말투와 갈 곳을 고른다 ----------
      goalText가 진행 깃발을 읽어 만든 글을 기준으로 삼으므로, 목표 글이 바뀌어도 오래된 안내가 남지 않는다.
@@ -36561,6 +36561,147 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   };
 })();
 /* ===== v86 END ===== */
+/* ===== v87 START: 싸움 아래 초상 띠의 체·기를 글자 아래(또는 옆) 막대로 다시 놓고, 글자가 막대를 덮지 않게 한다 (tools/v87/v87_section.js → inject_v87.py) ===== */
+(function(){
+  /* v86 띠는 「체 32/32」「기 14/14」를 막대와 같은 높이에 적어, 기력 숫자가 파란 막대 위에 앉고
+        막대가 이름과 떨어져 보였다. 이름·숫자를 먼저 쓰고 그 아래(넓으면 둘을 나란히) 막대를 두어
+        글자가 막대를 덮지 않게 한다. 남는 높이 leftover<26 이면 예전처럼 띠를 숨긴다.
+        세 일행일 때도 같은 규칙을 쓴다(상태칸이 커져 띠가 숨는 조건은 그대로다).
+        이야기 수치는 그대로. window.__SBJ_V87_OFF=true 로 끈다. */
+  if(window.__SBJ_V87_OFF) return;
+
+  let lastStrip=null, lastErr="";
+  const C={tx:"#f4efe0", dim:"#b8c0d4", hp:"#e07088", hpLo:"#d05050", hpHi:"#f0a0a8", mp:"#7098e8", mpHi:"#a8c8ff", ink:"#201830", panel:"rgba(16,10,24,0.94)"};
+
+  function mpx(s,z){
+    try{ return window.__RPG.measurePx(String(s),z); }catch(e){ return String(s).length*z; }
+  }
+  function fit(cands,w,z){
+    z=z||8; w=w||40;
+    for(let i=0;i<cands.length;i++){ if(mpx(cands[i],z)<=w) return cands[i]; }
+    return cands[cands.length-1];
+  }
+  function labeled(kind,cur,max,w){
+    const full=kind+" "+cur+"/"+max;
+    if(mpx(full,8)<=w) return full;
+    const nospace=kind+cur+"/"+max;
+    if(mpx(nospace,8)<=w) return nospace;
+    const short=kind+" "+cur;
+    if(mpx(short,8)<=w) return short;
+    return kind+String(cur);
+  }
+
+  function stripBox(){
+    if(window.__SBJ_V86&&typeof window.__SBJ_V86.strip==="function") return window.__SBJ_V86.strip();
+    if(typeof LANE==="undefined"||!LANE||typeof H!=="number") return null;
+    const leftover=H-(LANE.y+LANE.h);
+    if(leftover<26) return null;
+    const h=Math.min(40, leftover-1);
+    return {y:H-h, h:h, leftover:leftover};
+  }
+
+  /* lab을 (x,y)에 쓰고, 글자 높이 8 아래에 막대를 둔다. 글자와 막대가 겹치지 않는다.
+        칸이 낮으면 막대 높이 3에 틈 없이, 아니면 막대 4에 1칸 틈. */
+  function stat(lab, ratio, col, fill, x, y, w, bh){
+    bh=bh||4;
+    const tw=mpx(lab,8);
+    if(typeof text==="function") text(lab, x, y, col, 8);
+    const gap=bh<=3?0:1;
+    const by=y+8+gap, bw=Math.max(12, w);
+    const fillW=Math.max(0, Math.round(bw*Math.max(0, Math.min(1, ratio))));
+    if(typeof rr==="function"){
+      rr(x, by, bw, bh, C.ink);
+      if(fillW>0) rr(x, by, fillW, bh, fill);
+    }
+    return {lab:lab, text:{x:x,y:y,w:tw,h:8}, bar:{x:x,y:by,w:bw,h:bh}};
+  }
+
+  function drawStrip(){
+    if(window.__SBJ_V87_OFF||!st||st.mode!=="battle"||!st.battle){ lastStrip=null; return; }
+    const box=stripBox(); if(!box){ lastStrip=null; return; }
+    const party=st.party||[]; if(!party.length){ lastStrip=null; return; }
+    const labs=[];
+    const y2=box.y*2, h2=box.h*2;
+    const n=party.length;
+    const slotW=n===1?(384-24):Math.floor((384-24)/n);
+    ctx.save();
+    ctx.setTransform(1,0,0,1,0,0);
+    ctx.imageSmoothingEnabled=false;
+    party.forEach(function(p,i){
+      const x=16+i*slotW;
+      const ph=h2-8, pw=Math.round(ph*0.72);
+      const px=x, coverX=px+pw+2, coverW=Math.max(8, x+slotW-(px+pw)-4);
+      ctx.fillStyle=C.panel;
+      ctx.fillRect(coverX, y2+2, coverW, h2-4);
+      ctx.setTransform(2,0,0,2,0,0);
+      const lx=coverX/2, ly=(y2+4)/2, lw=coverW/2, lh=(h2-6)/2;
+      const dead=p.hp<=0;
+      const nameC=dead?"#886868":C.tx;
+      const hpC=dead?C.dim:(p.hp/Math.max(1,p.maxHp)<0.3?C.hpLo:C.hpHi);
+      const mpC=dead?C.dim:C.mpHi;
+      const hpFill=dead?C.dim:(p.hp/Math.max(1,p.maxHp)<0.3?C.hpLo:C.hp);
+      const mpFill=dead?C.dim:C.mp;
+      const hpS="체 "+p.hp+"/"+p.maxHp;
+      const mpS="기 "+p.mp+"/"+p.maxMp;
+      const labW=Math.max(12, lw-1);
+      const hpLab=labeled("체", p.hp, p.maxHp, labW);
+      const mpLab=labeled("기", p.mp, p.maxMp, labW);
+      const gap=6;
+      const needW=Math.max(mpx(hpLab,8), mpx(mpLab,8), 28);
+      const canSplit=lw>=needW*2+gap;
+      /* 글자(8)+간격(1)+막대(4)=13, 이름 줄까지면 8+1+13+1+13=36 */
+      const stackH=13+1+13;
+      const withNameH=8+1+stackH;
+      let layout="stack", hpR=null, mpR=null, nameY=null, nameOnFace=false;
+      if(canSplit && lh>=8+1+13){
+        layout="split";
+        if(typeof text==="function") text(p.name, lx+1, ly, nameC, 8);
+        nameY=ly;
+        const colW=Math.floor((lw-gap)/2);
+        const sy=ly+9;
+        hpR=stat(hpLab, p.hp/Math.max(1,p.maxHp), hpC, hpFill, lx+1, sy, colW-1);
+        mpR=stat(mpLab, p.mp/Math.max(1,p.maxMp), mpC, mpFill, lx+1+colW+gap, sy, Math.max(12, lw-(colW+gap)-1));
+      }else if(lh>=withNameH){
+        layout="stack";
+        if(typeof text==="function") text(p.name, lx+1, ly, nameC, 8);
+        nameY=ly;
+        const sy=ly+9;
+        hpR=stat(hpLab, p.hp/Math.max(1,p.maxHp), hpC, hpFill, lx+1, sy, Math.max(12, lw-2));
+        mpR=stat(mpLab, p.mp/Math.max(1,p.maxMp), mpC, mpFill, lx+1, sy+14, Math.max(12, lw-2));
+      }else{
+        /* 높이가 모자라면 초상으로 누구인지 보이고, 칸에는 체·기만 쌓는다(이름이 숫자에 겹치지 않게). */
+        layout="tight";
+        nameOnFace=false;
+        nameY=null;
+        const hpL=hpLab, mpL=mpLab;
+        const bh=lh<27?3:4;
+        const row=8+(bh<=3?0:1)+bh+1; /* 글자+틈+막대+다음 줄 앞 */
+        hpR=stat(hpL, p.hp/Math.max(1,p.maxHp), hpC, hpFill, lx+1, ly, Math.max(12, lw-2), bh);
+        mpR=stat(mpL, p.mp/Math.max(1,p.maxMp), mpC, mpFill, lx+1, ly+row, Math.max(12, lw-2), bh);
+      }
+      labs.push({id:p.id,name:p.name,hp:hpR.lab,mp:mpR.lab,hpBox:hpR,mpBox:mpR,layout:layout,nameOnFace:nameOnFace,nameY:nameY,lw:lw,lh:lh});
+      ctx.setTransform(1,0,0,1,0,0);
+    });
+    ctx.restore();
+    lastStrip={box:box,labs:labs,n:party.length};
+  }
+
+  if(typeof drawBattle==="function"){
+    const _db=drawBattle;
+    drawBattle=function(){
+      const r=_db.apply(this,arguments);
+      try{ drawStrip(); }catch(e){ lastErr=String(e&&e.stack||e); }
+      return r;
+    };
+  }
+
+  window.__SBJ_V87={
+    strip:stripBox,
+    lastStrip:function(){ return lastStrip; },
+    err:function(){ return lastErr; }
+  };
+})();
+/* ===== v87 END ===== */
 
 })();
 })();
