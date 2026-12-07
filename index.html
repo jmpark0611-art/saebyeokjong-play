@@ -28733,7 +28733,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
 (function(){
   const NAV=window.__SBJ_NAV, RQ=window.__SBJ_REQ;
   if(!NAV||!window.__RPG) return;
-  const BUILD="v92", SW_NAME="saebyeokjong-pwa-v92";
+  const BUILD="v93", SW_NAME="saebyeokjong-pwa-v93";
 
   /* ---------- 길잡이: 목표 글(goalText)에서 말투와 갈 곳을 고른다 ----------
      goalText가 진행 깃발을 읽어 만든 글을 기준으로 삼으므로, 목표 글이 바뀌어도 오래된 안내가 남지 않는다.
@@ -37673,6 +37673,258 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   };
 })();
 /* ===== v92 END ===== */
+/* ===== v93 START: 박자 차례 명령 칸에 남은 박·구절 이름 (tools/v93/v93_section.js → inject_v93.py) ===== */
+(function(){
+  /* v92_hush에서 체력 창과 길 사이 명령 칸이 빈 테두리로 남았다. 박자 차례에는
+     이번 구절의 남은 박을 작은 점으로(지난 박은 빈 테두리, 맞춤/빗나감 색),
+     옆에 구절 이름을 갈무리 한 줄로 넣는다. 길 머리줄·아래 안내를 되풀이하지 않는다.
+     칸을 접지 않고 그려 길의 위치·판정·터치 칸을 그대로 둔다.
+     어두운 숨을 넘기면 등불에서 옅은 숨결이 적 쪽으로 흘러간다. Math.random은 그릴 때 쓰지 않는다.
+     이야기 수치는 그대로. window.__SBJ_V93_OFF=true 로 끈다. */
+  if(window.__SBJ_V93_OFF) return;
+
+  let last=null, lastErr="", lastHushT=null, wisps=[];
+
+  function inRhythm(){
+    try{
+      if(!st||st.mode!=="battle"||!st.battle) return false;
+      const p=st.battle.phase;
+      if(p==="command"||p==="win"||p==="lose"||p==="tut"||p==="noteTut") return false;
+      if(st.battle.sub) return false;
+      return typeof rhyAcceptsTap==="function"?rhyAcceptsTap():false;
+    }catch(e){ return false; }
+  }
+  function notes(){
+    try{ return (typeof RHY!=="undefined"&&RHY&&Array.isArray(RHY.notes))?RHY.notes:[]; }
+    catch(e){ return []; }
+  }
+  function meas(s,sz){
+    try{ if(window.__RPG&&typeof window.__RPG.measurePx==="function") return window.__RPG.measurePx(String(s||""),sz||9); }catch(e){}
+    return String(s||"").length*(sz||9)*0.9;
+  }
+  function norm(s){ return String(s||"").replace(/\s+/g," ").replace(/^[ \t]+|[ \t]+$/g,""); }
+  function overlaps(a,b){
+    a=norm(a); b=norm(b);
+    if(!a||!b) return false;
+    if(a===b) return true;
+    if(a.length>=4&&b.indexOf(a)>=0) return true;
+    if(b.length>=4&&a.indexOf(b)>=0) return true;
+    return false;
+  }
+  function laneHeader(){
+    try{
+      const ns=notes();
+      const phase=(typeof RHY!=="undefined"&&RHY&&RHY.phase)||"";
+      const beating=typeof rhyAcceptsTap==="function"?rhyAcceptsTap(phase):false;
+      if(!beating) return "";
+      const next=typeof rhyNextNote==="function"?rhyNextNote(ns):null;
+      const enemyTurn=phase==="enemy_beats"||phase==="enemy_countin";
+      const release=typeof rhyHoldNeedsRelease==="function"?rhyHoldNeedsRelease(ns,next):false;
+      const pending=typeof rhyPendingInput==="function"?rhyPendingInput(ns):null;
+      const progress=pending&&typeof rhyInputProgress==="function"?rhyInputProgress(pending):"";
+      const restHint=typeof rhyRestHint==="function"?rhyRestHint(next):"";
+      const mem=typeof rhySpecialInputHint==="function"?rhySpecialInputHint(next,ns):"";
+      const field=typeof fieldTrialTapHint==="function"?fieldTrialTapHint(next):"";
+      const tap=typeof rhyBattleTapHint==="function"?rhyBattleTapHint(false):"";
+      const typ=next&&next.typ;
+      if(progress) return "A "+progress;
+      if(restHint) return restHint;
+      if(release) return "A 놓기";
+      if(mem||field) return mem||field;
+      if(typ==="hold") return enemyTurn?"A 길게 받아치기":"A 길게 누르기";
+      if(typ==="dbl") return enemyTurn?"A 두 번 받아치기":"A 두 번 누르기";
+      if(typ==="sync") return enemyTurn?"A 엇박 받아치기":"A 엇박";
+      return tap||(enemyTurn?"A 받아치기":"A 두드리기");
+    }catch(e){ return ""; }
+  }
+  function footerText(){
+    try{
+      const el=document.getElementById("hint");
+      return norm(el&&el.innerText);
+    }catch(e){ return ""; }
+  }
+  function rawName(){
+    const ns=notes();
+    const phase=(typeof RHY!=="undefined"&&RHY&&RHY.phase)||"";
+    const enemy=String(phase).indexOf("enemy")>=0;
+    if(!enemy){
+      const action=(typeof RHY!=="undefined"&&RHY&&RHY.action)||"";
+      const ch=(st&&st.party&&typeof RHY!=="undefined")?(st.party[RHY.actor]||st.party[0]):null;
+      if(action==="defend") return "방어";
+      if(action==="skill"){
+        try{
+          const id=RHY.skill, sp=(typeof SPELLS==="object"&&id&&SPELLS[id])||null;
+          if(sp&&sp.name) return String(sp.name);
+        }catch(e){}
+        return "기술";
+      }
+      if(ch&&ch.id==="haneui") return "등잔종";
+      if(ch&&ch.id==="soli") return "활시위";
+      if(ch&&ch.id==="dalgae") return "방패북";
+      return "이 구절";
+    }
+    const hasHush=ns.some(function(n){ return n&&n.hush; });
+    const hasListen=ns.some(function(n){ return n&&n.listen; });
+    const typOf=function(t){ return ns.some(function(n){ return n&&n.typ===t; }); };
+    if(hasHush&&hasListen) return "닫힌 구절";
+    if(hasHush) return "닫힌 구절";
+    if(hasListen) return "듣는 구절";
+    if(typOf("hold")) return "겹긴음";
+    if(typOf("sync")||typOf("dbl")) return "이 구절";
+    return "적의 구절";
+  }
+  function phraseName(lane,foot){
+    let name=rawName();
+    if(overlaps(name,lane)||overlaps(name,foot)) name="이 구절";
+    if(overlaps(name,lane)||overlaps(name,foot)) name="";
+    return name;
+  }
+  function pipTint(n,next){
+    const j=n&&n.judged;
+    if(!j) return {fill:true, col:(next&&n===next)?"#ffe9a8":"#c9a24a", kind:"open"};
+    if(j==="perfect") return {fill:false, col:"#ffe080", kind:"hit"};
+    if(j==="good") return {fill:false, col:"#e0b868", kind:"hit"};
+    if(j==="rest") return {fill:false, col:"#c0e8ff", kind:"rest"};
+    return {fill:false, col:"#d05050", kind:"miss"};
+  }
+  function panelRect(){
+    const L=(typeof LANE==="object"&&LANE)?LANE:{y:214};
+    const party=(st&&st.party)||[];
+    const nP=Math.max(1,party.length), rowH=18;
+    let e0=null;
+    try{
+      const b=st.battle, ens=(b&&b.enemies)||[];
+      const live=typeof battleAliveE==="function"?battleAliveE():ens;
+      e0=(b&&b.sub==="enemyTarget"&&live[b.enemyTargetIdx||0])||((typeof RHY!=="undefined"&&RHY.enemy&&RHY.enemy.hp>0)?RHY.enemy:live[0])||ens[0];
+    }catch(e){}
+    const needStack=!!(e0&&String(e0.maxHp||0).length>=4);
+    const statusH=Math.max(needStack?48:38, 8+nP*rowH+1);
+    const msgTop=120+statusH+2;
+    const usedH=Math.max(8,(L.y||214)-4-msgTop);
+    return {x:4,y:msgTop,w:184,h:usedH,laneY:L.y,judgeX:L.judgeX,laneH:L.h};
+  }
+  function drawPip(x,y,r,info){
+    ctx.save();
+    ctx.lineWidth=1;
+    ctx.strokeStyle=info.col;
+    if(info.fill){
+      ctx.fillStyle=info.col;
+      ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.fill();
+    } else {
+      ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.stroke();
+      if(info.kind==="miss"){
+        ctx.beginPath(); ctx.moveTo(x-r*0.5,y-r*0.5); ctx.lineTo(x+r*0.5,y+r*0.5);
+        ctx.moveTo(x+r*0.5,y-r*0.5); ctx.lineTo(x-r*0.5,y+r*0.5); ctx.stroke();
+      } else if(info.kind==="hit"||info.kind==="rest"){
+        ctx.fillStyle=info.col;
+        ctx.beginPath(); ctx.arc(x,y,r*0.35,0,Math.PI*2); ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+  function drawPhrasePanel(){
+    if(!inRhythm()){ last={rhy:false, skipped:true}; return; }
+    if(typeof win!=="function"||typeof text!=="function"||typeof ctx==="undefined") return;
+    const rec=panelRect();
+    const ns=notes();
+    const next=(typeof rhyNextNote==="function")?rhyNextNote(ns):null;
+    const lane=laneHeader();
+    const foot=footerText();
+    let name=phraseName(lane,foot);
+    const pips=ns.map(function(n,i){
+      const t=pipTint(n,next);
+      return {i:i, judged:n.judged||null, hush:!!n.hush, fill:t.fill, kind:t.kind, col:t.col};
+    });
+    const r=3, gap=6, pipW=ns.length? (ns.length-1)*gap+r*2 : 0;
+    const maxW=rec.w-16;
+    let sz=9;
+    let nameW=name?meas(name,sz):0;
+    const gapN=name&&ns.length?8:0;
+    if(name && pipW+gapN+nameW>maxW){
+      sz=8; nameW=meas(name,sz);
+    }
+    if(name && pipW+gapN+nameW>maxW){
+      while(name.length>1 && pipW+gapN+meas(name+"…",sz)>maxW) name=name.slice(0,-1);
+      name=name?(name+"…"):"";
+      nameW=name?meas(name,sz):0;
+    }
+    // 한 줄만. 접지 않고 같은 칸을 다시 그려 길 위치를 건드리지 않는다.
+    win(rec.x, rec.y, rec.w, rec.h);
+    const cy=rec.y+Math.max(r+2, Math.floor((rec.h-sz)/2)+1);
+    const total=pipW+(name?gapN+nameW:0);
+    let x=rec.x+8;
+    if(total<maxW) x=rec.x+8; // 왼쪽 여백을 맞춰 읽기 쉽게
+    const py=cy+Math.floor(sz/2)-1;
+    pips.forEach(function(p,i){ drawPip(x+r+i*gap, py, r, p); });
+    if(name) text(name, x+pipW+(pips.length?gapN:0), cy, (typeof COL==="object"&&COL.tx)||"#f0e6c8", sz);
+    last={
+      rhy:true, collapsed:false, text:name, pips:pips,
+      x:rec.x, y:rec.y, w:rec.w, h:rec.h,
+      laneY:rec.laneY, judgeX:rec.judgeX, laneH:rec.laneH,
+      lane:lane, footer:foot, laneDup:overlaps(name,lane), footDup:overlaps(name,foot)
+    };
+  }
+
+  /* 어두운 숨을 넘기면 등불에서 적 쪽으로 옅은 숨결이 흘러간다. 틱만 쓴다. */
+  function spawnWisps(){
+    try{
+      if(!inRhythm()&&!(typeof RHY!=="undefined"&&RHY&&RHY.lastJudgeDetail==="hushRest")) return;
+      if(!(typeof RHY!=="undefined"&&RHY&&RHY.lastJudgeDetail==="hushRest")) return;
+      const t0=RHY.lastJudgeT;
+      if(t0==null||t0===lastHushT) return;
+      lastHushT=t0;
+      const L=(typeof LANE==="object"&&LANE)?LANE:{x:164,y:214,judgeX:164};
+      const tick=st.tick||0;
+      wisps=wisps.filter(function(w){ return (tick-w.t0)<54; });
+      for(let i=0;i<3;i++){
+        wisps.push({t0:tick, i:i, x:L.judgeX-(i*3), y:L.y+6});
+      }
+    }catch(e){}
+  }
+  function drawWisps(){
+    spawnWisps();
+    if(!wisps.length||typeof ctx==="undefined") return;
+    const tick=st.tick||0;
+    ctx.save();
+    ctx.setTransform(2,0,0,2,0,0);
+    ctx.imageSmoothingEnabled=false;
+    const keep=[];
+    for(let k=0;k<wisps.length;k++){
+      const w=wisps[k], life=(tick-w.t0)/54;
+      if(life>=1) continue;
+      keep.push(w);
+      const wob=((tick+w.i*9)%15)/15-0.5;
+      const x=w.x-life*36+wob*4, y=w.y-life*22-w.i*3;
+      const a=0.46*(1-life);
+      if(typeof rr==="function") rr(x-1,y-1-life,2+life,2+life*2,"rgba(210,226,255,"+a.toFixed(3)+")");
+    }
+    wisps=keep;
+    ctx.restore();
+  }
+
+  if(typeof drawBattle==="function"){
+    const _db=drawBattle;
+    drawBattle=function(){
+      const r=_db.apply(this,arguments);
+      try{
+        if(!window.__SBJ_V93_OFF){
+          drawPhrasePanel();
+          drawWisps();
+        }
+      }catch(e){ lastErr=String(e&&e.message||e); }
+      return r;
+    };
+  }
+
+  window.__SBJ_V93={
+    panel:function(){ return last; },
+    name:function(){ return last&&last.text||""; },
+    err:function(){ return lastErr; },
+    inRhythm:inRhythm,
+    phraseName:function(){ return phraseName(laneHeader(),footerText()); }
+  };
+})();
+/* ===== v93 END ===== */
 
 })();
 })();
