@@ -27173,6 +27173,526 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   };
 })();
 /* ===== v97 V8 END ===== */
+/* ===== v104 V8 START: 메뉴 하위 쪽 11호 글·열 맞춤·애매한 숫자 정리 (tools/v104/v104_v8.js → inject_v104.py) ===== */
+(function(){
+  if(window.__SBJ_V104_OFF) return;
+  const LP=16, B=11, GAP=3, BOTTOM=284;
+  function C(k,f){ try{ return (typeof COL!=="undefined"&&COL[k])||f; }catch(e){ return f; } }
+  const gold=function(){ return C("gold","#e8c86a"); }, gold2=function(){ return C("gold2","#c9a55a"); },
+    tx=function(){ return C("tx","#f4efe0"); }, dim=function(){ return C("dim","#b8c0d4"); },
+    num=function(){ return C("num","#f0dca8"); }, lo=function(){ return C("hpLo","#d06a6a"); };
+  function M(s,sz){ try{ return window.__RPG.measurePx(String(s==null?"":s),sz||B)||0; }catch(e){ return String(s==null?"":s).length*(sz||B); } }
+  function wrap(s,w,sz){
+    if(window.__SBJ_V101&&window.__SBJ_V101.balanced) return window.__SBJ_V101.balanced(s,w,sz||B);
+    try{ return window.__RPG.wrapPx(String(s==null?"":s),w,sz||B); }catch(e){ return [String(s==null?"":s)]; }
+  }
+  function fit(s,w){
+    s=String(s==null?"":s);
+    if(M(s)<=w) return s;
+    while(s.length>1&&M(s+"…")>w) s=s.slice(0,-1);
+    return s+"…";
+  }
+  function spc(s){ return String(s==null?"":s).replace(/([가-힣])\+(\d)/g,"$1 +$2"); }
+  function T(s,x,y,col,al){ text(s,x,y,col,B,al||"left"); }
+  function tick(){ return (typeof st!=="undefined"&&st&&st.tick)|0; }
+
+  /* ---------- 그리기 도구(글자 대신 도형으로: 검사 상자에 걸리지 않게) ---------- */
+  function bar(x,y,w,h){
+    ctx.save(); ctx.setTransform(1,0,0,1,0,0);
+    const X=(x|0)*2, Y=(y|0)*2, Ww=(w|0)*2, Hh=(h|0)*2;
+    const g=ctx.createLinearGradient(X,Y,X+Ww,Y);
+    g.addColorStop(0,"rgba(255,200,80,0.05)"); g.addColorStop(0.15,"rgba(255,210,100,0.20)");
+    g.addColorStop(0.85,"rgba(255,200,80,0.16)"); g.addColorStop(1,"rgba(255,200,80,0.04)");
+    ctx.fillStyle=g; ctx.fillRect(X,Y,Ww,Hh);
+    ctx.fillStyle="rgba(255,220,120,0.55)"; ctx.fillRect(X,Y,2,Hh);
+    ctx.restore();
+  }
+  function cur(x,y){
+    const on=(tick()>>3)&1;
+    ctx.save(); ctx.setTransform(1,0,0,1,0,0);
+    const X=((x|0)+2)*2, Y=((y|0)+5)*2;
+    ctx.beginPath();
+    if(on){ ctx.moveTo(X,Y-6); ctx.lineTo(X+10,Y); ctx.lineTo(X,Y+6); }
+    else { ctx.moveTo(X,Y-5); ctx.lineTo(X+8,Y); ctx.lineTo(X,Y+5); ctx.closePath(); }
+    ctx.fillStyle=gold(); ctx.fill();
+    if(!on){ ctx.globalCompositeOperation="destination-out"; ctx.beginPath(); ctx.moveTo(X+2,Y-2.5); ctx.lineTo(X+5.5,Y); ctx.lineTo(X+2,Y+2.5); ctx.closePath(); ctx.fill(); }
+    ctx.restore();
+  }
+  function px(x,y,w,h,c){ ctx.fillStyle=c; ctx.fillRect(x|0,y|0,w,h); }
+  // 게이지: ghost(0~1)가 있으면 지금 값에서 그 값까지 반짝이는 "회복 미리보기" 조각을 틱만으로 그린다
+  function gauge(x,y,w,h,ratio,kind,ghost){
+    ctx.save(); ctx.setTransform(1,0,0,1,0,0);
+    const X=(x|0)*2, Y=(y|0)*2, Ww=(w|0)*2, Hh=Math.max(6,(h|0)*2);
+    ratio=Math.max(0,Math.min(1,ratio));
+    px(X,Y,Ww,Hh,C("ink","#14101c")); px(X+1,Y+1,Ww-2,Hh-2,"#2a2038"); px(X+2,Y+2,Ww-4,Hh-4,"#1a1020");
+    const inner=Ww-4, fw=Math.max(0,Math.floor(inner*ratio));
+    const hi=kind==="mp"?C("mpHi","#8fd0ff"):C("hpHi","#ff8a98"), lw=kind==="mp"?C("mp","#4a90d0"):(ratio<0.3?C("hpLo","#d06a6a"):C("hp","#e05a70"));
+    if(fw>0){
+      const g=ctx.createLinearGradient(0,Y,0,Y+Hh);
+      g.addColorStop(0,hi); g.addColorStop(0.45,lw); g.addColorStop(1,lw);
+      ctx.fillStyle=g; ctx.fillRect(X+2,Y+2,fw,Hh-4);
+      px(X+2,Y+2,fw,2,"rgba(255,255,255,0.35)");
+    }
+    if(ghost!=null&&ghost>ratio){
+      const gw=Math.max(2,Math.floor(inner*Math.min(1,ghost))-fw), t=tick();
+      const a=[0.30,0.44,0.58,0.44][(t>>3)&3];
+      ctx.fillStyle="rgba(255,255,255,"+a+")"; ctx.fillRect(X+2+fw,Y+2,gw,Hh-4);
+      ctx.fillStyle=hi; ctx.globalAlpha=0.55; ctx.fillRect(X+2+fw,Y+2,gw,2); ctx.globalAlpha=1;
+      // 미리보기 조각 위를 훑고 지나가는 작은 빛줄기 + 끝 눈금(회복될 곳)
+      const sx=(t*2)%(gw+10)-6;
+      ctx.save(); ctx.beginPath(); ctx.rect(X+2+fw,Y+2,gw,Hh-4); ctx.clip();
+      ctx.fillStyle="rgba(255,255,255,0.85)"; ctx.fillRect(X+2+fw+sx,Y+2,3,Hh-4);
+      ctx.restore();
+      px(X+2+fw+gw-1,Y+1,2,Hh-2,"rgba(255,240,200,0.9)");
+    }
+    ctx.fillStyle="rgba(255,240,200,0.15)";
+    for(let k=1;k<4;k++) ctx.fillRect(X+2+Math.floor(inner*k/4),Y+1,1,Hh-2);
+    ctx.restore();
+  }
+  function heart(x,y){
+    ctx.save(); ctx.setTransform(1,0,0,1,0,0);
+    const X=(x|0)*2, Y=(y|0)*2;
+    const P=[[1,0],[2,0],[4,0],[5,0],[0,1],[3,1],[6,1],[0,2],[6,2],[1,3],[5,3],[2,4],[4,4],[3,5]];
+    for(let i=0;i<P.length;i++) px(X+P[i][0]*2,Y+P[i][1]*2,2,2,i<4?"#f0a0a8":"#e07088");
+    ctx.restore();
+  }
+  function lantern(x,y){
+    ctx.save(); ctx.setTransform(1,0,0,1,0,0);
+    const X=(x|0)*2, Y=(y|0)*2;
+    px(X+4,Y,6,2,gold2()); px(X+2,Y+2,10,8,"#f0c060"); px(X+4,Y+4,6,4,"#fff0b0"); px(X+6,Y+10,2,2,gold2());
+    ctx.restore();
+  }
+  function cueA(){ return 0.48+0.47*Math.sin(tick()*0.16); }
+  function cue(midX,y,dir){
+    ctx.save(); ctx.setTransform(1,0,0,1,0,0);
+    const X=Math.round(midX*2), Y=(y|0)*2;
+    ctx.globalAlpha=cueA(); ctx.fillStyle="#e8c86a";
+    const rows=dir<0?[[2,0],[4,2],[6,4],[7,6]]:[[7,0],[6,2],[4,4],[2,6]];
+    rows.forEach(function(r){ ctx.fillRect(X-r[0],Y+r[1],r[0]*2,2); });
+    ctx.restore();
+  }
+  function cues(up,dn,upY,dnY){ if(up) cue(96,upY,-1); if(dn) cue(96,dnY,1); }
+  function tri(x,y,dir,col){            // 작은 삼각 표시(글자 대신 도형): dir<0 왼쪽, >0 오른쪽
+    ctx.save(); ctx.setTransform(1,0,0,1,0,0);
+    const X=(x|0)*2, Y=(y|0)*2;
+    ctx.fillStyle=col; ctx.beginPath();
+    if(dir<0){ ctx.moveTo(X+8,Y); ctx.lineTo(X,Y+6); ctx.lineTo(X+8,Y+12); }
+    else { ctx.moveTo(X,Y); ctx.lineTo(X+8,Y+6); ctx.lineTo(X,Y+12); }
+    ctx.closePath(); ctx.fill(); ctx.restore();
+  }
+  function winH(top,bottom){ return Math.max(24,Math.min(BOTTOM,bottom)-top); }
+  function lineBottom(y){ return y+13; }                         // 11호 글의 잉크 아래 끝(여유 포함)
+  function emptyRow(msg,y){ T(msg,24,y,dim()); }
+
+  /* ---------- 도구 ---------- */
+  const IR={left:20,top:54,width:152,height:16,step:18,vis:6};
+  function itemScroll(m,n){
+    const vis=Math.min(IR.vis,n), max=Math.max(0,n-vis);
+    return Math.max(0,Math.min(max,(m.idx|0)-vis+1));
+  }
+  function itemFlags(item){
+    const it=ITEMS[item.id]||{}, req=!!(it.request||/^reqitem/.test(item.id)), key=it.kind==="key";
+    const usable=!req&&!key&&st.party.some(function(p){ return needsRecovery(it,p); });
+    return {it:it,req:req,key:key,usable:usable};
+  }
+  function drawItems(m){
+    const list=m.list||[], n=list.length;
+    if(!n){
+      win(16,32,160,56); T("도구",24,38,gold()); emptyRow("가진 도구가 없다.",58); return;
+    }
+    const vis=Math.min(IR.vis,n), scroll=itemScroll(m,n);
+    win(16,32,160,38+vis*IR.step);
+    T("도구",24,38,gold());
+    for(let i=0;i<vis;i++){
+      const oi=i+scroll, item=list[oi], f=itemFlags(item), y=IR.top+2+i*IR.step, sel=oi===m.idx;
+      const label=f.req?"의뢰":"×"+item.n, rc=f.req?(sel?gold2():dim()):(f.usable||f.key?num():dim());
+      const nameMax=168-M(label)-8-36;
+      if(sel){ bar(IR.left,y-2,IR.width,IR.height); cur(22,y); }
+      T(fit(f.it.name||"",nameMax),36,y,sel?(f.req||f.key||f.usable?gold():lo()):(f.req||f.key||f.usable?tx():dim()));
+      T(label,168,y,rc,"right");
+    }
+    cues(scroll>0,scroll+vis<n,34,32+38+vis*IR.step-10);
+    const item=list[m.idx], f=itemFlags(item), it=f.it, dy=78+vis*IR.step;
+    const lines=[];
+    const nameW=M(it.name||"");
+    if(nameW>120) wrap(it.name||"",148).slice(0,2).forEach(function(s){ lines.push({s:s,c:gold2()}); });
+    wrap(spc(it.desc),148).slice(0,3).forEach(function(s){ lines.push({s:s,c:tx()}); });
+    if(f.req) lines.push({s:"맡아 둔 물건이다.",c:dim()});
+    else if(f.key) lines.push({s:"이야기에 쓰는 물건이다.",c:dim()});
+    else if(!f.usable) lines.push({s:"지금은 쓸 필요가 없다.",c:lo()});
+    const maxL=Math.max(1,Math.floor((BOTTOM-dy-29)/LP)+1);
+    while(lines.length>maxL) lines.splice(lines.length-(lines.length>1&&(f.req||f.key||!f.usable)?2:1),1);
+    win(16,dy,160,(lines.length-1)*LP+29);
+    lines.forEach(function(l,i){ T(l.s,24,dy+8+i*LP,l.c); });
+  }
+
+  /* ---------- 대상 고르기(마법 사용자·도구/마법 대상) ---------- */
+  const PR={left:20,top:55,width:152,height:24,step:28};
+  function drawWho(m){
+    const n=Math.max(1,st.party.length);
+    win(16,32,160,54+(n-1)*PR.step);
+    T("마법",24,38,gold());
+    st.party.forEach(function(p,i){
+      const y=PR.top+3+i*PR.step, sel=i===m.idx, v="기력 "+p.mp+"/"+p.maxMp;
+      if(sel){ bar(PR.left,y-3,PR.width,PR.height); cur(18,y+2); }
+      T(fit(p.name,166-M(v)-8-34),34,y,sel?gold():tx());
+      T(v,168,y,num(),"right");
+      gauge(34,y+15,132,5,p.mp/Math.max(1,p.maxMp),"mp");
+    });
+  }
+  function drawTarget(m){
+    const pv=fieldRecoveryPreview(m), effect=pv.effect, caster=pv.caster, showMp=pv.showMp;
+    const n=Math.max(1,st.party.length);
+    const lines=[];
+    const stat=pv.stat||(showMp?"기력":"체력");
+    if(pv.needed) lines.push({s:stat+" "+pv.cur+" → "+pv.next+" (+"+(pv.next-pv.cur)+")",c:showMp?C("mpHi","#8fd0ff"):C("hpHi","#ff8a98")});
+    else lines.push({s:"이미 충분히 회복했다.",c:lo()});
+    if(caster) lines.push({s:caster.name+"의 기력 "+caster.mp+" → "+(caster.mp-effect.mp),c:C("mpHi","#8fd0ff")});
+    const py=PR.top+n*PR.step+2;
+    win(16,32,160,(py+(lines.length-1)*LP+13+8)-32);
+    T(fit(effect?effect.name:"",136),24,38,gold());
+    st.party.forEach(function(p,i){
+      const y=PR.top+3+i*PR.step, sel=i===m.idx, needed=needsRecovery(effect,p);
+      const cv=showMp?p.mp:p.hp, mx=showMp?p.maxMp:p.maxHp, v=(showMp?"기력 ":"체력 ")+cv+"/"+mx;
+      if(sel){ bar(PR.left,y-3,PR.width,PR.height); cur(18,y+2); }
+      T(fit(p.name,166-M(v)-8-34),34,y,sel?(needed?gold():lo()):(needed?tx():dim()));
+      T(v,168,y,needed?num():dim(),"right");
+      let ghost=null;
+      if(sel&&needed&&i===m.idx&&pv.next>cv) ghost=pv.next/Math.max(1,mx);
+      gauge(34,y+15,132,5,cv/Math.max(1,mx),showMp?"mp":"hp",ghost);
+    });
+    lines.forEach(function(l,i){ T(l.s,24,py+i*LP,l.c); });
+  }
+
+  /* ---------- 마법 목록 ---------- */
+  function drawMagicList(m){
+    const p=st.party[m.who]||leader(), ids=p.spells||[], n=ids.length;
+    if(!n){ win(16,32,160,56); T("마법",24,38,gold()); emptyRow("익힌 마법이 없다.",58); return; }
+    const vis=Math.min(IR.vis,n), scroll=itemScroll(m,n);
+    win(16,32,160,38+vis*IR.step);
+    T("마법",24,38,gold());
+    for(let i=0;i<vis;i++){
+      const oi=i+scroll, sp=SPELLS[ids[oi]], y=IR.top+2+i*IR.step, sel=oi===m.idx;
+      const usable=fieldSpellState(sp,p).usable, label="기력 "+sp.mp;
+      if(sel){ bar(IR.left,y-2,IR.width,IR.height); cur(22,y); }
+      T(fit(sp.name,168-M(label)-8-36),36,y,sel?(usable?gold():lo()):(usable?tx():dim()));
+      T(label,168,y,usable?num():dim(),"right");
+    }
+    cues(scroll>0,scroll+vis<n,34,32+38+vis*IR.step-10);
+    const sp=SPELLS[ids[m.idx]], dy=78+vis*IR.step, av=fieldSpellState(sp,p);
+    const lines=[];
+    const sum=(typeof spellSummary==="function")?spellSummary(sp,p):"";
+    if(sum) wrap(sum,148).slice(0,2).forEach(function(s){ lines.push({s:s,c:gold2()}); });
+    wrap(spc(sp.desc),148).slice(0,3).forEach(function(s){ lines.push({s:s,c:tx()}); });
+    const reason=av.battleOnly?"전투 중에만 쓸 수 있다.":!av.enough?"기력이 부족하다.":!av.recoverable?"이미 충분히 회복했다.":"기력 "+p.mp+" → "+(p.mp-sp.mp);
+    lines.push({s:reason,c:av.usable?C("mpHi","#8fd0ff"):lo()});
+    const maxL=Math.max(2,Math.floor((BOTTOM-dy-29)/LP)+1);
+    while(lines.length>maxL) lines.splice(lines.length-2,1);
+    win(16,dy,160,(lines.length-1)*LP+29);
+    lines.forEach(function(l,i){ T(l.s,24,dy+8+i*LP,l.c); });
+  }
+
+  /* ---------- 상태 ---------- */
+  function pager(m,y){
+    const n=st.party.length;
+    if(n>1) T((m.idx+1)+" / "+n,172,y,dim(),"right");
+  }
+  function portrait(p,x,y){
+    if(!(typeof sprBlit==="function"&&sprBlit(p.id,x,y,{w:32,h:40}))){ blit("portraits",JOBS[p.id].port,x,y+2,32,32); }
+  }
+  function statPair(label,value,lx,rx,y){ T(label,lx,y,dim()); T(String(value),rx,y,tx(),"right"); }
+  function drawStatus(m){
+    const p=st.party[m.idx]||st.party[0];
+    const need=Math.max(0,p.next-p.xp);
+    const spells=(p.spells||[]).map(function(id){ return SPELLS[id].name; });
+    const spLines=spells.length?wrap(spells.join(", "),114).slice(0,2):["익힌 마법이 없다."];
+    const wpn=EQUIPS[p.weapon], arm=EQUIPS[p.armor];
+    const Y={name:34,lv:50,xp:66,nx:82,xpbar:99,hp:114,mp:130,s1:151,s2:167,eq1:188,eq2:204,sp:225};
+    const last=Y.sp+(spLines.length-1)*LP;
+    win(12,24,168,winH(24,lineBottom(last)+8));
+    T("상태",20,30,gold());
+    pager(m,30);
+    portrait(p,20,Y.name+0);
+    T(fit(p.name,112),58,Y.name,tx());
+    T("수준 "+p.lv,58,Y.lv,gold());
+    T("경험 "+p.xp,58,Y.xp,dim());
+    T("다음 수준까지 "+need,58,Y.xp+LP,dim());
+    gauge(20,Y.xpbar,152,5,p.xp/Math.max(1,p.next),"xp");
+    heart(20,Y.hp+2); T("체력",34,Y.hp,tx());
+    gauge(66,Y.hp+2,70,6,p.hp/Math.max(1,p.maxHp),"hp"); T(p.hp+"/"+p.maxHp,172,Y.hp,tx(),"right");
+    lantern(20,Y.mp+1); T("기력",34,Y.mp,tx());
+    gauge(66,Y.mp+2,70,6,p.mp/Math.max(1,p.maxMp),"mp"); T(p.mp+"/"+p.maxMp,172,Y.mp,tx(),"right");
+    statPair("힘",statAtk(p),20,84,Y.s1); statPair("방어",statDef(p),104,172,Y.s1);
+    statPair("속도",statSpd(p),20,84,Y.s2); statPair("마력",statMag(p),104,172,Y.s2);
+    T("무기",20,Y.eq1,dim()); T(fit(wpn?wpn.name:"맨손",116),56,Y.eq1,wpn?tx():dim());
+    T("옷",20,Y.eq2,dim()); T(fit(arm?arm.name:"맨몸",116),56,Y.eq2,arm?tx():dim());
+    T("마법",20,Y.sp,dim());
+    spLines.forEach(function(s,i){ T(s,56,Y.sp+i*LP,spells.length?tx():dim()); });
+  }
+
+  /* ---------- 장비 ---------- */
+  function equipPair(label,value,lx,rx,y){ T(label,lx,y,dim()); T(String(value),rx,y,tx(),"right"); }
+  function drawEquip(m){
+    const p=st.party[m.idx]||st.party[0];
+    const weapon=EQUIPS[p.weapon], armor=EQUIPS[p.armor], charm=charmOf(p);
+    const rows=[];
+    rows.push({label:"무기",name:weapon&&weapon.name,stat:weapon?"힘 +"+(weapon.atk||0):"",desc:weapon&&weapon.desc||"맨손이다."});
+    rows.push({label:"옷",name:armor&&armor.name,stat:armor?"방어 +"+(armor.def||0):"",desc:armor&&armor.desc||"맨몸이다."});
+    rows.push({label:"노리개",name:charm&&charm.name,stat:"",
+      desc:charm?equippedCharmEffect(charm," · "):(charmList().length?"맬 수 있는 노리개가 있다.":"엉긴 상자에서 노리개를 찾을 수 있다."),charm:charm});
+    const stats=equipStats(p).map(function(s){ const a=s.split(" "); return {l:a[0],v:a.slice(1).join(" ")}; });
+    // 첫 칸: 이름·수준, 둘째 칸: 능력 두 줄, 이어서 장비 세 줄(이름 줄 + 설명 최대 2줄)
+    let y=96;
+    const blocks=[];
+    rows.forEach(function(r){
+      const dl=wrap(spc(r.desc),148).slice(0,2);
+      blocks.push({r:r,y:y,dl:dl});
+      y+=LP+dl.length*LP+4;
+    });
+    const last=blocks[blocks.length-1];
+    const bottom=lineBottom(last.y+LP+(last.dl.length-1)*LP)+8;
+    win(12,24,168,winH(24,bottom));
+    T("장비",20,30,gold());
+    pager(m,30);
+    portrait(p,20,46);
+    T(fit(p.name,172-58-M("수준 "+p.lv)-8),58,46,tx());
+    T("수준 "+p.lv,172,46,gold(),"right");
+    equipPair(stats[0].l,stats[0].v,58,108,62); equipPair(stats[1].l,stats[1].v,120,172,62);
+    equipPair(stats[2].l,stats[2].v,58,108,78); equipPair(stats[3].l,stats[3].v,120,172,78);
+    blocks.forEach(function(b){
+      const r=b.r;
+      T(r.label,20,b.y,gold2());
+      T(fit(r.name||"비어 있음",r.charm?92:r.stat?172-M(r.stat)-8-60:112),60,b.y,r.name?tx():dim());
+      if(r.stat) T(r.stat,172,b.y,num(),"right");
+      if(r.charm) drawCharmIcon(r.charm.id,158,b.y-1,1);
+      b.dl.forEach(function(l,i){ T(l,20,b.y+LP+i*LP,dim()); });
+    });
+  }
+  /* ---------- 노리개 고르기 ---------- */
+  const CH={vis:5,step:18,top:54};
+  function charmView(m){
+    const n=m.opts.length, vis=Math.min(CH.vis,n);
+    return {n:n,vis:vis,scroll:Math.max(0,Math.min(n-vis,(m.idx|0)-vis+1))};
+  }
+  function drawCharm(m){
+    const cmp=charmComparison(m), p=cmp.p, cand=cmp.candidate, v=charmView(m);
+    win(12,30,168,34+v.vis*CH.step);
+    T(fit(p.name+"의 노리개",136),20,36,gold());
+    for(let i=0;i<v.vis;i++){
+      const oi=i+v.scroll, id=m.opts[oi], y=CH.top+i*CH.step, sel=oi===m.idx;
+      if(sel){ bar(16,y-2,160,CH.step-2); cur(18,y); }
+      if(id==="__none"){ T("풀기",48,y,sel?gold():tx()); continue; }
+      drawCharmIcon(id,32,y-1,1);
+      const w=wearer(id), mem=w&&st.party.find(function(q){ return q.id===w; });
+      const wn=mem?mem.name:"";
+      T(fit(CHARMS[id].name,172-(wn?M(wn)+8:0)-48),48,y,sel?gold():tx());
+      if(wn) T(wn,172,y,dim(),"right");
+    }
+    cues(v.scroll>0,v.scroll+v.vis<v.n,32,53+v.vis*CH.step);
+    const lines=[];
+    if(cand) wrap(spc(cand.desc),148).slice(0,2).forEach(function(s){ lines.push({s:s,c:tx()}); });
+    wrap(spc(cmp.current),148).slice(0,2).forEach(function(s){ lines.push({s:s,c:dim()}); });
+    if(cand&&!cmp.alreadyWorn) wrap(spc("바꾸면 "+charmEffect(cand)),148).slice(0,2).forEach(function(s){ lines.push({s:s,c:gold()}); });
+    else if(!cand) lines.push({s:"풀면 효과가 사라진다.",c:gold()});
+    const dy=68+v.vis*CH.step;
+    const maxL=Math.floor((BOTTOM-dy-29)/LP)+1;
+    while(lines.length>maxL) lines.pop();
+    win(12,dy,168,(lines.length-1)*LP+29);
+    lines.forEach(function(l,i){ T(l.s,20,dy+8+i*LP,l.c); });
+  }
+  const _selCharm=selectCharmPoint;
+  selectCharmPoint=function(m,point){
+    if(window.__SBJ_V104_OFF) return _selCharm.apply(this,arguments);
+    const v=charmView(m), left=16, top=52, width=160, height=CH.step-2, off=point.y-top;
+    if(point.x<left||point.x>=left+width||off<0||off>=v.vis*CH.step||off%CH.step>=height) return false;
+    const idx=v.scroll+Math.floor(off/CH.step);
+    if(idx!==m.idx){ m.idx=idx; sfx("menu"); sr(); }
+    else just.a=1;
+    return true;
+  };
+
+  /* ---------- 인연 ---------- */
+  const BS=18, BP=8, NAV=234;
+  function dots(x,y,n,total){
+    ctx.save(); ctx.setTransform(1,0,0,1,0,0);
+    for(let i=0;i<total;i++){
+      const X=(x+i*10)*2, Y=y*2;
+      ctx.fillStyle=i<n?gold():"rgba(201,165,90,0.28)";
+      ctx.fillRect(X+2,Y,10,2); ctx.fillRect(X,Y+2,14,6); ctx.fillRect(X+2,Y+8,10,2);
+    }
+    ctx.restore();
+  }
+  // 이름 사이(" · ")에서만 줄을 바꾼다(줄 끝에 점이 남지 않게)
+  function noteRows(title,entries){
+    const rows=[]; let line=title;
+    entries.forEach(function(name){
+      const next=line+(line===title?" ":" · ")+name;
+      if(line!==title&&wrap(next,150).length>1){ rows.push(line); line=name; } else line=next;
+    });
+    if(entries.length) rows.push(line);
+    return rows.flatMap(function(r){ return wrap(r,150).map(function(s){ return s.replace(/^· /,"").replace(/ ·$/,""); }); });   // 줄 머리·꼬리에 점이 남지 않게
+  }
+  function bondRows(m,a,guide,replies,tracked,start,count,y,step,picking){
+    m.visibleRows={start:start,top:y-2,count:count,step:step,left:14,right:178};
+    const here=regionOf(st.mapId), rset=new Set(replies.map(function(k){ return k.split(">")[0]; }));
+    m.list.slice(start,start+count).forEach(function(k,j){
+      const i=start+j, ry=y+j*step, sel=i===m.idx;
+      if(sel){ bar(14,ry-2,164,step-1); cur(16,ry); }
+      const notice=bondListNotice(k,a,guide,rset.has(k));
+      let right="", rc=dim();
+      if(notice){ right=notice; rc=notice==="만남 예정"?"#9bd6c7":notice==="새 소문"?"#dec1fa":gold2(); }
+      else if(k===tracked){ right="표시 중"; rc="#9bd6c7"; }
+      else if(RESIDENT_REGION[k]===here){ right="같은 지역"; rc=gold2(); }
+      else if(picking){ right=relationOf(k); }
+      T(fit(residentName(k),174-(right?M(right)+8:0)-32),32,ry,sel?gold():tx());
+      if(right) T(right,174,ry,rc,"right");
+      if(notice&&k===tracked) px(26,ry+4,3,3,"#9bd6c7");
+    });
+  }
+  function drawBonds(m){
+    m.readingRow=null; m.markerRow=null;
+    const a=aiMemory(), ids=m.list||[], id=ids[m.idx], tracked=X().trackedResident;
+    const trust=id?(a.trust[id]||0):0, talk=id?(a.talk[id]||0):0;
+    const guide=favorGuide(a), replies=pendingFavorReplies(a);
+    if(m.picking){
+      const page=Math.floor(m.idx/BP), pages=Math.ceil(ids.length/BP), start=page*BP, count=Math.min(BP,ids.length-start);
+      const bottom=pages>1?NAV+6+13+8:57+(count-1)*22+13+8;
+      win(10,18,172,bottom-18);
+      T("주민 목록",18,25,gold()); T("상세 보기",174,25,gold2(),"right");
+      bondRows(m,a,guide,replies,tracked,start,count,57,22,true);
+      if(pages>1){
+        px(16,NAV,160,1,"rgba(201,165,90,0.35)");
+        tri(18,NAV+6,-1,page>0?gold2():dim()); T("이전",30,NAV+6,page>0?gold2():dim());
+        T((page+1)+" / "+pages,96,NAV+6,dim(),"center");
+        T("다음",162,NAV+6,page+1<pages?gold2():dim(),"right"); tri(166,NAV+6,1,page+1<pages?gold2():dim());
+      }
+      return;
+    }
+    const cc=a.choices||[0,0,0];
+    const head=[
+      {s:"마음 "+cc[0]+" · 길 "+cc[1]+" · 듣기 "+cc[2],c:dim()},
+      {s:"소문 "+Object.keys(a.heard||{}).length+" · 여행 "+(a.travel||0)+" · 만남 "+Object.keys(a.links||{}).length,c:dim()}
+    ];
+    const replyDest=bondReplyDestination(guide,replies);
+    if(guide) head.push({s:guide.label+" → "+guide.destination,c:gold2()});
+    if(replies.length>1) head.push({s:"답례 "+replies.length+"건",c:dim()});
+    if(replyDest) head.push({s:"답례 → "+replyDest,c:"#9bd6c7"});
+    const headY=41;
+    if(!id){
+      const my=headY+head.length*LP, mlines=wrap("마을 사람의 이야기를 들어 보자.",154);
+      win(10,18,172,lineBottom(my+(mlines.length-1)*LP)+8-18);
+      T("주민 인연",18,25,gold());
+      head.forEach(function(h,i){ T(h.s,18,headY+i*LP,h.c); });
+      const msg=wrap("마을 사람의 이야기를 들어 보자.",154); msg.forEach(function(s,i){ T(s,18,my+i*LP,tx()); });
+      return;
+    }
+    const readings=bondReadings(id,a), canRead=readings.length>0;
+    const sources=heardFavorSources(a,id);
+    const news=sources.length<=2?sources.map(favorDestination):Array.from(new Set(sources.map(function(r){ return TRAVEL[RESIDENT_REGION[r]].name; })));
+    const history=settledFavorContacts(a,id).map(favorDestination);
+    const shown=history.length>2?[history[0],"외 "+(history.length-1)+"명"]:history;
+    const favorLines=residentFavorDetails(a,id).flatMap(function(l){ return wrap(l,150); });
+    const style=currentStyleComparison(a,id), where=bondWhereabouts(id,a);
+    const region=TRAVEL[bondTravelRegion(id,a)];
+    // 상세 줄: 필수 줄 먼저, 덧붙는 소식 줄은 모자라면 뒤에서부터 줄인다
+    const core=[], notes=[];
+    const nm=residentName(id), dotsW=78;
+    if(M(nm)+8+dotsW<=150) core.push({l:nm,lc:gold2(),dots:true});
+    else { wrap(nm,150).forEach(function(s){ core.push({l:s,lc:gold2()}); }); core.push({l:"",dots:true}); }
+    const rel="관계 "+relationOf(id)+" · 대화 "+talk, rn=region?region.name:"";
+    if(rn&&M(rel)+8+M(rn)<=150) core.push({l:rel,lc:tx(),r:rn,rc:gold2()}); else { core.push({l:rel,lc:tx()}); if(rn) core.push({l:rn,lc:gold2()}); }
+    const cs=residentChoiceSummary(a,id), rt=residentRoutine(id);
+    if(rt&&M(cs)+8+M(rt)<=150) core.push({l:cs,lc:dim(),r:rt,rc:gold2()}); else { core.push({l:cs,lc:dim()}); if(rt) core.push({l:rt,lc:gold2()}); }
+    favorLines.forEach(function(s){ core.push({l:s,lc:gold2(),pri:1}); });     // 전할 곳·맡긴 주민·답례는 줄여도 마지막까지 남긴다
+    wrap(residentStyleSummary(a,id),150).forEach(function(s){ core.push({l:s,lc:tx(),pri:5}); });
+    if(style) wrap(style,150).forEach(function(s){ core.push({l:s,lc:"#b7cfde",pri:5}); });
+    if(where) wrap(where,150).forEach(function(s){ core.push({l:s,lc:gold2(),pri:3}); });
+    noteRows("나눈 안부",shown).forEach(function(s){ notes.push({l:s,lc:tx(),pri:2}); });
+    noteRows("들은 안부",news).forEach(function(s){ notes.push({l:s,lc:"#b7cfde",pri:2}); });
+    noteRows("만난 주민",residentMeetings(a,id)).forEach(function(s){ notes.push({l:s,lc:tx(),pri:4}); });
+    const headEnd=headY+head.length*LP+2;               // 목록 첫 줄 y
+    const extraRows=1+(canRead?1:0);                     // 표시 줄 + 읽기 줄
+    // 주민이 둘 이상이면 목록은 적어도 두 줄은 보인다(다른 주민의 답례·안부 표시가 가려지지 않게). 모자라면 상세의 뒷줄을 줄인다.
+    const maxSize=Math.min(ids.length,5), minSize=Math.min(ids.length,2);
+    let rows=core.concat(notes), plan=null;
+    for(let size=maxSize;size>=minSize;size--){
+      const dy0=headEnd+size*BS+3, firstY=dy0+5;
+      const room=Math.floor((BOTTOM-8-13-firstY)/LP)+1-extraRows;     // 상세 줄이 들어갈 수 있는 수
+      if(rows.length<=room||size===minSize){ plan={size:size,dy0:dy0,firstY:firstY,room:Math.max(room,3)}; break; }
+    }
+    let shownRows=rows, moreRows=false;
+    if(rows.length>plan.room){
+      // 자리가 모자라면 덜 급한 줄(차림 → 위치 → 만난 주민 …)부터 뺀다. 보이는 순서는 그대로.
+      shownRows=rows.slice();
+      while(shownRows.length>plan.room){
+        let worst=-1, wp=-1;
+        shownRows.forEach(function(r,i){ const q=r.pri==null?0:r.pri; if(q>=wp&&q>0){ wp=q; worst=i; } });
+        if(worst<0) worst=shownRows.length-1;
+        shownRows.splice(worst,1);
+      }
+      moreRows=true;
+    }
+    const listSize=plan.size, firstY=plan.firstY;
+    let yEnd=firstY+(shownRows.length-1)*LP;
+    const rY=canRead?yEnd+LP:0, mY=canRead?yEnd+2*LP:yEnd+LP;
+    win(10,18,172,winH(18,lineBottom(mY)+8));
+    T("주민 인연",18,25,gold()); T("주민 목록",174,25,gold2(),"right");
+    head.forEach(function(h,i){ T(h.s,18,headY+i*LP,h.c); });
+    const start=Math.max(0,Math.min(m.idx-Math.min(2,listSize-1),Math.max(0,ids.length-listSize)));
+    bondRows(m,a,guide,replies,tracked,start,listSize,headEnd,BS,false);
+    px(16,plan.dy0,160,1,"rgba(201,165,90,0.35)");
+    shownRows.forEach(function(r,i){
+      const y=firstY+i*LP;
+      if(r.l) T(r.l,18,y,r.lc);
+      if(r.r) T(r.r,174,y,r.rc,"right");
+      if(r.dots) dots(r.l?174-dotsW:18,y+2,trust,8);
+    });
+    if(moreRows){            // 덜 급한 소식 줄이 더 있다는 작은 점 셋(글자 아님)
+      const dy=firstY+(shownRows.length-1)*LP+7;
+      for(let k=0;k<3;k++) px(166+k*4,dy,2,2,"rgba(201,165,90,0.7)");
+    }
+    if(canRead){
+      const label=readings.length>1?"다시 읽기 · "+readings.length+"건":bondReadingAction(readings[0].label==="들은 이야기"?"이야기":readings[0].label);
+      m.readingRow={id:id,top:rY-1};
+      px(16,rY-1,160,14,"rgba(232,200,106,0.16)");
+      tri(20,rY+2,-1,gold2()); T(label,32,rY,gold2());
+    }
+    const marker=(pendingBondVisit(id,a)?"만남 표시":"표시")+(id===tracked?" 끄기":"");
+    const mw=M(marker)+12;
+    m.markerRow={id:id,top:mY-1,w:mw};
+    px(16,mY-1,mw,14,"rgba(155,214,199,0.15)");
+    T(marker,22,mY,"#9bd6c7");
+    if(canTravelToResident(id)) T("여행 가능",174,mY,dim(),"right");
+  }
+  const _selBond=selectBondPoint;
+  selectBondPoint=function(m,point){
+    if(window.__SBJ_V104_OFF) return _selBond.apply(this,arguments);
+    if(!m.list.length) return false;
+    if(point.x>=112&&point.x<178&&point.y>=18&&point.y<42){ toggleBondList(m); return true; }
+    if(!m.picking){
+      const mk=m.markerRow;
+      if(mk&&mk.id===m.list[m.idx]&&point.x>=16&&point.x<16+(mk.w||82)&&point.y>=mk.top&&point.y<mk.top+14) return toggleBondMarker(mk.id);
+      const row=m.readingRow;
+      if(row&&row.id===m.list[m.idx]&&point.x>=16&&point.x<176&&point.y>=row.top&&point.y<row.top+14) return openBondReadings(m);
+      return selectVisibleMenuRow(m,point);
+    }
+    return _selBond.apply(this,arguments);
+  };
+  window.__SBJ_V104_PAGES={
+    kinds:{items:1,itemTarget:1,magicTarget:1,magicWho:1,magicList:1,status:1,x8charm:1,x8bond:1},
+    handles:function(m){ return !!m&&!!this.kinds[m.kind]; },
+    draw:function(m){
+      if(m.kind==="items") return drawItems(m);
+      if(m.kind==="magicWho") return drawWho(m);
+      if(m.kind==="itemTarget"||m.kind==="magicTarget") return drawTarget(m);
+      if(m.kind==="magicList") return drawMagicList(m);
+      if(m.kind==="x8charm") return drawCharm(m);
+      if(m.kind==="x8bond") return drawBonds(m);
+      if(m.kind==="status") return m.showEq?drawEquip(m):drawStatus(m);
+    }
+  };
+})();
+/* ===== v104 V8 END ===== */
 })();
 /* ===== v8 END ===== */
 /* ===== v22 START: 처음 안내 (조작 · 박자 전투), 연습 건너뛰기 (tools/v22/v22_section.js → inject_v22.py) ===== */
@@ -28844,7 +29364,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
 (function(){
   const NAV=window.__SBJ_NAV, RQ=window.__SBJ_REQ;
   if(!NAV||!window.__RPG) return;
-  const BUILD="v103", SW_NAME="saebyeokjong-pwa-v103";
+  const BUILD="v104", SW_NAME="saebyeokjong-pwa-v104";
 
   /* ---------- 길잡이: 목표 글(goalText)에서 말투와 갈 곳을 고른다 ----------
      goalText가 진행 깃발을 읽어 만든 글을 기준으로 삼으므로, 목표 글이 바뀌어도 오래된 안내가 남지 않는다.
@@ -40952,6 +41472,37 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   window.__SBJ_V103={on:on,askNotes:askNotes,askHint:askHint,afterAsk:afterAsk,cost:cost,noteStep:16};
 })();
 /* ===== v103 END ===== */
+/* ===== v104 START: 메뉴 하위 쪽(도구·장비·상태·마법·인연) 11호 글, 열 맞춤, 분명한 숫자 (tools/v104/v104_section.js → inject_v104.py) ===== */
+(function(){
+  if(window.__SBJ_V104_OFF) return;
+  const _dm=drawMenu;
+  let lastErr="", muteCount=0;
+  // 이미 쌓인 그리기(특히 v97 도구 목록의 스크롤 상태)는 글·창·그림 없이 한 번 돌려 상태만 갱신한다
+  function silent(fn,self,args){
+    const t=text, w=win;
+    ctx.save(); ctx.beginPath(); ctx.rect(0,0,0,0); ctx.clip();
+    text=function(){}; win=function(){};
+    try{ return fn.apply(self,args); }
+    finally{ text=t; win=w; ctx.restore(); muteCount++; }
+  }
+  drawMenu=function(){
+    const m=st.menu, P=window.__SBJ_V104_PAGES;
+    if(window.__SBJ_V104_OFF||!m||!P||!P.handles(m)) return _dm.apply(this,arguments);
+    try{
+      if(m.kind==="items") silent(_dm,this,arguments);
+      P.draw(m);
+    }catch(e){
+      lastErr=String(e&&e.stack||e);
+      return _dm.apply(this,arguments);
+    }
+  };
+  window.__SBJ_V104={
+    on:function(){ return !window.__SBJ_V104_OFF; },
+    err:function(){ return lastErr; },
+    silentRuns:function(){ return muteCount; }
+  };
+})();
+/* ===== v104 END ===== */
 
 })();
 })();
