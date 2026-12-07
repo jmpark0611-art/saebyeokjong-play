@@ -28397,7 +28397,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
 (function(){
   const NAV=window.__SBJ_NAV, RQ=window.__SBJ_REQ;
   if(!NAV||!window.__RPG) return;
-  const BUILD="v87", SW_NAME="saebyeokjong-pwa-v87";
+  const BUILD="v88", SW_NAME="saebyeokjong-pwa-v88";
 
   /* ---------- 길잡이: 목표 글(goalText)에서 말투와 갈 곳을 고른다 ----------
      goalText가 진행 깃발을 읽어 만든 글을 기준으로 삼으므로, 목표 글이 바뀌어도 오래된 안내가 남지 않는다.
@@ -36702,6 +36702,121 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   };
 })();
 /* ===== v87 END ===== */
+/* ===== v88 START: 싸움 아래 초상 띠에서 막대를 거두고, 초상·이름과 체·기 한 줄을 가운데 둔다 (tools/v88/v88_section.js → inject_v88.py) ===== */
+(function(){
+  /* v87 띠는 막대를 글자 바로 아래에 두었으나, size 8 호출도 Galmuri9(9px+그림자)로 그려져
+        막대가 「체 32/32」「기 14/14」의 아랫부분을 잘라 먹었다. 위 상태칸에 체력·기력이
+        이미 있으므로 아래 띠에서는 막대를 없애고, 초상·이름과 한 줄
+        「체 32/32 · 기 14/14」만 세로 가운데에 두며, 띠 가장자리와는 3px 이상 띄운다.
+        세 일행 칸도 같은 규칙이다. leftover<26 이면 예전처럼 띠를 숨긴다.
+        이야기 수치는 그대로. window.__SBJ_V88_OFF=true 로 끈다. */
+  if(window.__SBJ_V88_OFF) return;
+
+  let lastStrip=null, lastErr="";
+  const C={tx:"#f4efe0", dim:"#b8c0d4", ink:"#201830", panel:"rgba(16,10,24,0.94)"};
+  /* size 8 → Galmuri9. 래스터는 (2,2)에 9px 글자와 1px 그림자라, 논리 좌표 y+2 .. y+12 가 잉크다. */
+  const INK0=2, INKH=10, SIZE=8;
+
+  function mpx(s){
+    try{ return window.__RPG.measurePx(String(s),SIZE); }catch(e){ return String(s).length*SIZE; }
+  }
+  function fit(cands,w){
+    w=w||40;
+    for(let i=0;i<cands.length;i++){ if(mpx(cands[i])<=w) return cands[i]; }
+    return cands[cands.length-1];
+  }
+  function lineOf(p,w){
+    const hp=p.hp+"/"+p.maxHp, mp=p.mp+"/"+p.maxMp;
+    return fit([
+      "체 "+hp+" · 기 "+mp,
+      "체 "+hp+"·기 "+mp,
+      "체"+hp+" · 기"+mp,
+      "체"+hp+"·기"+mp,
+      "체 "+hp+" 기 "+mp,
+      "체"+hp+" 기"+mp,
+      "체 "+p.hp+" · 기 "+p.mp,
+      "체 "+p.hp+" 기 "+p.mp,
+      "체"+p.hp+" 기"+p.mp
+    ], w);
+  }
+  function inkBox(s,x,y){
+    return {x:x, y:y+INK0, w:Math.max(1,mpx(s)), h:INKH, s:s, typo:y};
+  }
+
+  function stripBox(){
+    if(typeof LANE==="undefined"||!LANE||typeof H!=="number") return null;
+    const leftover=H-(LANE.y+LANE.h);
+    if(leftover<26) return null;
+    /* 한 줄 알림의 세 일행(leftover=26)에서도 글자 잉크+가장자리 3px가 남게, 남는 높이를 모두 쓴다. */
+    const h=Math.min(40, leftover);
+    return {y:H-h, h:h, leftover:leftover};
+  }
+
+  function drawStrip(){
+    if(window.__SBJ_V88_OFF||!st||st.mode!=="battle"||!st.battle){ lastStrip=null; return; }
+    const box=stripBox(); if(!box){ lastStrip=null; return; }
+    const party=st.party||[]; if(!party.length){ lastStrip=null; return; }
+    const fills=[], labs=[];
+    const y2=box.y*2, h2=box.h*2;
+    const n=party.length;
+    const slotW=n===1?(384-24):Math.floor((384-24)/n);
+    const gap=0;
+    const inkSpan=INKH+gap+INKH; /* 이름 한 줄 + 체·기 한 줄, 잉크가 맞닿게 */
+    const pad=box.h-inkSpan;
+    const top=box.y+Math.max(3, Math.floor(pad/2));
+    const nameY=top-INK0;
+    const lineY=nameY+INKH+gap;
+    ctx.save();
+    ctx.setTransform(1,0,0,1,0,0);
+    ctx.imageSmoothingEnabled=false;
+    party.forEach(function(p,i){
+      const x=16+i*slotW;
+      const ph=h2-8, pw=Math.round(ph*0.72);
+      const px=x, coverX=px+pw+2, coverW=Math.max(8, x+slotW-(px+pw)-4);
+      /* 뒤에 남은 v86·v87 글자·막대가 비치지 않게, 초상 오른쪽은 불투명하게 덮는다. */
+      ctx.fillStyle="#100818";
+      ctx.fillRect(coverX, y2, coverW+4, h2);
+      fills.push({kind:"panel",x:coverX/2,y:box.y,w:(coverW+4)/2,h:box.h});
+      ctx.setTransform(2,0,0,2,0,0);
+      const lx=coverX/2, lw=coverW/2;
+      const dead=p.hp<=0;
+      const col=dead?C.dim:C.tx;
+      const name=fit([p.name, p.name.slice(0,2), p.name.slice(0,1)], Math.max(8, lw-2));
+      const line=lineOf(p, Math.max(12, lw-2));
+      if(typeof text==="function"){
+        text(name, lx+1, nameY, col, SIZE);
+        text(line, lx+1, lineY, col, SIZE);
+      }
+      const nameInk=inkBox(name, lx+1, nameY);
+      const lineInk=inkBox(line, lx+1, lineY);
+      labs.push({
+        id:p.id, name:p.name, shown:name, line:line,
+        nameInk:nameInk, lineInk:lineInk,
+        clearTop:nameInk.y-box.y, clearBot:(box.y+box.h)-(lineInk.y+lineInk.h)
+      });
+      ctx.setTransform(1,0,0,1,0,0);
+    });
+    ctx.restore();
+    lastStrip={box:box,labs:labs,fills:fills,n:party.length,nameY:nameY,lineY:lineY,inkSpan:inkSpan};
+  }
+
+  if(typeof drawBattle==="function"){
+    const _db=drawBattle;
+    drawBattle=function(){
+      const r=_db.apply(this,arguments);
+      try{ drawStrip(); }catch(e){ lastErr=String(e&&e.stack||e); }
+      return r;
+    };
+  }
+
+  window.__SBJ_V88={
+    strip:stripBox,
+    lastStrip:function(){ return lastStrip; },
+    err:function(){ return lastErr; },
+    ink:{pad:INK0,h:INKH}
+  };
+})();
+/* ===== v88 END ===== */
 
 })();
 })();
