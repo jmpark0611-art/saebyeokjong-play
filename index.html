@@ -27097,6 +27097,20 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   };
 })();
 /* ===== v96 V8 END ===== */
+/* ===== v97 V8 START: 뿌리·도구 목록 고르기 칸을 스크롤에 맞춘다 ===== */
+(function(){
+  const _scp=selectChoicePoint;
+  selectChoicePoint=function(m,point,rows,activate){
+    if(!window.__SBJ_V97_OFF && m&&m.kind==="root" && window.__SBJ_V97&&window.__SBJ_V97.pickRoot){
+      return window.__SBJ_V97.pickRoot(m,point,activate);
+    }
+    if(!window.__SBJ_V97_OFF && m&&m.kind==="items" && window.__SBJ_V97&&window.__SBJ_V97.pickItems){
+      return window.__SBJ_V97.pickItems(m,point,activate);
+    }
+    return _scp(m,point,rows,activate);
+  };
+})();
+/* ===== v97 V8 END ===== */
 })();
 /* ===== v8 END ===== */
 /* ===== v22 START: 처음 안내 (조작 · 박자 전투), 연습 건너뛰기 (tools/v22/v22_section.js → inject_v22.py) ===== */
@@ -28768,7 +28782,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
 (function(){
   const NAV=window.__SBJ_NAV, RQ=window.__SBJ_REQ;
   if(!NAV||!window.__RPG) return;
-  const BUILD="v96", SW_NAME="saebyeokjong-pwa-v96";
+  const BUILD="v97", SW_NAME="saebyeokjong-pwa-v97";
 
   /* ---------- 길잡이: 목표 글(goalText)에서 말투와 갈 곳을 고른다 ----------
      goalText가 진행 깃발을 읽어 만든 글을 기준으로 삼으므로, 목표 글이 바뀌어도 오래된 안내가 남지 않는다.
@@ -38952,6 +38966,442 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   };
 })();
 /* ===== v96 END ===== */
+/* ===== v97 START: 목록 스크롤 표시를 분명히 한다 (tools/v97/v97_section.js → inject_v97.py) ===== */
+(function(){
+  if(window.__SBJ_V97_OFF) return;
+
+  const BODY=11, GLYPH=15, PANEL_Y=H-70;
+  const LIST={left:78,top:46,width:106,height:15,step:16};
+  const LWIN={x:74,y:36,w:114,b:PANEL_Y-3,pad:10};
+  const ITEM_ROWS={left:20,top:54,width:152,height:16,step:18,vis:6};
+  let lastRoot=null, lastNotes=null, lastItems=null, lastCue=null, lastNeedle=null, lastErr="";
+
+  function mx(s,size){
+    try{ return window.__RPG.measurePx(String(s||""), size||BODY)||0; }catch(e){ return String(s||"").length*(size||BODY); }
+  }
+  function trect(s,x,y,size,align){
+    const w=mx(s,size||BODY), h=GLYPH;
+    let L=x;
+    if(align==="center") L=x-w/2;
+    else if(align==="right") L=x-w;
+    return {s:String(s||""), x:L, y:y, w:w, h:h, size:size||BODY};
+  }
+  function hit(a,b){
+    if(!a||!b) return null;
+    const ox=Math.min(a.x+a.w, b.x+b.w)-Math.max(a.x, b.x);
+    const oy=Math.min(a.y+a.h, b.y+b.h)-Math.max(a.y, b.y);
+    return (ox>0 && oy>0)?{ox:ox,oy:oy}:null;
+  }
+  function cueAlpha(){
+    return 0.48+0.47*Math.sin((st.tick||0)*0.16);
+  }
+  // 창 가운데, 모서리 장식과 항목을 피한 작은 삼각형. 틱에 따라 숨 쉰다.
+  function paintCue(midX,y,dir){
+    const a=cueAlpha();
+    ctx.save();
+    ctx.setTransform(1,0,0,1,0,0);
+    const X=Math.round(midX*2), Y=(y|0)*2;
+    ctx.globalAlpha=a;
+    ctx.fillStyle="#e8c86a";
+    if(dir<0){
+      ctx.fillRect(X-2, Y, 4, 2);
+      ctx.fillRect(X-4, Y+2, 8, 2);
+      ctx.fillRect(X-6, Y+4, 12, 2);
+      ctx.fillRect(X-7, Y+6, 14, 2);
+    }else{
+      ctx.fillRect(X-7, Y, 14, 2);
+      ctx.fillRect(X-6, Y+2, 12, 2);
+      ctx.fillRect(X-4, Y+4, 8, 2);
+      ctx.fillRect(X-2, Y+6, 4, 2);
+    }
+    ctx.restore();
+    return {dir:dir<0?"up":"down", x:midX-7, y:y, w:14, h:5, midX:midX, alpha:a};
+  }
+  function paintBar(x,y,w,h){
+    ctx.save();
+    ctx.setTransform(1,0,0,1,0,0);
+    const X=(x|0)*2, Y=(y|0)*2, Ww=(w|0)*2, Hh=(h|0)*2;
+    const g=ctx.createLinearGradient(X,Y,X+Ww,Y);
+    g.addColorStop(0,"rgba(255,200,80,0.05)");
+    g.addColorStop(0.15,"rgba(255,210,100,0.20)");
+    g.addColorStop(0.85,"rgba(255,200,80,0.16)");
+    g.addColorStop(1,"rgba(255,200,80,0.04)");
+    ctx.fillStyle=g;
+    ctx.fillRect(X,Y,Ww,Hh);
+    ctx.restore();
+  }
+  function paintCursor(x,y){
+    const on=(st.tick>>3)&1;
+    text(on?"▶":"▷", x, y, COL.gold, BODY);
+  }
+
+  function listVisN(){
+    return Math.max(1, Math.floor((LWIN.b-LWIN.pad-LIST.top)/LIST.step));
+  }
+  function listScroll(m){
+    const vis=listVisN(), n=(m&&m.opts&&m.opts.length)|0;
+    const max=Math.max(0, n-vis);
+    const idx=(m&&m.idx)|0;
+    return Math.max(0, Math.min(max, idx-vis+1));
+  }
+
+  function paintList(){
+    const m=st.menu;
+    if(!m||m.kind!=="root"||!m.opts) return;
+    const {left,top,width,height,step}=LIST;
+    const vis=listVisN();
+    const scroll=listScroll(m);
+    const n=m.opts.length;
+    const winH=LWIN.b-LWIN.y;
+    win(LWIN.x, LWIN.y, LWIN.w, winH);
+    const itemRects=[];
+    let trialSize=0, lastY=0, lastLabel="";
+    for(let i=0;i<vis;i++){
+      const oi=i+scroll;
+      if(oi>=n) break;
+      const o=m.opts[oi];
+      const rowY=top+i*step, y=rowY+1;
+      lastY=y; lastLabel=o;
+      if(oi===m.idx){
+        paintBar(left,rowY,width,height);
+        paintCursor(80, y);
+        text(o, 94, y, COL.gold, BODY, "left", "name");
+      }else{
+        text(o, 94, y, COL.tx, BODY);
+      }
+      itemRects.push(trect((oi===m.idx?"▶ ":"")+o, 80, y, BODY, "left"));
+      if(o==="박자 연습"&&st.flags&&st.flags.ch5end){
+        text("시험",176,y,COL.gold2,BODY,"right");
+        trialSize=BODY;
+        itemRects.push(trect("시험",176,y,BODY,"right"));
+      }
+    }
+    const midX=LWIN.x+LWIN.w/2;
+    const cues=[];
+    const moreUp=scroll>0, moreDn=scroll+vis<n;
+    if(moreUp) cues.push(paintCue(midX, LWIN.y+3, -1));
+    if(moreDn) cues.push(paintCue(midX, LWIN.b-8, 1));
+    lastCue={kind:"root", moreUp:moreUp, moreDn:moreDn, cues:cues, midX:midX,
+      items:itemRects, win:{x:LWIN.x,y:LWIN.y,w:LWIN.w,h:winH},
+      vis:vis, scroll:scroll, n:n, alpha:cueAlpha()};
+    lastRoot={
+      left:left, top:top, width:width, height:height, step:step,
+      vis:vis, scroll:scroll, n:n, idx:m.idx|0,
+      lastLabel:lastLabel, lastY:lastY, lastBottom:lastY+GLYPH,
+      panelY:PANEL_Y, trialSize:trialSize,
+      moreUp:moreUp, moreDn:moreDn, cues:cues,
+      closeVisible:lastLabel==="닫기" || (m.opts[n-1]==="닫기" && (n-1)>=scroll && (n-1)<scroll+vis)
+    };
+  }
+
+  function pickRoot(m,point,activate){
+    const {left,top,width,height,step}=LIST;
+    const vis=listVisN();
+    const scroll=listScroll(m);
+    const offset=point.y-top;
+    if(point.x<left||point.x>=left+width||offset<0||offset>=vis*step||offset%step>=height) return false;
+    const idx=Math.floor(offset/step)+scroll;
+    if(idx<0||idx>=(m.opts&&m.opts.length||0)) return false;
+    if(idx!==m.idx){ m.idx=idx; if(typeof sfx==="function") sfx("menu"); if(typeof sr==="function") sr(); }
+    else if(activate) activate(m,idx,point);
+    return true;
+  }
+
+  function paintNotesCues(){
+    const m=st.menu;
+    if(!m||m.kind!=="notes") return;
+    const opts=m.opts||[];
+    const vis=m.visibleRows;
+    const start=vis?vis.start:0, count=vis?vis.count:Math.min(10,opts.length);
+    const moreUp=start>0, moreDn=start+count<opts.length;
+    const cues=[];
+    if(moreUp||moreDn){
+      // 제목 오른쪽·목록 아래 오른쪽에 두어, 제목·상태 글·스크롤 막대와 겹치지 않게 한다
+      if(moreUp) cues.push(paintCue(158, 34, -1));
+      const lastY=(vis?vis.top+2:72)+(count-1)*(vis?vis.step:18);
+      const botY=Math.min(262, lastY+GLYPH+4);
+      if(moreDn) cues.push(paintCue(158, botY, 1));
+    }
+    lastNotes={moreUp:moreUp, moreDn:moreDn, cues:cues, n:opts.length, start:start, count:count, alpha:cueAlpha()};
+    if(cues.length) lastCue={kind:"notes", moreUp:moreUp, moreDn:moreDn, cues:cues, alpha:cueAlpha()};
+  }
+
+  function itemVis(n){ return Math.min(ITEM_ROWS.vis, Math.max(1,n)); }
+  function itemScroll(m){
+    const n=(m.list&&m.list.length)||(m.opts&&m.opts.length)||0;
+    const vis=itemVis(n);
+    const max=Math.max(0, n-vis);
+    return Math.max(0, Math.min(max, ((m.idx)|0)-vis+1));
+  }
+  function wrapDesc(s,max,size){
+    try{
+      if(window.__RPG&&window.__RPG.wrapPx) return window.__RPG.wrapPx(String(s||""),max,size||BODY).slice(0,3);
+    }catch(e){}
+    return String(s||"")?[String(s)]: [];
+  }
+  function paintItems(){
+    const m=st.menu;
+    if(!m||m.kind!=="items"||!(m.list||m.opts)) return;
+    const list=m.list||[];
+    const n=Math.max(1,list.length);
+    const {left,top,width,height,step}=ITEM_ROWS;
+    const vis=itemVis(n), scroll=itemScroll(m);
+    const moreUp=scroll>0, moreDn=scroll+vis<n;
+    win(16, 32, 160, 38+vis*step);
+    text("도구", 24, 38, COL.gold, BODY);
+    const itemRects=[];
+    for(let i=0;i<vis;i++){
+      const oi=i+scroll;
+      if(oi>=list.length) break;
+      const item=list[oi];
+      const it=(typeof ITEMS==="object"&&ITEMS[item.id])||{};
+      const y=top+2+i*step;
+      const req=!!(it.request||(item&&/^reqitem/.test(item.id)));
+      let usable=false;
+      try{ usable=!req&&it&&typeof needsRecovery==="function"&&st.party.some(function(p){ return needsRecovery(it,p); }); }catch(e){}
+      if(oi===m.idx){ paintBar(left,y-2,width,height); paintCursor(22,y); }
+      text(it.name||((m.opts&&m.opts[oi])||""), 36, y, oi===m.idx?(req||usable?COL.gold:COL.hpLo):(req?COL.tx:(usable?COL.tx:COL.dim)), BODY);
+      if(req) text("의뢰", 166, y, oi===m.idx?COL.gold2:COL.dim, 8, "right");
+      else text("×"+(item.n||1), 166, y, usable?COL.num:COL.dim, 9, "right");
+      itemRects.push(trect(it.name||"", 36, y, BODY, "left"));
+    }
+    const cues=[];
+    if(moreUp) cues.push(paintCue(96, 34, -1));
+    if(moreDn) cues.push(paintCue(96, 32+38+vis*step-10, 1));
+    const item=list[m.idx], it=item&&typeof ITEMS==="object"?ITEMS[item.id]:null;
+    const req=!!(it&&(it.request||(item&&/^reqitem/.test(item.id))));
+    let usable=false;
+    try{ usable=!req&&it&&typeof needsRecovery==="function"&&st.party.some(function(p){ return needsRecovery(it,p); }); }catch(e){}
+    const dy=78+vis*step;
+    const lines=wrapDesc(it?it.desc:"", 128, BODY);
+    win(16, dy, 160, 48+lines.length*14);
+    lines.forEach(function(line,i){ text(line,24,dy+7+i*14,COL.tx,BODY); });
+    text(req?"맡아 둔 물건  ·  B 뒤로":usable?"터치/방향 · A 선택 · B 뒤로":"회복 불필요  ·  B 뒤로", 24, dy+30+lines.length*14, req||usable?COL.dim:COL.hpLo, 9);
+    lastItems={moreUp:moreUp, moreDn:moreDn, cues:cues, n:n, vis:vis, scroll:scroll, alpha:cueAlpha(), items:itemRects};
+    if(cues.length) lastCue={kind:"items", moreUp:moreUp, moreDn:moreDn, cues:cues, alpha:cueAlpha()};
+  }
+  function pickItems(m,point,activate){
+    const {left,top,width,height,step}=ITEM_ROWS;
+    const n=(m.list&&m.list.length)||(m.opts&&m.opts.length)||0;
+    const vis=itemVis(n), scroll=itemScroll(m);
+    const offset=point.y-(top+2);
+    if(point.x<left||point.x>=left+width||offset<0||offset>=vis*step||offset%step>=height) return false;
+    const idx=Math.floor(offset/step)+scroll;
+    if(idx<0||idx>=n) return false;
+    if(idx!==m.idx){ m.idx=idx; if(typeof sfx==="function") sfx("menu"); if(typeof sr==="function") sr(); }
+    else if(activate) activate(m,idx,point);
+    return true;
+  }
+
+
+  function wrapSmart(s, maxPx, size){
+    if(window.__SBJ_V95&&window.__SBJ_V95.wrap) return window.__SBJ_V95.wrap(s,maxPx,size||BODY);
+    return String(s||"")?[String(s)]:[];
+  }
+  function fillDark(x,y,w,h){
+    ctx.save(); ctx.setTransform(1,0,0,1,0,0);
+    ctx.fillStyle="#16101c";
+    ctx.fillRect((x|0)*2,(y|0)*2,(w|0)*2,(h|0)*2);
+    ctx.restore();
+  }
+  // 긴 가는 길은 세 줄까지 보여, 끝이 잘리지 않게 한다(v95는 11호 두 줄에서 잘렸다).
+  // 지도 아래 점(물결목·들판·숨은굴, 이름 y≈157)을 가리지 않으려 칸은 170부터 쓴다.
+  // 칸이 모자라면 길·할 일을 9호로 줄여 한두 줄에 담고, 값 열 너비는 검사 한도 124까지 쓴다.
+  function paintMap(){
+    const m=st.menu;
+    if(!m||m.kind!=="x8map") return;
+    const info=window.__RPG&&window.__RPG.mapInfo?window.__RPG.mapInfo(m):null;
+    if(!info){ lastErr="mapInfo"; return; }
+    const NAV=window.__SBJ_NAV||{};
+    const REG=NAV.REG||{};
+    const travelColor="#a6d8c7";
+    const y0=174, helpY=270, valX=58, maxVal=178-valX, maxWay=124;
+    fillDark(12, 170, 168, 108);
+    win(6, 6, 180, 278, {ghost:true});
+    ctx.save(); ctx.setTransform(1,0,0,1,0,0);
+    ctx.fillStyle="rgba(201,165,90,0.35)"; ctx.fillRect(16*2,170*2,160*2,2);
+    ctx.restore();
+    function wrapWay(size, maxW){
+      const lines=[]; let line="";
+      (info.way||[]).forEach(function(step,i){
+        const part=i?"→ "+step:step;
+        const next=line?line+" "+part:part;
+        if(line && mx(next,size)>maxW){ lines.push(line); line=part; }
+        else line=next;
+      });
+      if(line) lines.push(line);
+      return lines;
+    }
+    const hasShops=(info.shopPlaces||[]).length>0;
+    const shopFull=(info.shopPlaces||[]).join(" · ");
+    const shopSize=(hasShops && mx(shopFull,BODY)>maxVal)?9:BODY;
+    const shopLines=hasShops?wrapSmart(shopFull, maxVal, shopSize).slice(0, shopSize<BODY?1:2):[];
+    const saveText=(info.savePlaces||[]).join(" · ");
+    const saveRows=mx(saveText,BODY)>maxVal?(info.savePlaces||[]):(saveText?[saveText]:[]);
+    const localFerry=info.ferry&&info.cur==="mist";
+    const localReturn=info.cur==="welltown";
+    const extraNav=(localFerry||localReturn)?1:0;
+    let taskSize=BODY, waySize=BODY;
+    let taskLines=wrapSmart(info.task, maxVal, taskSize).slice(0,2);
+    let wayLines=wrapWay(waySize, maxVal);
+    // 한 마디가 11호로 124를 넘으면(예: "지금 있는 곳에서 찾아보자") 9호로 다시 접는다.
+    if(wayLines.length>3 || wayLines.some(function(l){ return mx(l,waySize)>maxWay; })){
+      waySize=9; wayLines=wrapWay(9, maxWay);
+    }
+    wayLines=wayLines.slice(0,3);
+    function rowsBefore(){
+      return 1+saveRows.length+shopLines.length+extraNav+Math.max(taskLines.length, info.task?1:0)+wayLines.length;
+    }
+    function gapFor(rb){
+      // 글 높이 검사는 size(11)라 간격 9까지는 줄 사이 겹침이 2 이하. foundY+15≤270도 지킨다.
+      for(const g of [13,11,10,9]) if(y0+rb*g+15<=helpY) return g;
+      return 0;
+    }
+    if(!gapFor(rowsBefore())){
+      if(mx(info.task||"",9)<=maxVal){ taskSize=9; taskLines=info.task?[String(info.task)]:[]; }
+      else { taskSize=9; taskLines=wrapSmart(info.task, maxVal, 9).slice(0,2); }
+      waySize=9; wayLines=wrapWay(9, maxWay).slice(0,3);
+    }
+    const rowGap=gapFor(rowsBefore())||11;
+    let y=y0;
+    function lab(l,v,color,size){
+      const sz=size||BODY;
+      text(l,14,y,COL.gold2,BODY);
+      text(v,valX,y,color||COL.tx,sz);
+      y+=rowGap;
+    }
+    const hereName=(REG[info.cur]&&REG[info.cur].n)||info.here||"";
+    lab("지금", hereName);
+    saveRows.forEach(function(label,i){
+      const sz=mx(label,BODY)>maxVal?9:BODY;
+      if(i===0) lab("저장", label, COL.tx, sz);
+      else { text(label,valX,y,COL.tx,sz); y+=rowGap; }
+    });
+    shopLines.forEach(function(ln,i){
+      if(i===0) lab("가게", ln, COL.tx, shopSize);
+      else { text(ln,valX,y,COL.tx,shopSize); y+=rowGap; }
+    });
+    if(localFerry) lab("나루", "서쪽 · 메아리터 가는 배", "#7ec8c0");
+    else if(localReturn) lab("남쪽", "안개정으로 가는 길");
+    if(taskLines.length){
+      taskLines.forEach(function(line,i){
+        if(i===0) text("할 일",14,y,COL.gold2,BODY);
+        text(line,valX,y+i*rowGap,COL.gold,taskSize);
+      });
+      y+=rowGap*taskLines.length;
+    }
+    if(wayLines.length){
+      wayLines.forEach(function(line,i){
+        if(i===0) text("가는 길",14,y,COL.gold2,BODY);
+        text(line,valX,y+i*rowGap,COL.tx,waySize);
+      });
+      y+=rowGap*wayLines.length;
+    }
+    text("찾은 것",14,y,COL.gold2,BODY);
+    const found=info.found||"";
+    let foundLine=found, foundSize=BODY;
+    if(mx(foundLine,BODY)>maxVal) foundSize=9;
+    text(foundLine,valX,y,COL.dim,foundSize);
+    const blocked=m.blockedTravel;
+    let help=blocked?"다른 거점 선택 · B 뒤로":"여행 거점 터치 · A 여행 · B 뒤로";
+    if(mx(help,BODY)>166) help=blocked?"다른 거점 · B 뒤로":"터치 · A 여행 · B 뒤로";
+    const helpW=mx(help,BODY);
+    const helpX=Math.max(14, Math.min(176-helpW, Math.round((W-helpW-10)/2)));
+    if(typeof rr==="function"){
+      rr(helpX,helpY+2,6,6,travelColor);
+      rr(helpX+1,helpY+3,4,4,"#48675f");
+    }
+    text(help,helpX+10,helpY,COL.dim,BODY);
+  }
+
+  // 길잡이 칩 위 작은 바늘. 틱만으로 천천히 흔들린다.
+  function paintNeedle(){
+    const R=window.__SBJ_V96&&window.__SBJ_V96.root&&window.__SBJ_V96.root();
+    if(!R||!R.chipX) return;
+    const t=st.tick||0;
+    const ang=Math.sin(t*0.055)*0.55;
+    const cx=R.chipX+R.chipW/2, cy=R.chipY-1;
+    ctx.save();
+    ctx.setTransform(1,0,0,1,0,0);
+    const X=cx*2, Y=cy*2;
+    const nx=Math.sin(ang)*7, ny=-Math.cos(ang)*7;
+    ctx.strokeStyle="#e8c86a";
+    ctx.lineWidth=2;
+    ctx.globalAlpha=0.9;
+    ctx.beginPath();
+    ctx.moveTo(X-nx, Y-ny);
+    ctx.lineTo(X+nx, Y+ny);
+    ctx.stroke();
+    ctx.fillStyle="#fff0b0";
+    ctx.fillRect(X-1, Y-1, 3, 3);
+    ctx.restore();
+    lastNeedle={x:cx,y:cy,ang:ang,t:t};
+  }
+
+  const _dm=drawMenu;
+  drawMenu=function(){
+    if(window.__SBJ_V97_OFF) return _dm.apply(this,arguments);
+    const m=st.menu;
+    if(st.mode==="menu"&&m&&m.kind==="root"){
+      const _t=text;
+      text=function(s,x,y,c,sz,al,role){
+        if((x|0)>=70 && (y|0)>=34 && (y|0)<PANEL_Y) return;
+        return _t.apply(this,arguments);
+      };
+      let r;
+      try{ r=_dm.apply(this,arguments); }
+      catch(e){ lastErr=String(e&&e.message||e); }
+      finally{ text=_t; }
+      try{ paintList(); paintNeedle(); }
+      catch(e){ lastErr=String(e&&e.message||e); }
+      return r;
+    }
+    if(st.mode==="menu"&&m&&m.kind==="items"){
+      const _t=text, _w=win;
+      text=function(){ return; };
+      win=function(){ return; };
+      let r;
+      try{ r=_dm.apply(this,arguments); }
+      catch(e){ lastErr=String(e&&e.message||e); }
+      finally{ text=_t; win=_w; }
+      try{ paintItems(); }
+      catch(e){ lastErr=String(e&&e.message||e); }
+      return r;
+    }
+    if(st.mode==="menu"&&m&&m.kind==="x8map"){
+      const _t=text;
+      text=function(s,x,y,c,sz,al,role){
+        if((y|0)>=170) return; // v95 아래 칸 글을 지우고 다시 쓴다
+        return _t.apply(this,arguments);
+      };
+      let r;
+      try{ r=_dm.apply(this,arguments); }
+      catch(e){ lastErr=String(e&&e.message||e); }
+      finally{ text=_t; }
+      try{ paintMap(); }
+      catch(e){ lastErr=String(e&&e.message||e); }
+      return r;
+    }
+    const r=_dm.apply(this,arguments);
+    try{
+      if(st.mode==="menu"&&st.menu&&st.menu.kind==="notes") paintNotesCues();
+    }catch(e){ lastErr=String(e&&e.message||e); }
+    return r;
+  };
+
+  window.__SBJ_V97={
+    root:function(){ return lastRoot; },
+    notes:function(){ return lastNotes; },
+    items:function(){ return lastItems; },
+    cue:function(){ return lastCue; },
+    needle:function(){ return lastNeedle; },
+    pickRoot:pickRoot,
+    pickItems:pickItems,
+    hit:hit,
+    err:function(){ return lastErr; }
+  };
+})();
+/* ===== v97 END ===== */
 
 })();
 })();
