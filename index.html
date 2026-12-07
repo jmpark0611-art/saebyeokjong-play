@@ -28397,7 +28397,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
 (function(){
   const NAV=window.__SBJ_NAV, RQ=window.__SBJ_REQ;
   if(!NAV||!window.__RPG) return;
-  const BUILD="v82", SW_NAME="saebyeokjong-pwa-v82";
+  const BUILD="v83", SW_NAME="saebyeokjong-pwa-v83";
 
   /* ---------- 길잡이: 목표 글(goalText)에서 말투와 갈 곳을 고른다 ----------
      goalText가 진행 깃발을 읽어 만든 글을 기준으로 삼으므로, 목표 글이 바뀌어도 오래된 안내가 남지 않는다.
@@ -35995,6 +35995,134 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   };
 })();
 /* ===== v82 END ===== */
+/* ===== v83 START: 울림 둑방에 놓은 방울들이 서로 소리를 건넨다 (tools/v83/v83_section.js → inject_v83.py) ===== */
+(function(){
+  /* 7장 울림 둑방(weir)에 마을 방울을 둘 이상 올려 두면, 방울 사이로 작은 금빛 음점이
+     번갈아 건너간다. 테마는 「소리를 나누다」—네 방울이 위아래로 번갈아 운다는 말의 그림.
+     이야기 수치·대사·받침 자리·저장 열쇠는 그대로. window.__SBJ_V83_OFF=true 로 끈다. */
+  if(window.__SBJ_V83_OFF) return;
+
+  const PERIOD=88, TRAIL=4;
+  const COL={core:"#fff6c4", mid:"#ffd878", dim:"#e0a840"};
+  let age=0, held=false, ringU=-1, ringAt=-1;
+
+  if(window.__RPG&&typeof window.__RPG.freeze==="function"){
+    const _fz=window.__RPG.freeze.bind(window.__RPG);
+    window.__RPG.freeze=function(v){ held=!!v; return _fz(v); };
+  }
+
+  function here(){ return !!(st&&st.mapId==="weir"&&st.mode==="play"&&!st.battle); }
+  function placed(){
+    const list=(st&&st.flags&&st.flags.ch7placed)||[];
+    const order=["town","mist","well","reed"];
+    return order.filter(function(id){ return list.indexOf(id)>=0; });
+  }
+  function tops(){
+    const T={town:[6.4,12.0],mist:[8.1,12.0],well:[9.9,12.0],reed:[11.5,12.0]};
+    const cam=typeof camera==="function"?camera():{camX:0,camY:0};
+    const S=2, ts=typeof TS==="number"?TS:16;
+    return placed().map(function(id){
+      const p=T[id];
+      return {id:id, x:Math.round(p[0]*ts*S-cam.camX*S), y:Math.round((p[1]-0.35)*ts*S-cam.camY*S)};
+    });
+  }
+  function hop(){
+    if(window.__SBJ_V83_OFF||!here()) return null;
+    const n=placed().length;
+    if(n<2) return null;
+    const span=PERIOD*n;
+    const a=((age%span)+span)%span;
+    const seg=Math.floor(a/PERIOD)%n, u=(a%PERIOD)/PERIOD;
+    const eu=u*u*(3-2*u);
+    return {n:n, seg:seg, u:u, eu:eu, span:span};
+  }
+  function kHop(){ const h=hop(); return h?h.u:0; }
+
+  function tickShare(){
+    if(window.__SBJ_V83_OFF||!here()||placed().length<2){ ringU=-1; return; }
+    if(!held) age++;
+    const h=hop();
+    if(h&&h.u<0.08&&ringAt!==h.seg){ ringAt=h.seg; ringU=0; }
+    if(ringU>=0&&!held){ ringU++; if(ringU>22) ringU=-1; }
+  }
+
+  function dot(x,y,r,col,a){
+    ctx.globalAlpha=Math.max(0,Math.min(1,a));
+    ctx.fillStyle=col;
+    ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.fill();
+    ctx.globalAlpha=1;
+  }
+  function ring(x,y,r,col,a){
+    ctx.globalAlpha=Math.max(0,Math.min(1,a));
+    ctx.strokeStyle=col; ctx.lineWidth=1.5;
+    ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.stroke();
+    ctx.globalAlpha=1;
+  }
+  function drawShare(){
+    if(window.__SBJ_V83_OFF||!st) return;
+    tickShare();
+    if(!here()) return;
+    const pts=tops();
+    if(pts.length<2) return;
+    const h=hop(); if(!h) return;
+    ctx.save();
+    ctx.setTransform(1,0,0,1,0,0);
+    ctx.imageSmoothingEnabled=false;
+    ctx.globalCompositeOperation="lighter";
+    const a=pts[h.seg], b=pts[(h.seg+1)%pts.length];
+    const x=a.x+(b.x-a.x)*h.eu, y=a.y+(b.y-a.y)*h.eu-Math.sin(h.u*Math.PI)*6;
+    for(let i=TRAIL-1;i>=0;i--){
+      const t=h.eu-i*0.07;
+      if(t<=0) continue;
+      const tx=a.x+(b.x-a.x)*t, ty=a.y+(b.y-a.y)*t-Math.sin(Math.max(0,t)*Math.PI)*6;
+      dot(tx,ty,3.0-i*0.35,i?COL.dim:COL.mid,0.7-i*0.12);
+    }
+    dot(x,y,6.2,COL.mid,0.95);
+    dot(x,y,3.2,COL.core,1);
+    if(ringU>=0){
+      const src=ringAt===h.seg?a:pts[ringAt]||a;
+      const ru=ringU/22;
+      ring(src.x,src.y,6+ru*12,COL.mid,0.85*(1-ru));
+    }
+    // 받는 방울이 잠깐 숨 쉰다
+    const breathe=h.u>0.72? (h.u-0.72)/0.28 : 0;
+    if(breathe>0) dot(b.x,b.y,6+breathe*5,COL.mid,0.45*breathe);
+    ctx.restore();
+  }
+
+  if(typeof drawWorld==="function"){
+    const _dw=drawWorld;
+    drawWorld=function(){
+      const r=_dw.apply(this,arguments);
+      try{ drawShare(); }catch(e){}
+      return r;
+    };
+  }
+
+  function prime(opts){
+    opts=opts||{};
+    const n=Math.max(2, placed().length);
+    const seg=opts.seg!=null?opts.seg:0;
+    const u=opts.u!=null?opts.u:0.45;
+    age=Math.round((seg+Math.max(0,Math.min(0.95,u)))*PERIOD);
+    ringU=opts.ring!=null?opts.ring:-1;
+    ringAt=seg;
+  }
+  function clearAll(){ age=0; ringU=-1; ringAt=-1; }
+
+  window.__SBJ_V83={
+    PERIOD:PERIOD,
+    here:here,
+    placed:placed,
+    ports:tops,
+    hop:hop,
+    k:kHop,
+    age:function(){ return age; },
+    prime:prime,
+    clear:clearAll
+  };
+})();
+/* ===== v83 END ===== */
 
 })();
 })();
