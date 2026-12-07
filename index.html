@@ -28294,7 +28294,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
 (function(){
   const NAV=window.__SBJ_NAV, RQ=window.__SBJ_REQ;
   if(!NAV||!window.__RPG) return;
-  const BUILD="v72", SW_NAME="saebyeokjong-pwa-v72";
+  const BUILD="v73", SW_NAME="saebyeokjong-pwa-v73";
 
   /* ---------- 길잡이: 목표 글(goalText)에서 말투와 갈 곳을 고른다 ----------
      goalText가 진행 깃발을 읽어 만든 글을 기준으로 삼으므로, 목표 글이 바뀌어도 오래된 안내가 남지 않는다.
@@ -34680,11 +34680,12 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
      그 위패 위에 이름이 낮게 떠서 떨리고, 우물 물에 동심 물결이 인다. 차례가 틀리면 짧게 흐트러진다.
      바른 이름은 그 장이 리셋되기 전까지 희미하게 남는다. 대사·깃발·차례·rhyWin 은 그대로다.
      window.__SBJ_V71_OFF=true 로 끈다. */
-  const CALL_MS=2400, FAIL_MS=900, LISTEN_MS=2200, LINGER=0.85, FS=24, FS_CALL=26;
+  const CALL_MS=2400, FAIL_MS=900, LISTEN_MS=2200, LINGER=0.85, FS=24, FS_CALL=26, PAD=8;
   const NAMES={dew:"이슬",star:"별",river:"강"};
   const COL={dew:"#fff3d2",star:"#ffe9b4",river:"#ffe6c8"};  // 따뜻한 빛. 돌의 청록·회색과 구별
   const STATS={calls:0,fails:0,listens:0,last:null};
   let evs=[]; // {kind:"call"|"fail"|"listen", id, at, tab}
+  const BOXES={}; // 시험용: 이름 상자(384 화면)
 
   function now(){ return (typeof performance!=="undefined"&&performance.now)?performance.now():Date.now(); }
   function sfx(k){ try{ if(audio&&audio.sfx&&typeof audio.sfx[k]==="function") audio.sfx[k](); }catch(e){} }
@@ -34761,14 +34762,20 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
         glow=LINGER;
       }
       const col=COL[tab.id]||"#fff1cc";
-      const g=ctx.createRadialGradient(mx+jx,my+4+jy,2,mx+jx,my+4+jy,28);
-      g.addColorStop(0,"rgba(255,236,180,"+(0.16*glow)+")"); g.addColorStop(1,"rgba(255,236,180,0)");
-      ctx.fillStyle=g; ctx.beginPath(); ctx.arc(mx+jx,my+4+jy,28,0,Math.PI*2); ctx.fill();
       const name=NAMES[tab.id]||tab.name, fs=calling&&ev.kind!=="fail"?FS_CALL:FS;
+      ctx.font=fs+"px Galmuri14, Galmuri11Bold, Galmuri11, sans-serif";
+      ctx.textAlign="center"; ctx.textBaseline="middle";
+      let tx=mx+jx, ty=my+jy-8;
+      const half=(ctx.measureText(name).width/2)+2;
+      tx=Math.max(PAD+half, Math.min(VW-PAD-half, tx));
+      ty=Math.max(PAD+fs/2, Math.min(VH-PAD-fs/2, ty));
+      BOXES[tab.id]={tx:tx,ty:ty,left:tx-half,right:tx+half,fs:fs,name:name,pad:PAD};
+      const g=ctx.createRadialGradient(tx,ty+12,2,tx,ty+12,28);
+      g.addColorStop(0,"rgba(255,236,180,"+(0.16*glow)+")"); g.addColorStop(1,"rgba(255,236,180,0)");
+      ctx.fillStyle=g; ctx.beginPath(); ctx.arc(tx,ty+12,28,0,Math.PI*2); ctx.fill();
       ctx.save(); ctx.globalAlpha=glow;
       ctx.font=fs+"px Galmuri14, Galmuri11Bold, Galmuri11, sans-serif";
       ctx.textAlign="center"; ctx.textBaseline="middle";
-      const tx=mx+jx, ty=my+jy-8;
       ctx.lineJoin="round"; ctx.miterLimit=2; ctx.lineWidth=2; ctx.strokeStyle="#141018"; ctx.strokeText(name,tx,ty);
       ctx.fillStyle=col; ctx.fillText(name,tx,ty);
       ctx.restore();
@@ -34778,7 +34785,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
         for(let i=0;i<5;i++){
           const ang=i*1.256+ (tnow-ev.at)/180, rr=10+(1-u)*14, al=u*0.7;
           ctx.fillStyle="rgba(255,255,230,"+al+")";
-          ctx.beginPath(); ctx.arc(mx+Math.cos(ang)*rr, my+Math.sin(ang)*rr*0.55, 1.6,0,Math.PI*2); ctx.fill();
+          ctx.beginPath(); ctx.arc(tx+Math.cos(ang)*rr, ty+8+Math.sin(ang)*rr*0.55, 1.6,0,Math.PI*2); ctx.fill();
         }
       }
     });
@@ -34791,8 +34798,9 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   window.__SBJ_V71={
     listen:listen, call:call, prime:prime, active:active, age:age,
     events:function(){ return evs.slice(); },
-    stats:STATS, CALL_MS:CALL_MS, NAMES:NAMES, COL:COL, LINGER:LINGER, FS:FS, FS_CALL:FS_CALL,
-    clear:function(){ evs=[]; }
+    stats:STATS, CALL_MS:CALL_MS, NAMES:NAMES, COL:COL, LINGER:LINGER, FS:FS, FS_CALL:FS_CALL, PAD:PAD,
+    boxes:function(){ const o={}; Object.keys(BOXES).forEach(function(k){ o[k]=Object.assign({},BOXES[k]); }); return o; },
+    clear:function(){ evs=[]; Object.keys(BOXES).forEach(function(k){ delete BOXES[k]; }); }
   };
 })();
 /* ===== v71 END ===== */
@@ -34816,6 +34824,131 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   window.__SBJ_V72={clearNotices:clearNotices, MIN_A:MIN_A};
 })();
 /* ===== v72 END ===== */
+/* ===== v73 START: 잠김골 이름 돌에서 거품처럼 이름이 떠오른다 (tools/v73/v73_section.js → inject_v73.py) ===== */
+(function(){
+  if(!window.__RPG||typeof interact!=="function"||typeof drawWorld!=="function") return;
+  /* v72_well_names 작은 손질: 「별」이 오른쪽 안쪽 테두리에 가깝다. 위패 이름은
+     tools/v71/v71_section.js 에서 글·윤곽이 화면 안쪽 8px 안에 머물게 고정한다.
+     본편은 6장. 이야기 성경의 「물 밑의 이름들을 건진다」와, 돌을 읽을 때 이미 있는
+     대사 「물 밑에서 대답처럼 거품이 오른다」를 그림으로 살린다. 노·등불·갈대 돌을
+     읽으면 이름과 거품이 물에서 떠오르고, 읽은 돌 위에 또렷이 남는다. 대사·깃발·
+     차례·rhyWin·이야기 수치는 그대로다. window.__SBJ_V73_OFF=true 로 끈다. */
+  const STONES={
+    oar:{name:"노",cells:[[4,11],[4,12]],col:"#fff3d2"},
+    lamp:{name:"등불",cells:[[12,12],[13,12]],col:"#ffe9b4"},
+    reed:{name:"갈대",cells:[[2,10],[2,11]],col:"#ffe6c8"}
+  };
+  const IDS=["oar","lamp","reed"];
+  const RISE_MS=2000, LINGER=0.85, FS=24, PAD=8;
+  const STATS={reads:0};
+  let evs=[];
+  const BOXES={};
+
+  function now(){ return (typeof performance!=="undefined"&&performance.now)?performance.now():Date.now(); }
+  function seedBubbles(id){
+    if(!STONES[id]) return;
+    const bubbles=[];
+    for(let i=0;i<8;i++) bubbles.push({dx:(i-3.5)*3.4+((i*13)%5)-2, dy:5+(i%3)*3, s:2.1+(i%3)*0.7, ph:i*0.85, sp:0.5+i*0.035});
+    evs=evs.filter(function(e){ return e.id!==id; });
+    evs.push({id:id, at:now(), bubbles:bubbles});
+    STATS.reads++;
+  }
+  function prime(id,age){
+    seedBubbles(id);
+    if(evs.length) evs[evs.length-1].at=now()-(age||0);
+  }
+
+  const _in=interact;
+  interact=function(){
+    const before=((st.flags&&st.flags.ch6stones)||[]).slice();
+    const r=_in.apply(this,arguments);
+    try{
+      if(window.__SBJ_V73_OFF) return r;
+      const after=(st.flags.ch6stones||[]).slice();
+      if(after.length>before.length){
+        const id=after.filter(function(x){ return before.indexOf(x)<0; })[0];
+        if(id) seedBubbles(id);
+      }
+    }catch(e){}
+    return r;
+  };
+
+  function clamp(ctx,tx,ty,name,fs){
+    const half=(ctx.measureText(name).width/2)+2;
+    tx=Math.max(PAD+half, Math.min(384-PAD-half, tx));
+    ty=Math.max(PAD+fs/2, Math.min(576-PAD-fs/2, ty));
+    return {tx:tx, ty:ty, half:half};
+  }
+
+  function drawFx(){
+    if(window.__SBJ_V73_OFF||st.mapId!=="sunken") return;
+    if(st.mode==="battle") return;
+    const S=2, TW=16*S, cam=camera(), cx=cam.camX*S, cy=cam.camY*S, tnow=now();
+    const got=st.flags.ch6stones||[];
+    ctx.save(); ctx.setTransform(1,0,0,1,0,0); ctx.imageSmoothingEnabled=false;
+    IDS.forEach(function(id){
+      const sn=STONES[id];
+      const kept=got.indexOf(id)>=0;
+      const ev=evs.filter(function(e){ return e.id===id; }).pop();
+      const rising=ev&&(tnow-ev.at)<RISE_MS;
+      if(!kept&&!rising) return;
+      let minx=1e9,miny=1e9,maxx=-1e9,maxy=-1e9;
+      sn.cells.forEach(function(c){ minx=Math.min(minx,c[0]); miny=Math.min(miny,c[1]); maxx=Math.max(maxx,c[0]); maxy=Math.max(maxy,c[1]); });
+      const mx=((minx+maxx+1)/2)*TW-cx, my=miny*TW-cy-12;
+      let rise=0, glow=kept?LINGER:0;
+      if(rising){
+        const u=Math.max(0,Math.min(1,(tnow-ev.at)/RISE_MS));
+        rise=-36*u;
+        glow=Math.max(LINGER,0.55+0.45*u);
+      }else{
+        rise=-36+Math.sin(tnow/420)*2.2;
+        glow=LINGER;
+      }
+      const bubbles=ev&&ev.bubbles?ev.bubbles:[0,1,2,3,4].map(function(i){ return {dx:(i-2)*4.2, dy:6, s:2+(i%2)*0.6, ph:i*1.1, sp:0.45}; });
+      bubbles.forEach(function(b){
+        const k=rising?Math.max(0,Math.min(1,(tnow-ev.at)/RISE_MS)):((tnow/900+b.ph)%1);
+        const al=(rising?(1-k)*0.75:0.32)*glow;
+        if(al<=0.04) return;
+        const bx=mx+b.dx+Math.sin(tnow/220+b.ph)*3.2;
+        const by=my+10+b.dy-k*40*b.sp;
+        ctx.beginPath();
+        ctx.fillStyle="rgba(210,240,255,"+al+")";
+        ctx.strokeStyle="rgba(160,210,230,"+(al*0.85)+")";
+        ctx.lineWidth=1;
+        ctx.ellipse(bx,by,b.s*(1+k*0.45),b.s*(1+k*0.6)*0.88,0,0,Math.PI*2);
+        ctx.fill(); ctx.stroke();
+      });
+      const name=sn.name, fs=rising?FS+2:FS, col=sn.col;
+      ctx.font=fs+"px Galmuri14, Galmuri11Bold, Galmuri11, sans-serif";
+      ctx.textAlign="center"; ctx.textBaseline="middle";
+      const p=clamp(ctx, mx, my+rise-4, name, fs);
+      BOXES[id]={tx:p.tx,ty:p.ty,left:p.tx-p.half,right:p.tx+p.half,fs:fs,name:name,pad:PAD};
+      const g=ctx.createRadialGradient(p.tx,p.ty+10,2,p.tx,p.ty+10,26);
+      g.addColorStop(0,"rgba(255,236,180,"+(0.16*glow)+")"); g.addColorStop(1,"rgba(255,236,180,0)");
+      ctx.fillStyle=g; ctx.beginPath(); ctx.arc(p.tx,p.ty+10,26,0,Math.PI*2); ctx.fill();
+      ctx.save(); ctx.globalAlpha=glow;
+      ctx.font=fs+"px Galmuri14, Galmuri11Bold, Galmuri11, sans-serif";
+      ctx.textAlign="center"; ctx.textBaseline="middle";
+      ctx.lineJoin="round"; ctx.miterLimit=2; ctx.lineWidth=2; ctx.strokeStyle="#141018";
+      ctx.strokeText(name,p.tx,p.ty);
+      ctx.fillStyle=col; ctx.fillText(name,p.tx,p.ty);
+      ctx.restore();
+    });
+    ctx.restore();
+  }
+
+  const _dw=drawWorld;
+  drawWorld=function(){ _dw.apply(this,arguments); try{ drawFx(); }catch(e){} };
+
+  window.__SBJ_V73={
+    seed:seedBubbles, prime:prime,
+    events:function(){ return evs.slice(); },
+    boxes:function(){ const o={}; Object.keys(BOXES).forEach(function(k){ o[k]=Object.assign({},BOXES[k]); }); return o; },
+    clear:function(){ evs=[]; Object.keys(BOXES).forEach(function(k){ delete BOXES[k]; }); },
+    stats:STATS, RISE_MS:RISE_MS, LINGER:LINGER, FS:FS, PAD:PAD, STONES:STONES
+  };
+})();
+/* ===== v73 END ===== */
 
 })();
 })();
