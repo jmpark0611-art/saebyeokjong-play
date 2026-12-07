@@ -26617,6 +26617,39 @@ window.__RPG.clearGoalNotice=function(){
 goalT=0;goalGap=0;goalReminderPending=false;
 const g=fieldGoalText();lastGoal=g;if(g)goalShown=g;
 };
+/* ===== v81 BANNER START ===== */
+(function(){
+  /* 「새 할 일」 띠: 글만 흐려지고 어두운 받침은 남긴다. v8 IIFE 안에서 drawGoalBanner를 감싼다. */
+  const MIN_A=0.2, PLATE=0.90;
+  if(typeof drawGoalBanner==="function"){
+    const _dgb=drawGoalBanner;
+    drawGoalBanner=function(lines,height,y){
+      if(window.__SBJ_V81_OFF) return _dgb.apply(this,arguments);
+      if(!height) return;
+      const a=Math.min(1,goalT/30,(210-goalT)/14);
+      if(a<MIN_A) return;
+      ctx.save();
+      ctx.globalAlpha=PLATE;
+      rr(8,y,176,height,"rgba(14,10,22,0.94)");
+      rr(8,y,2,height,"#e8c86a");
+      ctx.globalAlpha=Math.max(0,a);
+      text(goalHeading,15,y+4,GOLD(),8);
+      lines.forEach(function(line,i){ text(line,56,y+3+i*12,TX(),9); });
+      ctx.restore();
+    };
+  }
+  window.__RPG.setGoalNotice=function(opts){
+    opts=opts||{};
+    goalHeading=opts.heading||"새 할 일";
+    goalShown=opts.text||"남쪽 문을 지나 종루로 가자";
+    try{ lastGoal=fieldGoalText(); }catch(e){ lastGoal=goalShown; }
+    goalT=opts.t!=null?opts.t:15;
+    goalGap=0;
+    if(st) st.locBanner=0;
+  };
+  window.__RPG.goalHeading=function(){ return goalHeading||""; };
+})();
+/* ===== v81 BANNER END ===== */
 window.__RPG.x8lines=function(){
 const out=[];TRACES.forEach(function(t){out.push.apply(out,t.lines);});
 Object.keys(NPC_LINES).forEach(function(k){Object.keys(NPC_LINES[k]).forEach(function(s){out.push.apply(out,NPC_LINES[k][s]);});});
@@ -28296,7 +28329,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
 (function(){
   const NAV=window.__SBJ_NAV, RQ=window.__SBJ_REQ;
   if(!NAV||!window.__RPG) return;
-  const BUILD="v80", SW_NAME="saebyeokjong-pwa-v80";
+  const BUILD="v81", SW_NAME="saebyeokjong-pwa-v81";
 
   /* ---------- 길잡이: 목표 글(goalText)에서 말투와 갈 곳을 고른다 ----------
      goalText가 진행 깃발을 읽어 만든 글을 기준으로 삼으므로, 목표 글이 바뀌어도 오래된 안내가 남지 않는다.
@@ -35703,6 +35736,140 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   };
 })();
 /* ===== v80 END ===== */
+/* ===== v81 START: 할 일 띠는 흐려져도 어두운 받침을 유지 · 탑에서 머물면 일행의 버릇이 보인다 (tools/v81/v81_section.js → inject_v81.py) ===== */
+(function(){
+  /* 1) 「새 할 일」 띠가 사라질 때 글만 흐려지고 어두운 받침은 남긴다. 지붕·머리줄 위에
+        글자만 남는 잔상이 되지 않게 한다. (v72의 알파 하한 0.2는 그대로)
+     2) 4~5장 탑길(복도·층계참·마당·본당·꼭대기 등)에서 걸음을 멈추면, 솔이는 작은 음을
+        머리 위로 띄우고 달개는 발밑을 다진다. 이야기 수치·대사는 그대로. 새 저장 열쇠 없음.
+        window.__SBJ_V81_OFF=true 로 끈다. */
+  if(window.__SBJ_V81_OFF) return;
+
+  const MIN_A=0.2;
+  const TOWER={climb:1,ascent:1,hall:1,spire:1,yard:1,nave:1,gallery:1,peak:1,keeper:1};
+  const NEED=48, BURST=70;
+  const COL={soli:"#8af0a0",soli2:"#c8ff8a",dalgae:"#e0b06a",dalgae2:"#fff0c8"};
+  let still=0, burst=0, lastKey="", held=false;
+
+  if(window.__RPG&&typeof window.__RPG.freeze==="function"){
+    const _fz=window.__RPG.freeze.bind(window.__RPG);
+    window.__RPG.freeze=function(v){ held=!!v; return _fz(v); };
+  }
+
+  /* 할 일 띠 받침은 tools/v81/v81_banner.js 가 v8 IIFE 안에서 감싼다. */
+
+  /* ---- 탑에서 머무는 일행 버릇 ---- */
+  function towerHere(){ return !!(TOWER[st&&st.mapId]); }
+  function keyOf(){ return (st?st.mapId:"")+":"+(st?st.x:"")+","+(st?st.y:"")+":"+(st?st.dir:""); }
+  function moving(){ return !!(st&&((st.moving|0)>0||st.dialog||st.battle||st.menu||st.mode!=="play")); }
+  function members(){
+    const party=(st&&st.party)||[];
+    return {soli:party.some(function(p){ return p&&p.id==="soli"&&p.hp>0; }),
+            dalgae:party.some(function(p){ return p&&p.id==="dalgae"&&p.hp>0; })};
+  }
+  function ports(){
+    let fl=[];
+    try{ fl=(window.__RPG.followers&&window.__RPG.followers())||[]; }catch(e){ fl=[]; }
+    const cam=typeof camera==="function"?camera():{camX:0,camY:0};
+    const S=2;
+    return fl.filter(function(p){ return p&&(p.id==="soli"||p.id==="dalgae")&&!p.hide; }).map(function(p){
+      return {id:p.id, x:Math.round(p.hx*S-cam.camX*S)+16, y:Math.round(p.hy*S-cam.camY*S), dir:p.dir||"down"};
+    });
+  }
+  function tickHabit(){
+    if(window.__SBJ_V81_OFF||!st||!towerHere()||moving()){ still=0; burst=0; lastKey=""; return; }
+    const k=keyOf();
+    if(k!==lastKey){ lastKey=k; still=0; burst=0; return; }
+    if(!held) still++;
+    if(still===NEED) burst=BURST;
+    else if(burst>0&&!held) burst--;
+    if(burst<=0&&still>NEED+90){ still=NEED-12; }
+  }
+  function kBurst(){ if(window.__SBJ_V81_OFF||!st||!towerHere()||moving()) return 0; return burst<=0?0:Math.max(0,Math.min(1,burst/BURST)); }
+  function note(x,y,s,a,col){
+    ctx.globalAlpha=Math.max(0,Math.min(1,a));
+    ctx.fillStyle=col;
+    ctx.beginPath(); ctx.ellipse(x,y,2.2*s,1.6*s,0,0,Math.PI*2); ctx.fill();
+    ctx.fillRect(Math.round(x+2*s),Math.round(y-6*s),1,Math.max(2,Math.round(7*s)));
+    ctx.globalAlpha=1;
+  }
+  function puff(x,y,r,a,col){
+    ctx.globalAlpha=Math.max(0,Math.min(1,a));
+    ctx.fillStyle=col;
+    ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.fill();
+    ctx.globalAlpha=1;
+  }
+  function gleam(x,y,a){
+    ctx.globalCompositeOperation="lighter";
+    ctx.globalAlpha=Math.max(0,Math.min(1,a));
+    ctx.fillStyle=COL.dalgae2;
+    ctx.fillRect(Math.round(x-1),Math.round(y-6),2,10);
+    ctx.fillRect(Math.round(x-4),Math.round(y-1),8,2);
+    ctx.globalAlpha=1; ctx.globalCompositeOperation="source-over";
+  }
+  function drawHabit(){
+    if(window.__SBJ_V81_OFF||!st){ still=0; burst=0; return; }
+    tickHabit();
+    if(st.mode!=="play"||!towerHere()) return;
+    const u=kBurst(); if(u<=0.02) return;
+    const have=members(), dest=ports(), tick=st.tick||0;
+    ctx.save(); ctx.setTransform(1,0,0,1,0,0); ctx.imageSmoothingEnabled=false;
+    dest.forEach(function(p){
+      if(p.id==="soli"&&have.soli){
+        ctx.globalCompositeOperation="lighter";
+        for(let i=0;i<3;i++){
+          const t=(1-u)*18+i*7;
+          const x=p.x+Math.sin((tick+i*12)/9)*5;
+          const y=p.y+2-t;
+          note(x,y,1.05-i*0.15,u*(0.95-i*0.18),i?COL.soli:COL.soli2);
+        }
+        ctx.globalCompositeOperation="source-over";
+      }
+      if(p.id==="dalgae"&&have.dalgae){
+        const feet=p.y+26;
+        for(let i=0;i<3;i++){
+          const r=2+i*2+(1-u)*3;
+          puff(p.x-6+i*6, feet-i, r, u*(0.55-i*0.12), i?COL.dalgae:"rgba(200,160,90,0.8)");
+        }
+        gleam(p.x+10, p.y+14, u*0.85);
+      }
+    });
+    ctx.restore();
+  }
+
+  if(typeof drawWorld==="function"){
+    const _dw=drawWorld;
+    drawWorld=function(){
+      const r=_dw.apply(this,arguments);
+      try{ drawHabit(); }catch(e){}
+      return r;
+    };
+  }
+
+  function prime(opts){
+    opts=opts||{};
+    still=NEED; burst=opts.burst!=null?opts.burst:Math.round(BURST*0.7);
+    lastKey=keyOf();
+  }
+  function clearAll(){ still=0; burst=0; lastKey=""; }
+
+  window.__SBJ_V81={
+    MIN_A:MIN_A, NEED:NEED, BURST:BURST, TOWER:TOWER,
+    maps:function(){ return Object.keys(TOWER); },
+    here:towerHere,
+    still:function(){ return still; },
+    burst:function(){ return burst; },
+    k:kBurst,
+    ports:ports,
+    members:members,
+    prime:prime, clear:clearAll,
+    plate:function(){ return 0.90; },
+    goalT:function(){ try{ return window.__RPG.goalTimer(); }catch(e){ return 0; } },
+    heading:function(){ try{ return window.__RPG.goalHeading(); }catch(e){ return ""; } },
+    showBanner:function(opts){ try{ window.__RPG.setGoalNotice(opts||{}); }catch(e){} }
+  };
+})();
+/* ===== v81 END ===== */
 
 })();
 })();
