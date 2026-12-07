@@ -27061,9 +27061,16 @@ const g=fieldGoalText();lastGoal=g;if(g)goalShown=g;
     embers=embers.filter(function(e){ e.t++; e.x+=e.vx; e.y+=e.vy; e.vy-=0.008; return e.t<e.life; });
   }
   function drawEmbers(){
+    if(window.__SBJ_V110_SKIP&&window.__SBJ_V110_SKIP.ember) return;
     if(!embers.length||typeof rr!=="function") return;
+    // v110: 이름표(글 잉크) 둘레 3논리 안에는 불씨를 그리지 않는다(불씨가 풀무간 이름표를 지나가던 문제).
+    let plates=[];
+    try{ plates=((window.__SBJ_V82_LABEL&&window.__SBJ_V82_LABEL.labels())||[]).concat(last); }catch(e){ plates=last.slice(); }
     embers.forEach(function(e){
       const a=1-e.t/e.life, r=1+(a>0.55?1:0);
+      const ex0=e.x-r/2-3, ey0=e.y-r/2-3, ex1=e.x+r/2+3, ey1=e.y+r/2+3;
+      for(let k=0;k<plates.length;k++){ const q=plates[k]; if(!q||q.x==null) continue;
+        if(ex1>q.x&&ex0<q.x+q.w&&ey1>q.y&&ey0<q.y+q.h) return; }
       const col=e.warm<0.3
         ?"rgba(255,220,120,"+(0.25+a*0.5).toFixed(2)+")"
         :"rgba(255,140,60,"+(0.2+a*0.45).toFixed(2)+")";
@@ -27233,7 +27240,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
       ctx.fillStyle=g; ctx.fillRect(X+2,Y+2,fw,Hh-4);
       px(X+2,Y+2,fw,2,"rgba(255,255,255,0.35)");
     }
-    if(ghost!=null&&ghost>ratio){
+    if(ghost!=null&&ghost>ratio&&!(window.__SBJ_V110_SKIP&&window.__SBJ_V110_SKIP.gauge)){
       const gw=Math.max(2,Math.floor(inner*Math.min(1,ghost))-fw), t=tick();
       const a=[0.30,0.44,0.58,0.44][(t>>3)&3];
       ctx.fillStyle="rgba(255,255,255,"+a+")"; ctx.fillRect(X+2+fw,Y+2,gw,Hh-4);
@@ -29372,7 +29379,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
 (function(){
   const NAV=window.__SBJ_NAV, RQ=window.__SBJ_REQ;
   if(!NAV||!window.__RPG) return;
-  const BUILD="v109", SW_NAME="saebyeokjong-pwa-v109";
+  const BUILD="v110", SW_NAME="saebyeokjong-pwa-v110";
 
   /* ---------- 길잡이: 목표 글(goalText)에서 말투와 갈 곳을 고른다 ----------
      goalText가 진행 깃발을 읽어 만든 글을 기준으로 삼으므로, 목표 글이 바뀌어도 오래된 안내가 남지 않는다.
@@ -38260,6 +38267,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     }catch(e){ return null; }
   }
   function drawHushBreath(){
+    if(window.__SBJ_V110_SKIP&&window.__SBJ_V110_SKIP.hush) return;
     if(window.__SBJ_V92_OFF) return;
     if(!hushNext()) return;
     const L=typeof LANE==="object"?LANE:null;
@@ -38523,6 +38531,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   }
   function drawWisps(){
     spawnWisps();
+    if(window.__SBJ_V110_SKIP&&window.__SBJ_V110_SKIP.wisp) return;
     if(!wisps.length||typeof ctx==="undefined") return;
     const tick=st.tick||0;
     ctx.save();
@@ -38753,6 +38762,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
 
   /* 구절의 마지막 남은 박이 다가오면, 적 둘레에 옅은 여음 고리가 박자에 맞춰 숨 쉰다. 틱만 쓴다. */
   function drawCloseRing(){
+    if(window.__SBJ_V110_SKIP&&window.__SBJ_V110_SKIP.ring) return;
     if(!inRhythm()) return;
     const ns=rhyNotes();
     const open=ns.filter(function(n){ return n&&!n.judged; });
@@ -38917,6 +38927,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   }
 
   function paintMoth(){
+    if(window.__SBJ_V110_SKIP&&window.__SBJ_V110_SKIP.moth) return;
     // 등잔 주위를 도는 작은 나방. 안내 칸·선택 창 위에는 그리지 않는다.
     const t=st.tick||0;
     const ang=t*0.045;
@@ -39379,6 +39390,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   }
 
   function paintSpark(lx, ly){
+    if(window.__SBJ_V110_SKIP&&window.__SBJ_V110_SKIP.spark) return;
     // 등잔 불똥: 틱만으로 등잔에서 올라가는 작은 불티. 아래 칸 안에서만 그린다.
     const t=st.tick||0;
     const phase=t%72;
@@ -39591,6 +39603,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   }
   // 창 가운데, 모서리 장식과 항목을 피한 작은 삼각형. 틱에 따라 숨 쉰다.
   function paintCue(midX,y,dir){
+    if(window.__SBJ_V110_SKIP&&window.__SBJ_V110_SKIP.cue) return;
     const a=cueAlpha();
     ctx.save();
     ctx.setTransform(1,0,0,1,0,0);
@@ -39935,6 +39948,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
 
   // 길잡이 칩 위 작은 바늘. 틱만으로 천천히 흔들린다.
   function paintNeedle(){
+    if(window.__SBJ_V110_SKIP&&window.__SBJ_V110_SKIP.needle) return;
     const R=window.__SBJ_V96&&window.__SBJ_V96.root&&window.__SBJ_V96.root();
     if(!R||!R.chipX) return;
     const t=st.tick||0;
@@ -40075,6 +40089,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     text("길잡이", x+w/2, y+3, COL.gold, 11, "center");
     const chipText=trect("길잡이", x+w/2, y+3, 11, "center");
     chipText.h=15;
+    if(window.__SBJ_V110_SKIP&&window.__SBJ_V110_SKIP.compass) return;
     // 칩 오른쪽 위 구석, 글 상자 밖
     const cx=x+w+3, cy=y+2;
     ctx.save(); ctx.setTransform(1,0,0,1,0,0);
@@ -40832,7 +40847,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
         const nearNode=nodes.some(function(n){ return Math.hypot(n.x-fx,n.y-fy)<8; });
         const inCut=wide.some(function(q){ return fx>=q.x1&&fx<=q.x2&&fy>=q.y1&&fy<=q.y2; });
         fly={x:fx,y:fy,shown:!nearNode&&!inCut,s:s};
-        if(fly.shown){
+        if(fly.shown&&!(window.__SBJ_V110_SKIP&&window.__SBJ_V110_SKIP.fly)){
           const blink=(t>>3)&1;
           rr_((fx|0)-1,(fy|0)-1,2,2,blink?"#fff0b0":"#e8c86a");
         }
@@ -41164,7 +41179,8 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
 
   /* 틱만으로 도는 작은 엽전: 칸 왼쪽에서 살짝 흔들리고, 주기적으로 빛이 스친다. Math.random 없음. */
   function drawGoldCoin(chip,t){
-    const cx=chip.x+5, cy=chip.y+chip.h/2, sway=Math.sin((t||0)/16)*0.7;
+    if(window.__SBJ_V110_SKIP&&window.__SBJ_V110_SKIP.coin) return;
+    const cx=chip.x+3.5, cy=chip.y+chip.h/2, sway=Math.sin((t||0)/16)*0.5; // v110: 엽전을 1.5논리 왼쪽으로, 흔들림을 줄여 골드 글에서 3논리 이상 띄운다
     const x=cx+sway, y=cy;
     ctx.save();
     ctx.setTransform(1,0,0,1,0,0);
@@ -41177,7 +41193,8 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     ctx.fillStyle="rgba(255,248,220,0.85)"; ctx.fill();
     ctx.restore();
     const per=168, u=((t||0)%per)/per;
-    if(u>=0.12&&u<=0.48){
+    const GLEAM_OFF=true; // v110: 빛이 골드 칸의 글(골드 9999) 위를 스쳐서 빛을 뺐다(엽전은 그대로).
+    if(!GLEAM_OFF&&u>=0.12&&u<=0.48){
       const p=(u-0.12)/0.36, gx=chip.x+2+p*(chip.w-4);
       ctx.save();
       ctx.setTransform(1,0,0,1,0,0);
@@ -41425,6 +41442,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
 
   /* 틱만으로 흔들리는 작은 여관 등잔. 값이 모자라면 불꽃이 차갑게 줄어든다. Math.random 없음. */
   function drawInnLamp(L,t,short){
+    if(window.__SBJ_V110_SKIP&&window.__SBJ_V110_SKIP.lamp) return;
     if(!L) return;
     const hookX=L.x+L.w-11, hookY=L.y+2;
     const sway=Math.sin((t||0)/14)*1.15;
@@ -41639,6 +41657,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   function ornL(w){ if(w.slim||w.h<28||w.w<35) return 2; return w.h<36?8:11; }
   function pulse(){ return 0.55+0.40*Math.sin((((st&&st.tick)|0))*0.16); }
   function tri(x,y,dir,a){
+    if(window.__SBJ_V110_SKIP&&window.__SBJ_V110_SKIP.pager) return;
     ctx.save(); ctx.setTransform(1,0,0,1,0,0); ctx.globalAlpha=a;
     const X=(x|0)*2, Y=(y|0)*2, w=CW*2, h=CH*2;
     ctx.fillStyle=gold(); ctx.beginPath();
