@@ -28294,7 +28294,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
 (function(){
   const NAV=window.__SBJ_NAV, RQ=window.__SBJ_REQ;
   if(!NAV||!window.__RPG) return;
-  const BUILD="v78", SW_NAME="saebyeokjong-pwa-v78";
+  const BUILD="v79", SW_NAME="saebyeokjong-pwa-v79";
 
   /* ---------- 길잡이: 목표 글(goalText)에서 말투와 갈 곳을 고른다 ----------
      goalText가 진행 깃발을 읽어 만든 글을 기준으로 삼으므로, 목표 글이 바뀌어도 오래된 안내가 남지 않는다.
@@ -35317,15 +35317,17 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
 /* ===== v76 END ===== */
 /* ===== v78 START: 딱 정박을 맞히면 등불의 빛이 일행 초상으로 나뉘어 간다 (tools/v78/v78_section.js → inject_v78.py) ===== */
 (function(){
-  /* 이야기의 뼈대는 「소리를 나누다」이다. 싸움에서 딱 정박을 맞히면 등불에서 아래쪽 일행 초상으로
-     작은 빛줄기가 호를 그리며 날아간다. 하늬만 있으면 하늬에게로 돌아오고, 솔이·달개가 함께면 세 갈래로 나뉜다.
-     응원 구슬은 그 마을 빛깔을 타고, 딱을 세 번 잇으면 초상 둘레에 따뜻한 빛무리가 잠시 숨 쉰다.
-     판정 창(rhyWin)·체력·경험·골드·대사·콤보 숫자는 그대로다. 새 저장 열쇠 없음.
-     window.__SBJ_V78_OFF=true 로 끈다. */
+  /* 이야기의 뼈대는 「소리를 나누다」이다. 싸움에서 딱 정박을 맞히면 등불에서 머리 상태칸의 일행 이름 줄로
+     작은 빛줄기가 날아간다. 하늬만 있으면 하늬에게로 돌아오고, 솔이·달개가 함께면 세 갈래로 나뉜다.
+     응원 구슬은 그 마을 빛깔을 타고, 딱을 세 번 잇으면 이름 둘레에 따뜻한 빛무리가 잠시 숨 쉰다.
+     v79: 줄기가 대사 글(「하늬의 소리가 닿았습니다」)과 칸 테두리를 가로지르지 않게, 글 상자 오른쪽 틈을
+     따라 올라간 뒤 이름 줄 높이에서 왼쪽으로 꺾인다. 그릴 때도 글 상자 안은 잘라 글자를 덮지 않는다.
+     이름 줄의 도착 빛은 그대로 보인다. 판정 창(rhyWin)·체력·경험·골드·대사·콤보 숫자는 그대로다.
+     새 저장 열쇠 없음. window.__SBJ_V78_OFF=true 로 끈다. */
   if(window.__SBJ_V78_OFF) return;
-  const FLY_MS=560, GLOW_MS=420, NEED=3;
+  const FLY_MS=560, GLOW_MS=420, NEED=3, BEAM_R=14, CLIP=3;
   const COL={haneui:"#f4c84a",soli:"#6edc7a",dalgae:"#c88840"};
-  let motes=[], streak=0, glowAge=-1, lastDraw=0, held=false, battleTok=null;
+  let motes=[], streak=0, glowAge=-1, lastDraw=0, held=false, battleTok=null, lastLay=null;
 
   if(window.__RPG&&typeof window.__RPG.freeze==="function"){
     const _fz=window.__RPG.freeze.bind(window.__RPG);
@@ -35341,7 +35343,6 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     return {x:jx*2,y:jy*2};
   }
   function ports(){
-    // 싸움 머리 상태칸 오른쪽(이름·체력 줄). 아래 초상 띠는 길이 자리를 길에게 내주어 자주 숨고, 금테에 가리기도 한다.
     const b=st&&st.battle, party=st&&st.party||[];
     if(!b||!party.length) return [];
     const statusY=120, rowH=18, x0=98, x1=186;
@@ -35352,7 +35353,66 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   }
   function living(){ return ports().filter(function(p){ return !p.dead; }); }
 
-  function tokOf(){ const b=st&&st.battle; return b?b:null; }
+  function layout(){
+    const b=st&&st.battle, party=(st&&st.party)||[];
+    const nP=Math.max(1,party.length), rowH=18;
+    let needStack=false;
+    try{
+      const ens=(b&&b.enemies)||[];
+      const hp=ens[0]&&ens[0].maxHp;
+      needStack=!!(hp&&String(hp).length>=4);
+    }catch(e){}
+    const statusH=Math.max(needStack?48:38, 8+nP*rowH+1);
+    const statusY=120, msgTop=statusY+statusH+2, laneGap=4;
+    let usedH=42;
+    try{ if(typeof LANE!=="undefined"&&LANE&&LANE.y>msgTop) usedH=Math.max(8,LANE.y-laneGap-msgTop); }catch(e){}
+    const port=!!(b&&b._bport);
+    const raw=(b&&b.msg)||"";
+    let lines=[];
+    const maxW=port?130:160, sz=port?8:9;
+    try{ lines=(typeof wrapPx==="function"?wrapPx(raw,maxW,sz):[raw]).slice(0,port?3:4); }catch(e){ lines=[raw]; }
+    const tx=port?42:10, ty=msgTop+8, lh=port?12:16;
+    let tw=0;
+    lines.forEach(function(ln){
+      try{ tw=Math.max(tw,window.__RPG.measurePx(String(ln),sz)); }
+      catch(e){ tw=Math.max(tw,String(ln).length*sz); }
+    });
+    const text={l:(tx-CLIP)*2,t:(ty-CLIP)*2,r:(tx+tw+CLIP)*2,b:(ty+Math.max(1,lines.length)*lh+CLIP)*2,
+                lines:lines,tx:tx,ty:ty,tw:tw,lh:lh,sz:sz,port:!!port};
+    const panel={l:8,t:msgTop*2,r:376,b:(msgTop+usedH)*2,msgTop:msgTop,usedH:usedH,statusH:statusH};
+    lastLay={text:text,panel:panel};
+    return lastLay;
+  }
+  function gutterX(lay,k,n){
+    const t=lay&&lay.text, p=lay&&lay.panel;
+    const minX=(t?t.r:300)+8;
+    const maxX=Math.min(384-8,(p?p.r:376)-4);
+    const spread=(k-(n-1)/2)*5;
+    return Math.max(8,Math.min(maxX,Math.max(minX,360)+spread));
+  }
+  function route(from,to,k,n,lay){
+    const gx=gutterX(lay,k,n);
+    const top=lay&&lay.text?lay.text.t-12:(to.y);
+    const gy=Math.min(to.y-4,Math.max(40,top));
+    return {sx:from.x,sy:from.y,tx:to.x,ty:to.y,gx:gx,gy:gy};
+  }
+  // 등불 → 오른쪽 틈을 따라 이름 줄 높이까지. 대사 글·체력 숫자 위는 지나지 않고, 도착 빛만 이름에 남긴다.
+  function at(m,u){
+    u=Math.max(0,Math.min(1,u));
+    const A={x:m.sx,y:m.sy}, B={x:m.gx,y:m.sy}, C={x:m.gx,y:m.gy}, D={x:m.tx,y:m.ty};
+    const u0=0.18, u1=0.62;
+    function lerp(p,q,t){ return {x:p.x+(q.x-p.x)*t,y:p.y+(q.y-p.y)*t}; }
+    if(u<=u0) return lerp(A,B,u/u0);
+    if(u<=u1) return lerp(B,C,(u-u0)/(u1-u0));
+    return lerp(C,D,(u-u1)/(1-u1));
+  }
+  function inText(x,y,lay,pad){
+    const t=lay&&lay.text; if(!t) return false;
+    const p=pad||0;
+    return x>=t.l-p&&x<=t.r+p&&y>=t.t-p&&y<=t.b+p;
+  }
+
+  function tokOf(){ return (st&&st.battle)||null; }
   function resetIfNew(){
     const t=tokOf();
     if(t!==battleTok){ battleTok=t; motes=[]; streak=0; glowAge=-1; lastDraw=now(); }
@@ -35360,18 +35420,18 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
 
   function emit(n){
     resetIfNew();
-    const js=judge(), dest=living();
+    const js=judge(), dest=living(), lay=layout();
     if(!dest.length) return;
     const col=(n&&n.cheerCol)||(n&&n.color)||"#ffe56a";
-    const t0=now();
     dest.forEach(function(p,k){
-      const bend=(k-(dest.length-1)/2)*22;
-      motes.push({x:js.x,y:js.y,sx:js.x,sy:js.y,tx:p.x,ty:p.y,cx:(js.x+p.x)/2+bend,cy:(js.y+p.y)/2-10,t0:t0,life:FLY_MS,col:col,who:p.id,cheer:!!(n&&n.cheer),done:false});
+      const r=route(js,p,k,dest.length,lay);
+      motes.push({x:js.x,y:js.y,sx:r.sx,sy:r.sy,tx:r.gx,ty:r.gy,gx:r.gx,gy:r.gy,ax:r.tx,ay:r.ty,
+                  t0:now(),life:FLY_MS,col:col,who:p.id,cheer:!!(n&&n.cheer),done:false});
     });
     streak+=1;
     if(streak>=NEED) glowAge=0;
   }
-  function breakStreak(){ streak=0; /* 빛무리는 스스로 사그라진다 */ }
+  function breakStreak(){ streak=0; }
 
   function advance(){
     const n=now();
@@ -35382,11 +35442,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     motes=motes.filter(function(m){ return !(m.done&&(m.arr||0)>=GLOW_MS); });
     if(glowAge>=0){ glowAge+=dt; if(glowAge>=1600) glowAge=-1; }
   }
-  function at(m,u){
-    const s=1-u, x=s*s*m.sx+2*s*u*m.cx+u*u*m.tx, y=s*s*m.sy+2*s*u*m.cy+u*u*m.ty;
-    return {x:x,y:y};
-  }
-  function glowK(){ if(glowAge<0) return 0; const t=glowAge/1600; return Math.max(0,1-t)* (0.55+0.45*Math.sin((st.tick||0)/10)); }
+  function glowK(){ if(glowAge<0) return 0; const t=glowAge/1600; return Math.max(0,1-t)*(0.55+0.45*Math.sin((st.tick||0)/10)); }
 
   function glint(x,y,s,a,col){
     ctx.globalAlpha=Math.max(0,Math.min(1,a));
@@ -35395,11 +35451,28 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     ctx.fillRect(Math.round(x),Math.round(y-s),1,s*2+1);
     ctx.fillStyle=col||"#ffffff"; ctx.fillRect(Math.round(x),Math.round(y),1,1);
   }
+  function clipOutText(lay){
+    const t=lay&&lay.text; if(!t) return false;
+    ctx.beginPath();
+    ctx.rect(0,0,384,576);
+    ctx.rect(t.l,t.t,Math.max(1,t.r-t.l),Math.max(1,t.b-t.t));
+    ctx.clip("evenodd");
+    return true;
+  }
+  function drawPath(m){
+    ctx.beginPath();
+    ctx.moveTo(m.sx,m.sy);
+    ctx.lineTo(m.gx,m.sy);
+    ctx.lineTo(m.gx,m.gy);
+    ctx.lineTo(m.tx,m.ty);
+    ctx.stroke();
+  }
   function draw(){
     if(window.__SBJ_V78_OFF||!st||st.mode!=="battle"||!st.battle) return;
     resetIfNew(); advance();
-    const gk=glowK(), dest=ports();
+    const lay=layout(), gk=glowK(), dest=ports();
     ctx.save(); ctx.setTransform(1,0,0,1,0,0); ctx.imageSmoothingEnabled=false;
+
     if(gk>0.04){
       dest.forEach(function(p){
         if(p.dead) return;
@@ -35413,30 +35486,44 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
         ctx.globalCompositeOperation="source-over";
       });
     }
+
+    ctx.save();
+    clipOutText(lay);
     motes.forEach(function(m){
       if(!m.done){
         const u=Math.max(0,Math.min(1,(m._age||0)/m.life)), p=at(m,u);
         m.x=p.x; m.y=p.y;
-        // 가는 호: 등불에서 초상까지 나뉘는 길이 한눈에 보인다
         ctx.globalCompositeOperation="lighter";
-        ctx.strokeStyle="rgba(255,230,160,0.42)"; ctx.lineWidth=2;
-        ctx.beginPath(); ctx.moveTo(m.sx,m.sy); ctx.quadraticCurveTo(m.cx,m.cy,m.tx,m.ty); ctx.stroke();
-        const g=ctx.createRadialGradient(p.x,p.y,0,p.x,p.y,14);
-        g.addColorStop(0,"rgba(255,252,230,1)");
-        g.addColorStop(0.35,m.col); g.addColorStop(1,"rgba(255,200,80,0)");
-        ctx.fillStyle=g; ctx.beginPath(); ctx.arc(p.x,p.y,14,0,Math.PI*2); ctx.fill();
-        ctx.fillStyle="#fffdf0"; ctx.fillRect(Math.round(p.x)-2,Math.round(p.y)-2,5,5);
-        for(let k=1;k<=6;k++){ const q=at(m,Math.max(0,u-k*0.05)); ctx.globalAlpha=0.5-k*0.06; ctx.fillStyle=m.col; ctx.fillRect(Math.round(q.x)-1,Math.round(q.y)-1,3,3); }
-        ctx.globalAlpha=1; ctx.globalCompositeOperation="source-over";
-        if(m.cheer) glint(p.x+7,p.y-7,3,0.95,m.col);
-      } else {
-        const a=1-Math.min(1,(m.arr||0)/GLOW_MS), R=8+10*(1-a);
-        ctx.globalCompositeOperation="lighter";
-        ctx.globalAlpha=0.7*a;
-        ctx.fillStyle=m.col; ctx.beginPath(); ctx.arc(m.tx,m.ty,R,0,Math.PI*2); ctx.fill();
-        glint(m.tx,m.ty,2+2*a,0.9*a,m.col);
-        ctx.globalAlpha=1; ctx.globalCompositeOperation="source-over";
+        ctx.strokeStyle="rgba(255,230,160,0.42)"; ctx.lineWidth=2; ctx.lineJoin="round"; ctx.lineCap="round";
+        drawPath(m);
+        if(!inText(p.x,p.y,lay,BEAM_R)){
+          const g=ctx.createRadialGradient(p.x,p.y,0,p.x,p.y,BEAM_R);
+          g.addColorStop(0,"rgba(255,252,230,1)");
+          g.addColorStop(0.35,m.col); g.addColorStop(1,"rgba(255,200,80,0)");
+          ctx.fillStyle=g; ctx.beginPath(); ctx.arc(p.x,p.y,BEAM_R,0,Math.PI*2); ctx.fill();
+          ctx.fillStyle="#fffdf0"; ctx.fillRect(Math.round(p.x)-2,Math.round(p.y)-2,5,5);
+          for(let k=1;k<=6;k++){
+            const q=at(m,Math.max(0,u-k*0.05));
+            if(inText(q.x,q.y,lay,4)) continue;
+            ctx.globalAlpha=0.5-k*0.06; ctx.fillStyle=m.col; ctx.fillRect(Math.round(q.x)-1,Math.round(q.y)-1,3,3);
+          }
+          ctx.globalAlpha=1;
+          if(m.cheer) glint(p.x+7,p.y-7,3,0.95,m.col);
+        }
+        ctx.globalCompositeOperation="source-over"; ctx.globalAlpha=1;
       }
+    });
+    ctx.restore();
+
+    // 도착 빛·이름 줄 빛무리는 글 상자 밖(상태칸)에 그린다
+    motes.forEach(function(m){
+      if(!m.done) return;
+      const a=1-Math.min(1,(m.arr||0)/GLOW_MS), R=8+10*(1-a);
+      ctx.globalCompositeOperation="lighter";
+      ctx.globalAlpha=0.7*a;
+      ctx.fillStyle=m.col; ctx.beginPath(); ctx.arc(m.ax,m.ay,R,0,Math.PI*2); ctx.fill();
+      glint(m.ax,m.ay,2+2*a,0.9*a,m.col);
+      ctx.globalAlpha=1; ctx.globalCompositeOperation="source-over";
     });
     ctx.restore();
   }
@@ -35466,29 +35553,37 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     opts=opts||{};
     resetIfNew();
     motes=[]; glowAge=opts.streak?0:-1; if(opts.streak) streak=Math.max(NEED,opts.streak);
-    const js=judge(); const dest=living();
+    const js=judge(), dest=living(), lay=layout();
     const col=opts.col||"#ffe56a";
     const u=frac==null?0.55:frac;
     dest.forEach(function(p,k){
-      const bend=(k-(dest.length-1)/2)*22;
-      const m={x:js.x,y:js.y,sx:js.x,sy:js.y,tx:p.x,ty:p.y,cx:(js.x+p.x)/2+bend,cy:(js.y+p.y)/2-10,t0:now(),life:FLY_MS,col:col,who:p.id,cheer:!!opts.cheer,done:false,_age:u*FLY_MS};
-      if(u>=1){ m.done=true; m.arr=opts.arr||0; m.x=m.tx; m.y=m.ty; }
+      const r=route(js,p,k,dest.length,lay);
+      const m={x:js.x,y:js.y,sx:r.sx,sy:r.sy,tx:r.gx,ty:r.gy,gx:r.gx,gy:r.gy,ax:r.tx,ay:r.ty,
+               t0:now(),life:FLY_MS,col:col,who:p.id,cheer:!!opts.cheer,done:false,_age:u*FLY_MS};
+      if(u>=1){ m.done=true; m.arr=opts.arr||0; m.x=m.ax; m.y=m.ay; }
       else { const q=at(m,u); m.x=q.x; m.y=q.y; }
       motes.push(m);
     });
     lastDraw=now();
   }
   function clearAll(){ motes=[]; streak=0; glowAge=-1; lastDraw=0; }
+  function samples(m,step){
+    const out=[]; step=step||0.04;
+    for(let u=0;u<=1+1e-6;u+=step) out.push(Object.assign({u:+u.toFixed(3)},at(m,u)));
+    return out;
+  }
 
   window.__SBJ_V78={
-    FLY_MS:FLY_MS, GLOW_MS:GLOW_MS, NEED:NEED,
+    FLY_MS:FLY_MS, GLOW_MS:GLOW_MS, NEED:NEED, BEAM_R:BEAM_R,
     emit:function(n){ emit(n||{}); },
     prime:prime, clear:clearAll,
     motes:function(){ return motes.slice(); },
-    ports:ports, judge:judge,
+    ports:ports, judge:judge, layout:layout, msgBox:function(){ return (lastLay||layout()).text; },
+    samples:samples, at:at,
     streak:function(){ return streak; }, glow:glowK,
     bursting:function(){ return motes.some(function(m){ return !m.done; }); }
   };
+  window.__SBJ_V79={msgBox:function(){ return window.__SBJ_V78.msgBox(); }, layout:layout, samples:samples};
 })();
 /* ===== v78 END ===== */
 
