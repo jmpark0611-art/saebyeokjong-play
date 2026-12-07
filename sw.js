@@ -1,4 +1,4 @@
-const CACHE="saebyeokjong-pwa-v76";
+const CACHE="saebyeokjong-pwa-v77";
 const ASSETS=[
 "./",
 "./index.html",
@@ -132,7 +132,7 @@ const ASSETS=[
 "./assets/img/well_ground.webp?v=d01e4e38d7",
 "./assets/img/well_over.webp?v=dce5efe16d",
 "./assets/img/welltown_ground.webp?v=289ef05a44",
-"./assets/img/welltown_over.webp?v=768bb8f877",
+"./assets/img/welltown_over.webp?v=9a98474dfc",
 "./assets/img/wisp.webp?v=6357754bc5",
 "./assets/img/world_ground.webp?v=35bfd43cb1",
 "./assets/img/world_over.webp?v=8544a3a0b2",
