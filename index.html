@@ -29379,7 +29379,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
 (function(){
   const NAV=window.__SBJ_NAV, RQ=window.__SBJ_REQ;
   if(!NAV||!window.__RPG) return;
-  const BUILD="v110", SW_NAME="saebyeokjong-pwa-v110";
+  const BUILD="v111", SW_NAME="saebyeokjong-pwa-v111";
 
   /* ---------- 길잡이: 목표 글(goalText)에서 말투와 갈 곳을 고른다 ----------
      goalText가 진행 깃발을 읽어 만든 글을 기준으로 삼으므로, 목표 글이 바뀌어도 오래된 안내가 남지 않는다.
@@ -39406,7 +39406,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     if(phase<48){
       const p=phase/48;
       sx=lx+3+Math.sin(t*0.21)*1.2;
-      sy=ly-2-p*11;
+      sy=ly-1-p*2; // v111: 불똥이 「찾아가 보자」 글 바로 밑까지 올라가던 것을 등잔 바로 위 2논리까지만 오르게 줄였다
       const a=1-p;
       ctx.save();
       ctx.setTransform(1,0,0,1,0,0);
@@ -39953,7 +39953,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     if(!R||!R.chipX) return;
     const t=st.tick||0;
     const ang=Math.sin(t*0.055)*0.55;
-    const cx=R.chipX+R.chipW/2, cy=R.chipY-1;
+    const cx=R.chipX+R.chipW/2, cy=R.chipY-4; // v111: 바늘 아래끝이 길잡이 칩 글에 1.5논리까지 닿던 것을 3논리 위로 올렸다
     ctx.save();
     ctx.setTransform(1,0,0,1,0,0);
     const X=cx*2, Y=cy*2;
