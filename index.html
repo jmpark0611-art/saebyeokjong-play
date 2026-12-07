@@ -28397,7 +28397,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
 (function(){
   const NAV=window.__SBJ_NAV, RQ=window.__SBJ_REQ;
   if(!NAV||!window.__RPG) return;
-  const BUILD="v88", SW_NAME="saebyeokjong-pwa-v88";
+  const BUILD="v89", SW_NAME="saebyeokjong-pwa-v89";
 
   /* ---------- 길잡이: 목표 글(goalText)에서 말투와 갈 곳을 고른다 ----------
      goalText가 진행 깃발을 읽어 만든 글을 기준으로 삼으므로, 목표 글이 바뀌어도 오래된 안내가 남지 않는다.
@@ -36817,6 +36817,116 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   };
 })();
 /* ===== v88 END ===== */
+/* ===== v89 START: 쓸 일 없는 시작 칸의 「-」를 숨기고, 이긴 뒤 동료가 한마디 남긴다 (tools/v89/v89_section.js → inject_v89.py) ===== */
+(function(){
+  /* 싸움·대화처럼 시작 버튼이 쉬는 자리(startIdle)에 흐린 「-」가 빈 단추처럼 보였다.
+        글자(textContent)는 「-」로 남겨 대화 시험(v70)이 그대로 읽게 하고,
+        보이는 것만 거둔다(opacity:0). visibility:hidden 은 innerText를 비우므로 쓰지 않는다.
+        자리는 남겨 옆의 「쉬움」·「소리」칸이 흔들리지 않게 한다.
+        제목 「시작」, 들판 「메뉴」, 메뉴 「닫기」, 기록 「보기」, 연습 「건너뛰기」는 그대로 둔다.
+        이야기 수치는 그대로. window.__SBJ_V89_OFF=true 로 끈다. */
+  if(window.__SBJ_V89_OFF) return;
+  if(typeof syncControlLabels!=="function") return;
+
+  let lastErr="", lastMurmur="", murmured=0;
+
+  try{
+    const css=document.createElement("style");
+    css.setAttribute("data-sbj","v89-idle-pill");
+    css.textContent=".pill.idle{opacity:0 !important;filter:none;pointer-events:none;}";
+    document.head.appendChild(css);
+  }catch(e){ lastErr=String(e&&e.message||e); }
+
+  function dress(){
+    const start=document.querySelector('[data-k="start"]');
+    if(!start) return;
+    const label=(start.textContent||"").trim();
+    const idle=start.classList.contains("idle")||start.getAttribute("aria-disabled")==="true"||label==="-";
+    if(idle){
+      start.classList.add("idle");
+      start.setAttribute("aria-hidden","true");
+    }else{
+      start.removeAttribute("aria-hidden");
+    }
+  }
+
+  const _sync=syncControlLabels;
+  syncControlLabels=function(){
+    const r=_sync.apply(this,arguments);
+    try{ dress(); }catch(e){ lastErr=String(e&&e.message||e); }
+    return r;
+  };
+
+  const MURMUR={
+    soli:[
+      "솔이: 방금 그 박자가 발밑에 남아 있어.",
+      "솔이: 활시위가 아직 따뜻하다.",
+      "솔이: 숨 고르고, 다음 종을 듣자."
+    ],
+    dalgae:[
+      "달개: 칼끝이 잠깐 소리를 머금었군.",
+      "달개: 발 밑이 고요해졌다. 잘 넘어섰어.",
+      "달개: 숨은 고르게, 발은 가볍게."
+    ]
+  };
+
+  function maybeMurmur(force){
+    if(window.__SBJ_V89_OFF) return "";
+    if(!force && murmured>0) return "";
+    if(!force && st.toastT>0) return "";
+    if(!force && st.mode!=="play") return "";
+    const ids=(st.party||[]).map(function(p){ return p.id; });
+    const id=ids.indexOf("dalgae")>=0?"dalgae":ids.indexOf("soli")>=0?"soli":"";
+    if(!id) return "";
+    const lines=MURMUR[id];
+    const line=lines[murmured%lines.length];
+    try{
+      if(typeof toast==="function") toast(line, 126);
+    }catch(e){ lastErr=String(e&&e.message||e); return ""; }
+    murmured++;
+    lastMurmur=line;
+    return line;
+  }
+
+  if(typeof finishWin==="function"){
+    const _fw=finishWin;
+    finishWin=function(){
+      const boss=st.battle&&st.battle.isBoss;
+      const r=_fw.apply(this,arguments);
+      if(!boss) try{ maybeMurmur(false); }catch(e){ lastErr=String(e&&e.message||e); }
+      return r;
+    };
+  }
+
+  function pillInfo(){
+    return Array.prototype.slice.call(document.querySelectorAll(".pill")).map(function(el){
+      const cs=getComputedStyle(el);
+      const r=el.getBoundingClientRect();
+      const op=parseFloat(cs.opacity);
+      const vis=cs.display!=="none"&&cs.visibility!=="hidden"&&op>0.05&&r.width>0&&r.height>0;
+      return {
+        k:el.getAttribute("data-k"),
+        text:(el.textContent||"").trim(),
+        idle:el.classList.contains("idle"),
+        ariaHidden:el.getAttribute("aria-hidden"),
+        ariaDisabled:el.getAttribute("aria-disabled"),
+        opacity:op,
+        vis:vis
+      };
+    });
+  }
+
+  window.__SBJ_V89={
+    dress:dress,
+    pills:pillInfo,
+    murmur:function(force){ return maybeMurmur(!!force); },
+    lastMurmur:function(){ return lastMurmur; },
+    murmured:function(){ return murmured; },
+    err:function(){ return lastErr; },
+    resetMurmur:function(){ murmured=0; lastMurmur=""; }
+  };
+})();
+/* ===== v89 END ===== */
 
 })();
 })();
