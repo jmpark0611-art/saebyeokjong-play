@@ -27688,8 +27688,12 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
       if(m.kind==="magicList") return drawMagicList(m);
       if(m.kind==="x8charm") return drawCharm(m);
       if(m.kind==="x8bond") return drawBonds(m);
-      if(m.kind==="status") return m.showEq?drawEquip(m):drawStatus(m);
-    }
+      if(m.kind==="status"){
+        if(!m.showEq&&window.__SBJ_V107&&window.__SBJ_V107.on&&window.__SBJ_V107.on()&&window.__SBJ_V107.draw) return window.__SBJ_V107.draw(m);
+        return m.showEq?drawEquip(m):drawStatus(m);
+      }
+    },
+    ui:{LP:LP,T:T,fit:fit,wrap:wrap,M:M,winH:winH,lineBottom:lineBottom,gold:gold,gold2:gold2,tx:tx,dim:dim,num:num,lo:lo,gauge:gauge,heart:heart,lantern:lantern,portrait:portrait,pager:pager,C:C,tick:tick,spc:spc,BOTTOM:BOTTOM,GAP:GAP,B:B}
   };
 })();
 /* ===== v104 V8 END ===== */
@@ -29364,7 +29368,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
 (function(){
   const NAV=window.__SBJ_NAV, RQ=window.__SBJ_REQ;
   if(!NAV||!window.__RPG) return;
-  const BUILD="v106", SW_NAME="saebyeokjong-pwa-v106";
+  const BUILD="v107", SW_NAME="saebyeokjong-pwa-v107";
 
   /* ---------- 길잡이: 목표 글(goalText)에서 말투와 갈 곳을 고른다 ----------
      goalText가 진행 깃발을 읽어 만든 글을 기준으로 삼으므로, 목표 글이 바뀌어도 오래된 안내가 남지 않는다.
@@ -41700,6 +41704,140 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   window.__SBJ_V106={on:on,err:function(){ return lastErr; },cues:function(){ return cues; },tap:tap,consts:{CW:CW,CH:CH,GAPX:GAPX,HIT:HIT}};
 })();
 /* ===== v106 END ===== */
+/* ===== v107 START: 상태 쪽에 노리개 줄을 넣고, 노리개 보너스가 있는 능력 옆에 작은 +N을 보여 준다 (tools/v107/v107_section.js → inject_v107.py) ===== */
+(function(){
+  if(window.__SBJ_V107_OFF) return;
+  let lastErr="", marks=null, shine=null;
+  function on(){ return !window.__SBJ_V107_OFF; }
+  function meas9(s){
+    try{
+      const c=document.createElement("canvas").getContext("2d");
+      c.font='9px Galmuri9, Galmuri11, monospace';
+      c.textBaseline="top"; c.textAlign="left";
+      return c.measureText(String(s||"")).width;
+    }catch(e){ return String(s||"").length*6; }
+  }
+  function tiny(s,x,y,col,al){
+    s=String(s||""); if(!s) return;
+    ctx.save(); ctx.setTransform(1,0,0,1,0,0);
+    ctx.imageSmoothingEnabled=false;
+    ctx.font='9px Galmuri9, Galmuri11, monospace';
+    ctx.textBaseline="top"; ctx.textAlign="left";
+    ctx.fillStyle=col;
+    const w=ctx.measureText(s).width;
+    let dx=(x|0);
+    if(al==="right") dx=(x|0)-w;
+    ctx.scale(2,2);
+    ctx.fillStyle="rgba(10,6,12,0.80)";
+    ctx.fillText(s, dx+0.5, (y|0)+0.5);
+    ctx.fillStyle=col;
+    ctx.fillText(s, dx, y|0);
+    ctx.restore();
+    return {x:dx,y:y|0,w:w,h:9};
+  }
+  // 틱만으로 노리개 이름 위를 지나가는 작은 빛줄기(Math.random 없음)
+  function sweep(x,y,w,c1){
+    if(w<6) return null;
+    const t=((typeof st!=="undefined"&&st&&st.tick)|0);
+    const span=w+14, u=(t*2)%span-7;
+    const a=0.25+0.50*(0.5+0.5*Math.sin(t*0.19));
+    ctx.save(); ctx.setTransform(1,0,0,1,0,0);
+    ctx.beginPath();
+    ctx.rect((x|0)*2,(y|0)*2,(w|0)*2,22);
+    ctx.clip();
+    const X=(x+u)*2, Y=(y+1)*2;
+    const g=ctx.createLinearGradient(X,Y,X+10,Y);
+    g.addColorStop(0,"rgba(255,255,255,0)");
+    g.addColorStop(0.45,"rgba(255,255,255,"+(0.85*a)+")");
+    g.addColorStop(0.55,c1||"#fff");
+    g.addColorStop(1,"rgba(255,255,255,0)");
+    ctx.fillStyle=g;
+    ctx.fillRect(X,Y,10,18);
+    ctx.restore();
+    return {x:x+u,y:y+1,w:5,h:9,a:a};
+  }
+  function drawStatus(m){
+    if(!on()) return;
+    const U=window.__SBJ_V104_PAGES&&window.__SBJ_V104_PAGES.ui;
+    if(!U){ lastErr="no v104 ui"; return; }
+    marks=[]; shine=null;
+    const LP=U.LP, T=U.T, fit=U.fit, wrap=U.wrap, M=U.M, winH=U.winH, lineBottom=U.lineBottom;
+    const gold=U.gold, gold2=U.gold2, tx=U.tx, dim=U.dim, gauge=U.gauge, heart=U.heart, lantern=U.lantern;
+    const portrait=U.portrait, pager=U.pager, BOTTOM=U.BOTTOM;
+    const p=st.party[m.idx]||st.party[0];
+    const need=Math.max(0,p.next-p.xp);
+    const spells=(p.spells||[]).map(function(id){ return SPELLS[id].name; });
+    // 오른쪽 아래 모서리 장식(11)과 3픽셀을 비우려고 마법 이름을 조금 좁혀 감는다
+    const spW=108;
+    const spLines=spells.length?wrap(spells.join(", "),spW).slice(0,2):["익힌 마법이 없다."];
+    const wpn=EQUIPS[p.weapon], arm=EQUIPS[p.armor];
+    const charm=(function(p){
+      const V=window.__SBJ_V8; if(!V||!p) return null;
+      const x=V.X&&V.X(), id=x&&x.eq&&x.eq[p.id];
+      return (id&&x.own[id]&&V.CHARMS[id])||null;
+    })(p);
+    // 아래쪽에 노리개 줄을 넣으려고 능력·장비 간격을 조금 줄인다
+    const Y={name:34,lv:50,xp:66,nx:82,xpbar:99,hp:114,mp:130,s1:148,s2:163,eq1:181,eq2:196,eq3:211,sp:227};
+    const last=Y.sp+(spLines.length-1)*LP;
+    // 마지막 글 잉크(~y+13) + 장식 11 + 여백 3, 또는 예전 패딩 중 큰 쪽
+    const bottom=Math.min(BOTTOM, Math.max(lineBottom(last)+8, lineBottom(last)+14));
+    win(12,24,168,winH(24,bottom));
+    T("상태",20,30,gold());
+    pager(m,30);
+    portrait(p,20,Y.name+0);
+    T(fit(p.name,112),58,Y.name,tx());
+    T("수준 "+p.lv,58,Y.lv,gold());
+    T("경험 "+p.xp,58,Y.xp,dim());
+    T("다음 수준까지 "+need,58,Y.xp+LP,dim());
+    gauge(20,Y.xpbar,152,5,p.xp/Math.max(1,p.next),"xp");
+    heart(20,Y.hp+2); T("체력",34,Y.hp,tx());
+    gauge(66,Y.hp+2,70,6,p.hp/Math.max(1,p.maxHp),"hp"); T(p.hp+"/"+p.maxHp,172,Y.hp,tx(),"right");
+    lantern(20,Y.mp+1); T("기력",34,Y.mp,tx());
+    gauge(66,Y.mp+2,70,6,p.mp/Math.max(1,p.maxMp),"mp"); T(p.mp+"/"+p.maxMp,172,Y.mp,tx(),"right");
+
+    const bonus={};
+    if(charm){
+      if(charm.atk) bonus["힘"]=charm.atk;
+      if(charm.def) bonus["방어"]=charm.def;
+      if(charm.spd) bonus["속도"]=charm.spd;
+      if(charm.mag) bonus["마력"]=charm.mag;
+    }
+    const tint=(charm&&charm.c1)||gold2();
+    function statCell(label,value,lx,rx,y){
+      T(label,lx,y,dim());
+      T(String(value),rx,y,tx(),"right");
+      const b=bonus[label];
+      if(b){
+        const s=(b>0?"+":"")+b;
+        const box=tiny(s, Math.round(lx+M(label)+4), y+2, tint, "left");
+        marks.push({stat:label,total:value,bonus:b,x:box.x,y:box.y,w:box.w,h:box.h});
+      }
+    }
+    statCell("힘",statAtk(p),20,84,Y.s1); statCell("방어",statDef(p),104,172,Y.s1);
+    statCell("속도",statSpd(p),20,84,Y.s2); statCell("마력",statMag(p),104,172,Y.s2);
+
+    const nameX=Math.max(56,20+M("노리개")+4);
+    const nameW=172-nameX;
+    T("무기",20,Y.eq1,dim()); T(fit(wpn?wpn.name:"맨손",nameW),nameX,Y.eq1,wpn?tx():dim());
+    T("옷",20,Y.eq2,dim()); T(fit(arm?arm.name:"맨몸",nameW),nameX,Y.eq2,arm?tx():dim());
+    const cn=charm?charm.name:"비어 있음";
+    T("노리개",20,Y.eq3,dim());
+    const shown=fit(cn,nameW);
+    T(shown,nameX,Y.eq3,charm?tx():dim());
+    if(charm) shine=sweep(nameX,Y.eq3,M(shown),tint);
+
+    T("마법",20,Y.sp,dim());
+    spLines.forEach(function(s,i){ T(s,nameX,Y.sp+i*LP,spells.length?tx():dim()); });
+  }
+  window.__SBJ_V107={
+    on:on,
+    err:function(){ return lastErr; },
+    draw:function(m){ try{ return drawStatus(m); }catch(e){ lastErr=String(e&&e.stack||e); } },
+    marks:function(){ return marks; },
+    shine:function(){ return shine; }
+  };
+})();
+/* ===== v107 END ===== */
 
 })();
 })();
