@@ -1698,7 +1698,7 @@ function equipmentComparison(upgrade,separator=" · "){
   const {who,cur}=upgrade;
   return who.name+" · 현재 "+(cur?.name||"없음")+separator+equipmentStatChange(upgrade);
 }
-function shopRowHeight(n){ return n>6?16:20; }
+function shopRowHeight(n){ return n>6?15:20; }
 
 function updateShop(){
   const n=st.shop.list.length;
@@ -8846,7 +8846,7 @@ function chapterFiveObjective(gateOpen, found, mapId, bossDefeated){
     _dm();
   };
 
-  drawShop=function(){
+  const __oldShop101=function(){
     const sh=st.shop; if(!sh) return;
     const n=sh.list.length;
     const top=38, rowHeight=shopRowHeight(n);
@@ -8887,6 +8887,54 @@ function chapterFiveObjective(gateOpen, found, mapId, bossDefeated){
     text(blocked?"B 나간다":"A 산다  ·  B 나간다", 16, dy+descH-16, COL.dim, 9);
   };
 
+
+  drawShop=function(){
+    const sh=st.shop; if(!sh) return;
+    const V1=window.__SBJ_V101&&window.__SBJ_V101.on();
+    if(!V1) return __oldShop101();
+    const n=sh.list.length;
+    const top=38, rowHeight=shopRowHeight(n), LP=window.__SBJ_V101.LP;
+    const listH=24+n*rowHeight+8;
+    win(8, top, 176, listH);
+    text(sh.title, 16, top+6, COL.gold, 14, "left", "title");
+    text("골드 "+st.gold, 170, top+8, COL.num, 11, "right");
+    sh.list.forEach(function(id,i){
+      const y=top+24+i*rowHeight;
+      const available=!shopBlockReason(id);
+      if(i===sh.idx){
+        highlightBar(14, y-2, 164, rowHeight>=16?rowHeight-2:rowHeight-1);
+        drawCursor(12, y);
+      }
+      text(shopName(id), 28, y, i===sh.idx?(available?COL.gold:COL.hpLo):(available?COL.tx:COL.dim), 11);
+      text(shopPrice(id)+" G", 170, y, available?COL.num:COL.dim, 11, "right");
+    });
+    const id=sh.list[sh.idx];
+    const desc=(ITEMS[id]&&ITEMS[id].desc)||(EQUIPS[id]&&EQUIPS[id].desc)||"";
+    const upgrade=equipmentUpgrade(id);
+    const blocked=shopBlockReason(id,upgrade);
+    const preview=upgrade?equipmentComparison(upgrade,"\n"):ITEMS[id]?.shopPreview||"";
+    const maxTx=wrapMax(8,176,16);
+    const comparison=preview?window.__SBJ_V101.balanced(preview,maxTx,11):[];
+    const detailLine=blocked?shopBlockNotice(blocked):
+      ITEMS[id]&&ITEMS[id].kind!=="charm"?"가진 수 "+(st.bag[id]||0):"";
+    const dy=top+listH+4, avail=H-4-dy;
+    // 위 6 + 설명 + 비교 + 안내 + 아래 안내 줄(9호) + 아래 여백
+    const fixed=6+comparison.length*LP+(detailLine?LP:0)+16;
+    const maxDesc=Math.max(1,Math.floor((avail-fixed)/LP));
+    let dlines=window.__SBJ_V101.balanced(desc,maxTx,11);
+    if(dlines.length>maxDesc) dlines=dlines.slice(0,maxDesc);
+    const hintY=dy+6+(dlines.length+comparison.length+(detailLine?1:0))*LP;
+    const descH=hintY-dy+16;
+    win(8, dy, 176, descH);
+    dlines.forEach((line,i)=>text(line,16,dy+6+i*LP,COL.tx,11));
+    let detailY=dy+6+dlines.length*LP;
+    for(const line of comparison){
+      text(line,16,detailY,upgrade&&!upgrade.better?COL.dim:COL.gold,11);
+      detailY+=LP;
+    }
+    if(detailLine) text(detailLine,16,detailY,blocked==="equipped"?COL.gold2:blocked?COL.hpLo:COL.dim,11);
+    text(blocked?"B 나간다":"A 산다  ·  B 나간다", 16, hintY, COL.dim, 9);
+  };
   drawInnAsk=function(){
     const m=st.menu; if(!m) return;
     const n=m.opts.length;
@@ -11962,10 +12010,12 @@ function wideChoiceLayout(m){
     const hasPort=hasWho||!!(pinfo&&pinfo.kind==="boss");
     const tx=hasPort?46:14;
     const maxW=(typeof wrapMax==="function")?wrapMax(boxX, boxW, tx):Math.max(24, boxW-tx-10);
-    const lines=(typeof wrapPx==="function"?wrapPx(full, maxW, 11):[full]).slice(0,4);
-    const n=Math.max(lines.length, 1);
+    const V1=!!(window.__SBJ_V101&&window.__SBJ_V101.on());
+    const allLines=V1?window.__SBJ_V101.dialogLines(body,maxW):null;
+    const lines=V1?window.__SBJ_V101.reveal(allLines,shown):(typeof wrapPx==="function"?wrapPx(full, maxW, 11):[full]).slice(0,4);
+    const n=V1?Math.max(allLines.length,1):Math.max(lines.length, 1);
     const [next,warning]=dialogNextHint(body.length,true).split("\n");
-    const boxH=(hasPort?Math.max(58, 14+Math.max(n*14, 42)+12):Math.max(34, 10+n*14+16))+(next?10:0)+(warning?10:0);
+    const boxH=V1?window.__SBJ_V101.boxH(hasPort,hasWho,n,window.__SBJ_V101.footRows(body.length)):(hasPort?Math.max(58, 14+Math.max(n*14, 42)+12):Math.max(34, 10+n*14+16))+(next?10:0)+(warning?10:0);
     // v27: 위쪽 상자는 상태 표시줄(y 3~35)과 「끊음/쉬운」 글자 아래에 둔다. 말하는 사람과 하늬가 서 있는
     // 자리를 가리는 쪽은 피해서 위·아래 중 덜 가리는 쪽에 놓는다.
     // v58: 위쪽 상자는 상태 표시줄(창 아래 그림자 2px 포함 y 35)·칩(y 46) 아래 약 4px 띄운 뒤, 테두리 장식(위로 3px)까지 쳐서 42 / 53에 둔다.
@@ -12011,13 +12061,14 @@ function wideChoiceLayout(m){
         typ=boxY+18;
       }
     }
-    lines.forEach((line,i)=>text(line,tx,typ+i*14,(typeof COL!=="undefined"&&COL.tx)?COL.tx:"#f4ead0",11));
-    if(warning) text(warning,169,boxY+boxH-24,"#efd089",8,"right");
+    const LP=V1?window.__SBJ_V101.LP:14, footY=typ+n*LP;
+    lines.forEach((line,i)=>text(line,tx,typ+i*LP,(typeof COL!=="undefined"&&COL.tx)?COL.tx:"#f4ead0",11));
+    if(warning) text(warning,169,V1?footY+12:boxY+boxH-24,"#efd089",8,"right");
     if(next||complete){
-      text(next||"A/B 다음", 169, boxY+boxH-14, (typeof COL!=="undefined"&&COL.dim)?COL.dim:"#a89878", 8,"right");
+      text(next||"A/B 다음", 169, V1?footY:boxY+boxH-14, (typeof COL!=="undefined"&&COL.dim)?COL.dim:"#a89878", 8,"right");
     }
     if(complete&&((st.tick>>4)&1)){
-      const vx=172, vy=boxY+boxH-16;
+      const vx=V1?169:172, vy=V1?footY:boxY+boxH-16;
       if(typeof imgCur!=="undefined" && imgCur.ok){
         ctx.save();
         ctx.setTransform(1,0,0,1,0,0);
@@ -17109,7 +17160,7 @@ if(sh&&sh.list)sh.list.forEach(function(id){if(CHARMS[id]&&!ITEMS[id]){ITEMS[id]
 try{_dsh();}finally{tmp.forEach(function(id){delete ITEMS[id];});}
 if(sh&&sh.list&&CHARMS[sh.list[sh.idx]]){
 const c=CHARMS[sh.list[sh.idx]];
-drawCharmIcon(c.id,120,38+24+sh.idx*shopRowHeight(sh.list.length)-1,1);
+drawCharmIcon(c.id,(window.__SBJ_V101&&window.__SBJ_V101.on()?window.__SBJ_V101.charmX(c.price):120),38+24+sh.idx*shopRowHeight(sh.list.length)-1,1);
 }
 };
 const GUARDS=[
@@ -28792,7 +28843,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
 (function(){
   const NAV=window.__SBJ_NAV, RQ=window.__SBJ_REQ;
   if(!NAV||!window.__RPG) return;
-  const BUILD="v100", SW_NAME="saebyeokjong-pwa-v100";
+  const BUILD="v101", SW_NAME="saebyeokjong-pwa-v101";
 
   /* ---------- 길잡이: 목표 글(goalText)에서 말투와 갈 곳을 고른다 ----------
      goalText가 진행 깃발을 읽어 만든 글을 기준으로 삼으므로, 목표 글이 바뀌어도 오래된 안내가 남지 않는다.
@@ -29274,12 +29325,13 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     lastChip=null;
     if(!d||!rect||mode===0||!canSkip(d)) return;
     const label=mode===2?"▶▶ 빨리 · 자동":fast?"▶▶ 빨리 넘기는 중":"▶▶ 빨리 · B 길게";
-    const w=Math.ceil(window.__RPG.measurePx(label,8))+8, x=184-w;
-    const y=rect.y>H/2?rect.y-15:rect.y+rect.h+1;
-    lastChip={x:x,y:y,w:w,h:11,box:{y:rect.y,h:rect.h},label:label};
-    rr(x,y,w,11,"rgba(12,16,32,0.86)");
+    const __chipV1=!!(window.__SBJ_V101&&window.__SBJ_V101.on()), chH=__chipV1?16:11;
+    const w=Math.ceil(window.__RPG.measurePx(label,8))+(__chipV1?12:8), x=184-w;
+    const y=rect.y>H/2?rect.y-(chH+4):rect.y+rect.h+1;
+    lastChip={x:x,y:y,w:w,h:chH,box:{y:rect.y,h:rect.h},label:label};
+    rr(x,y,w,chH,"rgba(12,16,32,0.86)");
     rr(x,y,w,1,"rgba(232,200,106,0.45)");
-    text(label,x+w-4,y+2,fast?"#e8c86a":"#d8c89c",8,"right");
+    text(label,x+w-(__chipV1?3:4),y+2,fast?"#e8c86a":"#d8c89c",8,"right");
   }
   const _draw=drawDialog;
   drawDialog=function(){
@@ -40448,6 +40500,86 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   };
 })();
 /* ===== v100 END ===== */
+/* ===== v101 START: 대화창·가게 글 상자 정리(고아 줄 없는 줄바꿈, 줄 간격 3픽셀, 안내 줄 자리) (tools/v101/v101_section.js → inject_v101.py) ===== */
+(function(){
+  if(window.__SBJ_V101_OFF) return;
+  const LP=15;                     // 11호 글줄 간격(실제 잉크 12 + 3)
+  const MAXLINES=6;
+  let lastErr="";
+  function meas(s,sz){ try{ return window.__RPG.measurePx(String(s||""),sz||11)||0; }catch(e){ return String(s||"").length*(sz||11); } }
+  function wrap(s,w,sz){ return window.__RPG.wrapPx(s,w,sz||11,undefined); }
+  // 한 낱말(공백 없음)이고 문장부호를 뺀 글자가 4자 이하인 마지막 줄 = 외톨이 줄(검사 도구와 같은 정의)
+  function isOrphan(L){
+    if(!L||L.length<2) return false;
+    const last=String(L[L.length-1]).trim(), bare=last.replace(/[·\s.…,!?]/g,"");
+    return last.indexOf(" ")<0&&bare.length>0&&bare.length<=4;
+  }
+  function pullTail(L,w,sz){
+    L=L.slice();
+    for(let g=0;g<4&&isOrphan(L);g++){
+      const prev=L[L.length-2].split(" ").filter(Boolean);
+      if(prev.length<2) break;
+      const word=prev.pop(), trial=word+" "+L[L.length-1];
+      if(meas(trial,sz)>w) break;
+      L[L.length-2]=prev.join(" "); L[L.length-1]=trial;
+    }
+    return L;
+  }
+  // 문단마다: 먼저 낱말을 아래 줄로 끌어내리고, 그래도 외톨이면 폭을 조금씩 줄여 같은 줄 수로 다시 나눈다
+  function balanced(text,maxW,sz){
+    sz=sz||11; const out=[];
+    String(text==null?"":text).split("\n").forEach(function(para){
+      if(!para.trim()){ return; }
+      let L=wrap(para,maxW,sz);
+      if(L.length>=2&&isOrphan(L)){
+        L=pullTail(L,maxW,sz);
+        if(isOrphan(L)){
+          for(let k=1;k<=30;k++){
+            const T=wrap(para,maxW-k*2,sz);
+            if(T.length>L.length) break;
+            if(T.length===L.length&&!isOrphan(T)){ L=T; break; }
+          }
+        }
+      }
+      out.push.apply(out,L);
+    });
+    return out.length?out:[""];
+  }
+  const memo=new Map();
+  function dialogLines(body,maxW){
+    const key=maxW+"|"+body, hit=memo.get(key); if(hit) return hit;
+    let L=balanced(body,maxW,11);
+    if(L.length>MAXLINES) L=L.slice(0,MAXLINES);
+    if(memo.size>300) memo.clear();
+    memo.set(key,L); return L;
+  }
+  // 글자가 한 자씩 나오는 동안에는 줄 나눔은 그대로 두고 이미 나온 글자 수만 드러낸다(상자 크기가 흔들리지 않는다)
+  function reveal(lines,shown){
+    let left=Math.max(0,shown|0);
+    return lines.map(function(l){ const t=Math.min(l.length,left); left-=l.length+1; return t>0?l.slice(0,t):""; });
+  }
+  // 아래 칸 안내 줄 수: 마지막 줄이 전투로 이어지면 안내 + 경고 두 줄. 글이 다 나온 뒤의 값으로 고정한다.
+  function footRows(len){
+    try{
+      const d=st.dialog, s0=d.shown; d.shown=len;
+      const h=dialogNextHint(len,true); d.shown=s0;
+      return 1+(String(h).indexOf("\n")>=0?1:0);
+    }catch(e){ return 1; }
+  }
+  function boxH(hasPort,hasWho,n,rows){
+    const top0=hasWho?20:10;
+    const h=top0+n*LP+(rows>1?28:18);
+    return hasPort?Math.max(68,h):Math.max(34,h);
+  }
+  // 가게에서 부적 아이콘(가로 2~10칸 잉크)이 가격 글자 왼쪽 끝에서 3픽셀 이상 떨어지게 하는 x
+  function charmX(price){ return Math.floor(167-Math.ceil(meas(price+" G",11))-13); }
+  window.__SBJ_V101={charmX:charmX,
+    on:function(){ return !window.__SBJ_V101_OFF; },
+    LP:LP, balanced:balanced, dialogLines:dialogLines, reveal:reveal, footRows:footRows, boxH:boxH, isOrphan:isOrphan,
+    err:function(){ return lastErr; }
+  };
+})();
+/* ===== v101 END ===== */
 
 })();
 })();
