@@ -17160,7 +17160,7 @@ if(sh&&sh.list)sh.list.forEach(function(id){if(CHARMS[id]&&!ITEMS[id]){ITEMS[id]
 try{_dsh();}finally{tmp.forEach(function(id){delete ITEMS[id];});}
 if(sh&&sh.list&&CHARMS[sh.list[sh.idx]]){
 const c=CHARMS[sh.list[sh.idx]];
-drawCharmIcon(c.id,(window.__SBJ_V101&&window.__SBJ_V101.on()?window.__SBJ_V101.charmX(c.price):120),38+24+sh.idx*shopRowHeight(sh.list.length)-1,1);
+drawCharmIcon(c.id,120,38+24+sh.idx*shopRowHeight(sh.list.length)-1,1);
 }
 };
 const GUARDS=[
@@ -25628,6 +25628,7 @@ if(continued&&st.mode!=="title")goalReminderPending=true;
 function currentSummary(){
 return{ch:chapterOf(st.flags),place:(map()&&map().name)||"",lv:(leader()&&leader().lv)||1,n:(st.party||[]).length,play:fmtPlay(X().play),at:""};
 }
+window.__SBJ_SUM={current:currentSummary,saved:savedSummary};
 const SAVE_KINDS=["innAsk","saveAsk","mistInnAsk","nameInnAsk","scribeAsk","keeperAsk","reedAsk","forkAsk","dawnAsk"];
 const _dia=drawInnAsk;
 drawInnAsk=function(){
@@ -28843,7 +28844,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
 (function(){
   const NAV=window.__SBJ_NAV, RQ=window.__SBJ_REQ;
   if(!NAV||!window.__RPG) return;
-  const BUILD="v101", SW_NAME="saebyeokjong-pwa-v101";
+  const BUILD="v102", SW_NAME="saebyeokjong-pwa-v102";
 
   /* ---------- 길잡이: 목표 글(goalText)에서 말투와 갈 곳을 고른다 ----------
      goalText가 진행 깃발을 읽어 만든 글을 기준으로 삼으므로, 목표 글이 바뀌어도 오래된 안내가 남지 않는다.
@@ -40580,6 +40581,278 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   };
 })();
 /* ===== v101 END ===== */
+/* ===== v102 START: 선택창 안내를 11호로, 가게 이름과 골드를 띄운다 (tools/v102/v102_section.js → inject_v102.py) ===== */
+(function(){
+  if(window.__SBJ_V102_OFF) return;
+  const GAP=3, LP=15, BODY=11, HEAD_GAP=16, TOP=38, BOX_X=8, BOX_W=176, INNER_L=16, INNER_R=170, COIN=8;
+
+  function on(){ return !window.__SBJ_V102_OFF; }
+
+  function bar(x,y,w,h){
+    ctx.save(); ctx.setTransform(1,0,0,1,0,0);
+    const X=(x|0)*2, Y=(y|0)*2, Ww=(w|0)*2, Hh=(h|0)*2;
+    const g=ctx.createLinearGradient(X,Y,X+Ww,Y);
+    g.addColorStop(0,"rgba(255,200,80,0.05)");
+    g.addColorStop(0.15,"rgba(255,210,100,0.20)");
+    g.addColorStop(0.85,"rgba(255,200,80,0.16)");
+    g.addColorStop(1,"rgba(255,200,80,0.04)");
+    ctx.fillStyle=g; ctx.fillRect(X,Y,Ww,Hh);
+    ctx.fillStyle="rgba(255,220,120,0.55)"; ctx.fillRect(X,Y,2,Hh);
+    ctx.restore();
+  }
+  function cur(x,y){
+    const on=(st.tick>>3)&1, C=(COL&&COL.gold)||"#e8c86a";
+    ctx.save(); ctx.setTransform(1,0,0,1,0,0);
+    const X=((x|0)+2)*2, Y=((y|0)+5)*2;
+    ctx.beginPath();
+    if(on){ ctx.moveTo(X,Y-6); ctx.lineTo(X+10,Y); ctx.lineTo(X,Y+6); }
+    else { ctx.moveTo(X,Y-5); ctx.lineTo(X+8,Y); ctx.lineTo(X,Y+5); ctx.closePath(); }
+    ctx.fillStyle=C; ctx.fill();
+    if(!on){ ctx.globalCompositeOperation="destination-out"; ctx.beginPath(); ctx.moveTo(X+2,Y-2.5); ctx.lineTo(X+5.5,Y); ctx.lineTo(X+2,Y+2.5); ctx.closePath(); ctx.fill(); }
+    ctx.restore();
+  }
+  function meas(s,sz,role){
+    try{ return window.__RPG.measurePx(String(s||""),sz||BODY,role)||0; }catch(e){ return String(s||"").length*(sz||BODY); }
+  }
+  function balanced(s,w,sz){
+    if(window.__SBJ_V101&&window.__SBJ_V101.balanced) return window.__SBJ_V101.balanced(s,w,sz||BODY);
+    try{ return window.__RPG.wrapPx(s,w,sz||BODY); }catch(e){ return [String(s||"")]; }
+  }
+
+  /* ---------- 가게 머리글: 골드는 작은 칸, 긴 이름은 아랫줄 ---------- */
+  function goldLabel(){ return "골드 "+(typeof st!=="undefined"&&st?st.gold:0); }
+  function shopHead(title,goldStr){
+    const tw=meas(title,14,"title"), gw=meas(goldStr,11);
+    const chipW=Math.ceil(COIN+4+gw+6), chipH=14, chipX=INNER_R-chipW;
+    const same=(chipX-(INNER_L+tw))>=HEAD_GAP;
+    if(same) return {two:false,title:{x:INNER_L,y:TOP+6},chip:{x:chipX,y:TOP+6,w:chipW,h:chipH},label:goldStr,listY:TOP+24,headH:24};
+    return {two:true,title:{x:INNER_L,y:TOP+4},chip:{x:chipX,y:TOP+22,w:chipW,h:chipH},label:goldStr,listY:TOP+40,headH:40};
+  }
+  function shopLayout(sh){
+    const n=(sh&&sh.list&&sh.list.length)||1, rh=typeof shopRowHeight==="function"?shopRowHeight(n):20;
+    const H=shopHead((sh&&sh.title)||"",goldLabel());
+    return Object.assign(H,{n:n,rh:rh,rowY:function(i){ return H.listY+i*rh; },listH:H.headH+n*rh+8});
+  }
+
+  /* 틱만으로 도는 작은 엽전: 칸 왼쪽에서 살짝 흔들리고, 주기적으로 빛이 스친다. Math.random 없음. */
+  function drawGoldCoin(chip,t){
+    const cx=chip.x+5, cy=chip.y+chip.h/2, sway=Math.sin((t||0)/16)*0.7;
+    const x=cx+sway, y=cy;
+    ctx.save();
+    ctx.setTransform(1,0,0,1,0,0);
+    const X=x*2, Y=y*2;
+    ctx.beginPath(); ctx.arc(X,Y,7,0,Math.PI*2);
+    ctx.fillStyle="#c9a24a"; ctx.fill();
+    ctx.beginPath(); ctx.arc(X,Y,5.2,0,Math.PI*2);
+    ctx.fillStyle="#e8c86a"; ctx.fill();
+    ctx.beginPath(); ctx.arc(X-1.4,Y-1.6,1.6,0,Math.PI*2);
+    ctx.fillStyle="rgba(255,248,220,0.85)"; ctx.fill();
+    ctx.restore();
+    const per=168, u=((t||0)%per)/per;
+    if(u>=0.12&&u<=0.48){
+      const p=(u-0.12)/0.36, gx=chip.x+2+p*(chip.w-4);
+      ctx.save();
+      ctx.setTransform(1,0,0,1,0,0);
+      const grd=ctx.createLinearGradient(gx*2-8,0,gx*2+8,0);
+      grd.addColorStop(0,"rgba(255,248,220,0)");
+      grd.addColorStop(0.5,"rgba(255,248,220,0.45)");
+      grd.addColorStop(1,"rgba(255,248,220,0)");
+      ctx.fillStyle=grd;
+      ctx.fillRect((chip.x+1)*2,(chip.y+1)*2,(chip.w-2)*2,(chip.h-2)*2);
+      ctx.restore();
+    }
+  }
+  function paintChip(chip,label,t){
+    const C=typeof COL!=="undefined"?COL:{gold2:"#c9a24a",num:"#f0dca8"};
+    rr(chip.x,chip.y,chip.w,chip.h,"rgba(12,16,32,0.92)");
+    rr(chip.x,chip.y,chip.w,1,"rgba(232,200,106,0.45)");
+    rr(chip.x,chip.y+chip.h-1,chip.w,1,"rgba(232,200,106,0.25)");
+    drawGoldCoin(chip,t);
+    text(label,chip.x+chip.w-4,chip.y+2,C.num,11,"right");
+  }
+
+  function drawShopV102(){
+    const sh=st.shop; if(!sh) return;
+    const L=shopLayout(sh), n=L.n, rh=L.rh, C=COL;
+    win(BOX_X,TOP,BOX_W,L.listH);
+    text(sh.title,L.title.x,L.title.y,C.gold,14,"left","title");
+    paintChip(L.chip,L.label,st.tick);
+    sh.list.forEach(function(id,i){
+      const y=L.rowY(i), available=!shopBlockReason(id);
+      if(i===sh.idx){
+        bar(14,y-2,164,rh>=16?rh-2:rh-1);
+        cur(12,y);
+      }
+      text(shopName(id),28,y,i===sh.idx?(available?C.gold:C.hpLo):(available?C.tx:C.dim),11);
+      text(shopPrice(id)+" G",170,y,available?C.num:C.dim,11,"right");
+    });
+    if(sh.list&&typeof CHARMS!=="undefined"&&CHARMS[sh.list[sh.idx]]&&typeof drawCharmIcon==="function"){
+      const c=CHARMS[sh.list[sh.idx]];
+      const px=(window.__SBJ_V101&&window.__SBJ_V101.charmX)?window.__SBJ_V101.charmX(c.price):120;
+      drawCharmIcon(c.id,px,L.rowY(sh.idx)-1,1);
+    }
+    const id=sh.list[sh.idx];
+    const desc=(ITEMS[id]&&ITEMS[id].desc)||(EQUIPS[id]&&EQUIPS[id].desc)||"";
+    const upgrade=typeof equipmentUpgrade==="function"?equipmentUpgrade(id):null;
+    const blocked=shopBlockReason(id,upgrade);
+    const preview=upgrade?(typeof equipmentComparison==="function"?equipmentComparison(upgrade,"\n"):""):(ITEMS[id]&&ITEMS[id].shopPreview)||"";
+    const maxTx=typeof wrapMax==="function"?wrapMax(8,176,16):152;
+    const comparison=preview?balanced(preview,maxTx,11):[];
+    const detailLine=blocked?shopBlockNotice(blocked):(ITEMS[id]&&ITEMS[id].kind!=="charm"?"가진 수 "+(st.bag[id]||0):"");
+    const dy=TOP+L.listH+4, avail=H-4-dy, padTop=6, padBot=8;
+    // 아래 안내 「A 산다 · B 나간다」는 페이지 아래 칸(방향 선택 · A 구매 · B 닫기)과 겹치므로 상자 안에서는 뺀다.
+    const maxDesc=Math.max(1,Math.floor((avail-padTop-padBot-comparison.length*LP-(detailLine?LP:0))/LP));
+    let dlines=balanced(desc,maxTx,11);
+    if(dlines.length>maxDesc) dlines=dlines.slice(0,maxDesc);
+    const lastY=dy+padTop+(dlines.length+comparison.length+(detailLine?1:0)-1)*LP;
+    const descH=Math.max(24,(lastY+LP+padBot)-dy);
+    win(8,dy,176,descH);
+    dlines.forEach(function(line,i){ text(line,16,dy+padTop+i*LP,C.tx,11); });
+    let detailY=dy+padTop+dlines.length*LP;
+    comparison.forEach(function(line){ text(line,16,detailY,upgrade&&!upgrade.better?C.dim:C.gold,11); detailY+=LP; });
+    if(detailLine) text(detailLine,16,detailY,blocked==="equipped"?C.gold2:blocked?C.hpLo:C.dim,11);
+  }
+
+  /* ---------- 선택창: 남은 안내를 11호로, 상자를 다시 짠다 ---------- */
+  const STAY=["innAsk","mistInnAsk","nameInnAsk"];
+  const SAVE=["saveAsk","scribeAsk","keeperAsk"];
+  const REST=["reedAsk","forkAsk","dawnAsk"];
+  const ALL_SAVE=STAY.concat(SAVE).concat(REST);
+  function askTitle(m){
+    if(!m) return "";
+    if(m.kind==="innAsk") return "푸른이불";
+    if(m.kind==="mistInnAsk") return "이슬잠";
+    if(m.kind==="nameInnAsk") return "위패집";
+    if(m.kind==="saveAsk") return "종각지기";
+    if(m.kind==="scribeAsk") return "기록지기";
+    if(m.kind==="keeperAsk") return "곁지기";
+    if(m.kind==="reedAsk") return "갈숲나루";
+    if(m.kind==="forkAsk") return "방물장수";
+    if(m.kind==="dawnAsk") return "무쇠";
+    if(m.kind==="boatWell") return (typeof FERRY_MENU_TITLE==="string"?FERRY_MENU_TITLE:"메아리터행 나룻배");
+    if(m.kind==="ch5return") return "후일담 · 물결목";
+    if(m.kind==="ch5choice") return m.resumed?"큰 종 · 이어하기":"큰 종";
+    return "";
+  }
+  function askNotes(m,boxW){
+    const out=[], maxW=boxW-20;
+    if(STAY.indexOf(m.kind)>=0||REST.indexOf(m.kind)>=0){
+      const s="골드 "+st.gold+" / 8";
+      out.push({s:s,col:st.gold<8?(COL.hpLo||"#d05050"):(COL.num||"#f0dca8")});
+    }
+    let raw="";
+    if(m.kind==="boatWell"&&typeof ferryChoiceDetail==="function") raw=ferryChoiceDetail(m)||"";
+    else if(m.kind==="ch5return"&&typeof CH5_RETURN_DETAIL!=="undefined") raw=CH5_RETURN_DETAIL[m.idx]||"";
+    else if(m.checkpointHint) raw=m.checkpointHint;
+    if(raw) balanced(raw,maxW,11).forEach(function(s){ out.push({s:s,col:COL.gold2||"#c9a24a"}); });
+    return out;
+  }
+  function askHint(m){
+    if(m.kind==="ch5return") return (typeof CH5_STAY_HINT==="string"?"터치/방향 · A 확정 · "+CH5_STAY_HINT:"터치/방향 · A 확정");
+    if(m.kind==="boatWell") return "터치/방향 · A 결정 · B 뒤로";
+    if(m.kind==="ch5choice"){
+      const back=st.flags&&st.flags.ch5epilogue&&typeof CH5_BELL_STAY_HINT==="string"?CH5_BELL_STAY_HINT:"";
+      return back?"A 확정 · "+back:"터치/방향 · A 확정";
+    }
+    return "A 선택  ·  B 나간다";
+  }
+  function fitSum(pre,o,maxW){
+    const c=[pre+"  "+o.ch+" · "+o.place+" · 수준 "+o.lv,pre+" "+o.ch+" · "+o.place+" · 수준 "+o.lv,pre+"  "+o.ch+" · "+o.place,pre+"  "+o.ch+" · 수준 "+o.lv];
+    const hit=c.find(function(s){ return meas(s,11)<=maxW; });
+    return hit?[hit]:balanced(c[0],maxW,11);
+  }
+  function bannerLines(m){
+    if(!m||ALL_SAVE.indexOf(m.kind)<0) return [];
+    const S=window.__SBJ_SUM||{};
+    const now=typeof S.current==="function"?S.current():(typeof currentSummary==="function"?currentSummary():null);
+    const old=st.hasSave&&(typeof S.saved==="function"?S.saved():(typeof savedSummary==="function"?savedSummary():null));
+    const maxW=152, lines=[];
+    lines.push({s:st.hasSave?"기록 한 칸 · 맡기면 덮인다":"첫 기록",col:COL.gold||"#e8c86a"});
+    if(now) fitSum("지금",now,maxW).forEach(function(s){ lines.push({s:s,col:COL.tx||"#f4efe0"}); });
+    if(old) fitSum("전에",old,maxW).forEach(function(s){ lines.push({s:s,col:COL.dim||"#b8c0d4"}); });
+    // 제목이 길면 균형 줄바꿈
+    const head=balanced(lines[0].s,maxW,11).map(function(s,i){ return {s:s,col:lines[0].col}; });
+    return head.concat(lines.slice(1));
+  }
+  function planAsk(m){
+    const title=askTitle(m), opts=(m&&m.opts)||[], step=20;
+    let boxW=title.length>=7||opts.some(function(o){ return meas(o,11)>100; })?160:148;
+    let notes=askNotes(m,boxW), hint=askHint(m), banner=bannerLines(m);
+    const hintW=hint?meas(hint,11):0;
+    if(hintW>boxW-20) boxW=Math.max(boxW,Math.min(176,Math.ceil(hintW+24)));
+    notes=askNotes(m,boxW);
+    const titleH=title?20:8, optsH=Math.max(1,opts.length)*step;
+    const notesH=notes.length*LP, hintH=hint?balanced(hint,boxW-20,11).length*LP:0;
+    const h=8+titleH+optsH+(notes.length||hint?4:0)+notesH+hintH+8;
+    const bH=banner.length?6+banner.length*LP+6:0;
+    const bY=banner.length?Math.min(H-12,276)-bH:H;
+    const maxBottom=banner.length?bY-GAP-1:276;
+    let y=Math.floor((H-h)/2);
+    if(y+h>maxBottom) y=maxBottom-h;
+    if(y<38) y=38;
+    return {x:(W-boxW)/2,y:y,w:boxW,h:h,step:step,firstRow:y+(title?30:14),title:title,titleH:titleH,notes:notes,hint:hint,banner:banner,bY:bY,bH:bH,bX:14,bW:164};
+  }
+  function drawAskV102(){
+    const m=st.menu; if(!m) return;
+    const L=planAsk(m), C=COL;
+    win(L.x,L.y,L.w,L.h);
+    if(L.title) text(L.title,L.x+10,L.y+7,C.gold2||C.gold,11,"left","title");
+    m.opts.forEach(function(o,i){
+      const y=L.firstRow+i*L.step;
+      const stay=STAY.indexOf(m.kind)>=0||REST.indexOf(m.kind)>=0;
+      const blocked=stay&&i===0&&st.gold<8;
+      if(i===m.idx){
+        bar(L.x+8,y-2,L.w-16,16);
+        cur(L.x+4,y);
+      }
+      const color=i===m.idx?(blocked?C.hpLo:C.gold):(blocked?C.dim:C.tx);
+      text(o,L.x+22,y,color,11,"left",i===m.idx?"name":undefined);
+    });
+    let ny=L.firstRow+m.opts.length*L.step+2;
+    L.notes.forEach(function(n){ text(n.s,L.x+10,ny,n.col,11); ny+=LP; });
+    if(L.hint){
+      const hlines=balanced(L.hint,L.w-20,11);
+      hlines.forEach(function(s){ text(s,L.x+10,ny,C.dim,11); ny+=LP; });
+    }
+    if(L.banner.length){
+      rr(L.bX,L.bY,L.bW,L.bH,"rgba(12,16,32,0.84)");
+      rr(L.bX,L.bY,2,L.bH,"#e8c86a");
+      L.banner.forEach(function(n,i){ text(n.s,22,L.bY+5+i*LP,n.col,11); });
+    }
+  }
+
+  const _ds=typeof drawShop==="function"?drawShop:null;
+  if(_ds) drawShop=function(){ if(!on()) return _ds.apply(this,arguments); return drawShopV102(); };
+  const _di=typeof drawInnAsk==="function"?drawInnAsk:null;
+  if(_di) drawInnAsk=function(){
+    if(!on()||(st.ngAsk&&st.ngAsk.inGame)) return _di.apply(this,arguments);
+    try{ if(typeof ensureSaveOpt==="function") ensureSaveOpt(st.menu); }catch(e){}
+    return drawAskV102();
+  };
+  const _sp=typeof selectShopPoint==="function"?selectShopPoint:null;
+  if(_sp) selectShopPoint=function(sh,point){
+    if(!on()||!sh||!sh.list||!sh.list.length) return _sp.apply(this,arguments);
+    const L=shopLayout(sh), left=14, top=L.listY-2, width=164, step=L.rh, height=step-2;
+    const offset=point.y-top;
+    if(point.x<left||point.x>=left+width||offset<0||offset>=L.n*step||offset%step>=height) return false;
+    const idx=Math.floor(offset/step);
+    if(idx!==sh.idx){ sh.idx=idx; try{ audio.sfx.menu(); }catch(e){} try{ if(typeof sr==="function") sr(); }catch(e){} }
+    else just.a=1;
+    return true;
+  };
+  const _wc=typeof wideChoiceLayout==="function"?wideChoiceLayout:null;
+  if(_wc) wideChoiceLayout=function(m){
+    if(!on()||!m) return _wc.apply(this,arguments);
+    const L=planAsk(m);
+    return {x:L.x,y:L.y,width:L.w,height:L.h,step:L.step,firstRow:L.firstRow};
+  };
+
+  window.__SBJ_V102={
+    on:on, shopLayout:shopLayout, shopHead:shopHead, planAsk:planAsk, askTitle:askTitle,
+    GAP:GAP, LP:LP, HEAD_GAP:HEAD_GAP
+  };
+})();
+/* ===== v102 END ===== */
 
 })();
 })();
