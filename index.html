@@ -26718,6 +26718,342 @@ const g=fieldGoalText();lastGoal=g;if(g)goalShown=g;
   }
 })();
 /* ===== v82 LABEL END ===== */
+/* ===== v91 START: 건물 이름표를 지붕 위에 두고 문·주인공을 가리지 않는다 (tools/v91/v91_section.js → inject_v91.py) ===== */
+(function(){
+  /* v90_field 검토: 「풀무간」 이름표가 집 문과 벽 한가운데, 주인공 머리 바로 위에 그려져 입구를 가렸다.
+     문·상점·길 이름표는 지붕(또는 건물 맨 위)보다 조금 위에 놓고, 문·주민·주인공 상자와 겹치지 않게 살짝 민다.
+     지붕이 화면 밖이면 머리줄 아래 화면 안으로 붙이되 주인공은 가리지 않는다.
+     위패·잠김골의 v74(window.__SBJ_LABELS) 배치는 그대로 둔다. rhyWin·이야기 수치는 그대로다.
+     풀무간 가까이에서는 지붕에서 작은 불씨가 오른다. window.__SBJ_V91_OFF=true 로 끈다. */
+  const PH=17, GAP=3, HUD=43, FS=11, PAD=12, BUILD=/[RHNDb]/;
+  let last=[], inDoors=false, embers=[], forgeRoof=null;
+  const overImgs={}, roofCache={};
+
+  function hits(a,b){
+    if(!a||!b) return false;
+    const aw=a.w!=null?a.w:(a.x1-a.x), ah=a.h!=null?a.h:(a.y1-a.y);
+    const bw=b.w!=null?b.w:(b.x1-b.x), bh=b.h!=null?b.h:(b.y1-b.y);
+    return a.x<b.x+bw-0.01 && a.x+aw>b.x+0.01 && a.y<b.y+bh-0.01 && a.y+ah>b.y+0.01;
+  }
+  function padRect(r,p){ return r?{x:r.x-p,y:r.y-p,w:r.w+p*2,h:r.h+p*2}:r; }
+
+  function walkSize(){ const w=window.__SPR32_META&&window.__SPR32_META.walkSize; return [(w&&w[0])||40,(w&&w[1])||56]; }
+  function spriteBox(hx,hy){
+    const m=typeof map==="function"?map():null;
+    const isInt=m&&m.typ==="interior", S=isInt?3:2, sc=S/2, ws=walkSize();
+    const dw=Math.round(ws[0]*sc), dh=Math.round(ws[1]*sc), tile=32*sc;
+    const left=hx*S+tile/2-dw/2, top=hy*S+tile-dh+2*sc, c=camera();
+    return {x:(left-c.camX*S)/2, y:(top-c.camY*S)/2, w:dw/2, h:dh/2};
+  }
+  function playerRect(){
+    try{
+      const b=window.__SBJ_V76&&window.__SBJ_V76.box&&window.__SBJ_V76.box();
+      if(b) return {x:b.x0/2,y:b.y0/2,w:b.w/2,h:b.h/2};
+    }catch(e){}
+    try{ const p=heroDrawPos(); return spriteBox(p.hx,p.hy); }catch(e){ return null; }
+  }
+  function actorRects(){
+    const out=[];
+    const p=playerRect(); if(p) out.push(p);
+    try{
+      (typeof npcsHere==="function"?npcsHere():[]).forEach(function(n){
+        if(n&&n.x!=null) out.push(spriteBox(n.x*TS, n.y*TS));
+      });
+    }catch(e){}
+    try{
+      const lead=typeof leader==="function"?leader():null;
+      const follows=(st.party||[]).filter(function(mem){ return mem&&lead&&mem.id!==lead.id; });
+      follows.forEach(function(mem,i){
+        const fp=typeof followerDrawPos==="function"?followerDrawPos(i):null;
+        if(fp&&!fp.hide) out.push(spriteBox(fp.hx,fp.hy));
+      });
+    }catch(e){}
+    return out;
+  }
+  function measureWidth(label,symbol){
+    const symbolWidth=symbol?15:0;
+    let tw=11;
+    try{ tw=window.__RPG.measurePx(label,FS); }catch(e){ tw=String(label||"").length*11; }
+    return Math.min(W-8, Math.ceil(tw)+PAD+symbolWidth+2);
+  }
+  function tileAt(m,x,y){
+    if(!m||y<0||x<0||y>=m.h||x>=m.w) return "";
+    const row=m.tiles[y]; return row?row[x]||"":"";
+  }
+  function isBuild(m,x,y){ return BUILD.test(tileAt(m,x,y)); }
+
+  function sameTargetWarps(target){
+    const m=map();
+    return (m.warps||[]).filter(function(w){ return w&&w.to===target; });
+  }
+  function tileRoof(warps){
+    const m=map();
+    const doorY=Math.min.apply(null,warps.map(function(w){ return w.y; }));
+    const seen={}, q=[];
+    warps.forEach(function(w){ q.push([w.x,w.y]); });
+    let minX=warps[0].x, maxX=warps[0].x, top=doorY, roof=false, n=0;
+    while(q.length&&n<40){
+      const p=q.pop(), x=p[0], y=p[1], k=x+","+y;
+      if(seen[k]||!isBuild(m,x,y)) continue;
+      if(y<doorY-8||x<warps[0].x-4||x>warps[0].x+4+2) continue;
+      seen[k]=1; n++;
+      minX=Math.min(minX,x); maxX=Math.max(maxX,x); top=Math.min(top,y);
+      if(/R/.test(tileAt(m,x,y))) roof=true;
+      q.push([x-1,y],[x+1,y],[x,y-1]);
+    }
+    if(n>1||roof) roof=roof||n>1;
+    return {top:top,left:minX,right:maxX,doorY:doorY,hasRoof:roof||n>1,n:n};
+  }
+
+  function getOver(id){
+    if(overImgs[id]) return overImgs[id];
+    const rec=(window.__MAPHD||{})[id];
+    if(!rec||!rec.over) return null;
+    const im=new Image();
+    im.src=rec.over;
+    overImgs[id]=im;
+    return im;
+  }
+  function overlayRoofY(mapId,left,right,tileTop,doorY){
+    const rec=(window.__MAPHD||{})[mapId];
+    if(!rec||!rec.over) return null;
+    const key=mapId+"|"+left+","+right+","+tileTop+","+doorY;
+    if(Object.prototype.hasOwnProperty.call(roofCache,key)) return roofCache[key];
+    const im=getOver(mapId);
+    if(!im||!im.complete||!im.naturalWidth) return null;
+    const ts=rec.ts||32, padX=rec.padX||0, padY=rec.padY||0;
+    const yLo=Math.max(0,Math.floor((Math.max(0,tileTop-2)+padY)*ts));
+    const yHi=Math.min(im.naturalHeight,Math.ceil((doorY+1+padY)*ts));
+    const x0=Math.max(0,Math.floor((left+padX)*ts));
+    const x1=Math.min(im.naturalWidth,Math.ceil((right+1+padX)*ts));
+    if(x1<=x0||yHi<=yLo){ roofCache[key]=null; return null; }
+    try{
+      const c=document.createElement("canvas");
+      c.width=im.naturalWidth; c.height=im.naturalHeight;
+      const g=c.getContext("2d");
+      g.drawImage(im,0,0);
+      const w=x1-x0, h=yHi-yLo, data=g.getImageData(x0,yLo,w,h).data;
+      for(let y=0;y<h;y++){
+        for(let x=0;x<w;x++){
+          if(data[(y*w+x)*4+3]>40){
+            const worldY=((yLo+y)/ts-padY)*TS;
+            roofCache[key]=worldY;
+            return worldY;
+          }
+        }
+      }
+    }catch(e){ roofCache[key]=null; return null; }
+    roofCache[key]=null;
+    return null;
+  }
+
+  function roofWorldY(warps){
+    const tile=tileRoof(warps);
+    let worldY=null;
+    if(tile.hasRoof) worldY=tile.top*TS;
+    const over=overlayRoofY(st.mapId,tile.left,tile.right,tile.top,tile.doorY);
+    if(over!=null) worldY=worldY==null?over:Math.min(worldY,over);
+    return Object.assign({worldY:worldY},tile);
+  }
+
+  function doorRects(warps,scale,cam){
+    return warps.map(function(w){
+      return {x:(w.x*TS-cam.camX)*scale, y:(w.y*TS-cam.camY)*scale, w:TS*scale, h:TS*scale};
+    });
+  }
+
+  function findEntrance(label,px,py){
+    const groups=[];
+    try{ groups.push(nearbyDoors(SAVE_ENTRANCES,5)); }catch(e){}
+    try{ groups.push(nearbyDoors(SHOP_ENTRANCES,4)); }catch(e){}
+    try{ groups.push(nearbyDoors(PATH_ENTRANCES,4)); }catch(e){}
+    const doors=[].concat.apply([],groups);
+    const cam=camera(), scale=map().typ==="interior"?1.5:1;
+    let best=null, bestD=1e9;
+    doors.forEach(function(door){
+      if(door.label!==label) return;
+      const lift=door.returnLabel&&st.mapId==="gallery"?0.85:0;
+      const ox=door.labelOffset[0], oy=door.labelOffset[1];
+      const ex=((door.warp.x+ox)*TS-cam.camX)*scale;
+      const ey=Math.round(((door.warp.y+oy-lift)*TS-cam.camY)*scale);
+      const d=Math.abs(ex-px)+Math.abs(ey-py);
+      if(d<bestD){ bestD=d; best=door; }
+    });
+    if(best&&bestD<48) return {kind:"building",door:best};
+    try{
+      const counter=currentSaveCounter()||shopCounter();
+      if(counter){
+        const ex=((counter.x+0.42)*TS-cam.camX)*scale;
+        const ey=Math.round(((counter.y-1.15)*TS-cam.camY)*scale);
+        if(Math.abs(ex-px)+Math.abs(ey-py)<24) return {kind:"counter",counter:counter};
+      }
+    }catch(e){}
+    return null;
+  }
+
+  function place(width,cx,preferY,obstacles,lim){
+    const yMax=lim-PH;
+    if(yMax<HUD) return null;
+    function rect(x,y){
+      const bx=Math.max(4,Math.min(W-width-4,Math.round(x-width/2)));
+      return {x:bx,y:y,w:width,h:PH};
+    }
+    function ok(r){
+      if(r.y<HUD||r.y+PH>lim+0.01) return false;
+      if(r.x<2||r.x+r.w>W-2) return false;
+      for(let i=0;i<obstacles.length;i++) if(hits(r,obstacles[i])) return false;
+      return true;
+    }
+    let y=Math.max(HUD,Math.min(yMax,preferY|0));
+    if(ok(rect(cx,y))) return rect(cx,y);
+    for(let dy=2;dy<=48;dy+=2){
+      if(y-dy>=HUD&&ok(rect(cx,y-dy))) return rect(cx,y-dy);
+      if(y+dy<=yMax&&ok(rect(cx,y+dy))) return rect(cx,y+dy);
+    }
+    for(let dx=4;dx<=80;dx+=4){
+      if(ok(rect(cx-dx,y))) return rect(cx-dx,y);
+      if(ok(rect(cx+dx,y))) return rect(cx+dx,y);
+    }
+    for(let dy=0;dy<=40;dy+=4){
+      for(let k=0;k<2;k++){
+        const sy=k?y+dy:y-dy;
+        if(sy<HUD||sy>yMax) continue;
+        for(let dx=0;dx<=80;dx+=4){
+          if(ok(rect(cx-dx,sy))) return rect(cx-dx,sy);
+          if(dx&&ok(rect(cx+dx,sy))) return rect(cx+dx,sy);
+        }
+      }
+    }
+    const fallback=rect(cx,y);
+    return fallback;
+  }
+
+  function relocate(label,px,py,symbol){
+    const cam=camera(), scale=map().typ==="interior"?1.5:1;
+    const lim=Math.min(typeof fieldHintTop==="number"?fieldHintTop:H,H-2);
+    const width=measureWidth(label,symbol);
+    const found=findEntrance(label,px,py);
+    let kind="other", doors=[], roofY=null, preferY=py;
+    if(found&&found.kind==="building"){
+      kind="building";
+      const warps=sameTargetWarps(found.door.warp.to);
+      const use=warps.length?warps:[found.door.warp];
+      doors=doorRects(use,scale,cam);
+      const roof=roofWorldY(use);
+      if(roof.worldY!=null){
+        roofY=(roof.worldY-cam.camY)*scale;
+        preferY=Math.round(roofY-GAP-PH);
+      }
+      if(st.mapId==="town"&&found.door.warp.to==="wshop"){
+        const mid=(use[0].x+use[use.length-1].x+1)/2;
+        forgeRoof={x:(mid*TS-cam.camX)*scale, y:roofY!=null?roofY:(use[0].y*TS-cam.camY)*scale};
+      }
+    }else if(found&&found.kind==="counter"){
+      kind="counter";
+    }
+    const obstacles=actorRects().concat(doors).map(function(r){ return padRect(r,1); });
+    const placed=place(width,px,preferY,obstacles,lim);
+    if(!placed) return null;
+    return {px:placed.x+placed.w/2, py:placed.y, kind:kind, doors:doors, roofY:roofY, rect:placed};
+  }
+
+  function estimateForgeRoof(){
+    if(forgeRoof) return forgeRoof;
+    if(st.mapId!=="town") return null;
+    const cam=camera();
+    const warps=sameTargetWarps("wshop");
+    if(!warps.length) return null;
+    const roof=roofWorldY(warps);
+    const mid=(warps[0].x+warps[warps.length-1].x+1)/2;
+    const y=roof.worldY!=null?roof.worldY:warps[0].y*TS;
+    return {x:(mid*TS-cam.camX)*1, y:(y-cam.camY)*1};
+  }
+  function nearForge(){
+    return !!(st&&st.mapId==="town"&&st.mode==="play"&&!st.battle&&!st.dialog&&
+      Math.abs(st.x-11.5)+Math.abs(st.y-12)<=6);
+  }
+  function emberFrac(n){
+    const x=Math.sin(((st.tick||0)+n*19.17)*12.9898)*43758.5453;
+    return x-Math.floor(x);
+  }
+  function tickEmbers(){
+    /* 이야기 균형(qa_bal)이 Math.random을 쓰므로, 그릴 때 난수를 쓰지 않는다. */
+    if(window.__SBJ_V91_OFF||!nearForge()){
+      embers=embers.filter(function(e){ e.t++; e.x+=e.vx; e.y+=e.vy; e.vy-=0.008; return e.t<e.life; });
+      return;
+    }
+    const origin=estimateForgeRoof();
+    const tick=st.tick||0;
+    if(origin&&embers.length<7&&tick%9===0){
+      const a=emberFrac(1), b=emberFrac(2), c=emberFrac(3), d=emberFrac(4), e=emberFrac(5);
+      embers.push({
+        x:origin.x+(a-0.5)*8,
+        y:origin.y+1,
+        vx:(b-0.5)*0.28,
+        vy:-0.38-c*0.28,
+        t:0,
+        life:36+d*28,
+        warm:e
+      });
+    }
+    embers=embers.filter(function(e){ e.t++; e.x+=e.vx; e.y+=e.vy; e.vy-=0.008; return e.t<e.life; });
+  }
+  function drawEmbers(){
+    if(!embers.length||typeof rr!=="function") return;
+    embers.forEach(function(e){
+      const a=1-e.t/e.life, r=1+(a>0.55?1:0);
+      const col=e.warm<0.3
+        ?"rgba(255,220,120,"+(0.25+a*0.5).toFixed(2)+")"
+        :"rgba(255,140,60,"+(0.2+a*0.45).toFixed(2)+")";
+      rr(e.x-r/2,e.y-r/2,r,r,col);
+    });
+  }
+
+  if(typeof drawPlaceLabel==="function"){
+    const _dpl=drawPlaceLabel;
+    drawPlaceLabel=function(label,px,py,color,symbol){
+      if(window.__SBJ_V91_OFF||!inDoors) return _dpl.apply(this,arguments);
+      try{
+        const moved=relocate(label,px,py,symbol);
+        if(!moved) return;
+        const before=(window.__SBJ_V82_LABEL&&window.__SBJ_V82_LABEL.labels())||[];
+        const r=_dpl.call(this,label,moved.px,moved.py,color,symbol);
+        const after=(window.__SBJ_V82_LABEL&&window.__SBJ_V82_LABEL.labels())||[];
+        if(after.length>before.length){
+          const rec=after[after.length-1];
+          last.push(Object.assign({},rec,{kind:moved.kind,doors:moved.doors,roofY:moved.roofY}));
+        }
+        return r;
+      }catch(e){ return _dpl.apply(this,arguments); }
+    };
+  }
+  if(typeof drawDoorLabels==="function"){
+    const _ddl=drawDoorLabels;
+    drawDoorLabels=function(){
+      last=[]; inDoors=true; forgeRoof=null;
+      let r;
+      try{ r=_ddl.apply(this,arguments); }
+      finally{ inDoors=false; }
+      try{ tickEmbers(); drawEmbers(); }catch(e){}
+      return r;
+    };
+  }
+  try{ Object.keys(window.__MAPHD||{}).forEach(getOver); }catch(e){}
+
+  window.__SBJ_V91={
+    labels:function(){ return last.slice(); },
+    playerRect:playerRect,
+    embers:function(){ return embers.length; },
+    spark:function(){
+      const origin=estimateForgeRoof()||{x:96,y:80};
+      embers.push({x:origin.x,y:origin.y+1,vx:0,vy:-0.4,t:0,life:40,warm:0.2});
+      return embers.length;
+    },
+    resetEmbers:function(){ embers=[]; },
+    hits:hits
+  };
+})();
+/* ===== v91 END ===== */
 window.__RPG.x8lines=function(){
 const out=[];TRACES.forEach(function(t){out.push.apply(out,t.lines);});
 Object.keys(NPC_LINES).forEach(function(k){Object.keys(NPC_LINES[k]).forEach(function(s){out.push.apply(out,NPC_LINES[k][s]);});});
@@ -28397,7 +28733,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
 (function(){
   const NAV=window.__SBJ_NAV, RQ=window.__SBJ_REQ;
   if(!NAV||!window.__RPG) return;
-  const BUILD="v90", SW_NAME="saebyeokjong-pwa-v90";
+  const BUILD="v91", SW_NAME="saebyeokjong-pwa-v91";
 
   /* ---------- 길잡이: 목표 글(goalText)에서 말투와 갈 곳을 고른다 ----------
      goalText가 진행 깃발을 읽어 만든 글을 기준으로 삼으므로, 목표 글이 바뀌어도 오래된 안내가 남지 않는다.
