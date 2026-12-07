@@ -27689,11 +27689,15 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
       if(m.kind==="x8charm") return drawCharm(m);
       if(m.kind==="x8bond") return drawBonds(m);
       if(m.kind==="status"){
+        if(window.__SBJ_V108&&window.__SBJ_V108.on&&window.__SBJ_V108.on()){
+          if(!m.showEq&&window.__SBJ_V108.draw) return window.__SBJ_V108.draw(m);
+          if(m.showEq&&window.__SBJ_V108.drawEquip) return window.__SBJ_V108.drawEquip(m);
+        }
         if(!m.showEq&&window.__SBJ_V107&&window.__SBJ_V107.on&&window.__SBJ_V107.on()&&window.__SBJ_V107.draw) return window.__SBJ_V107.draw(m);
         return m.showEq?drawEquip(m):drawStatus(m);
       }
     },
-    ui:{LP:LP,T:T,fit:fit,wrap:wrap,M:M,winH:winH,lineBottom:lineBottom,gold:gold,gold2:gold2,tx:tx,dim:dim,num:num,lo:lo,gauge:gauge,heart:heart,lantern:lantern,portrait:portrait,pager:pager,C:C,tick:tick,spc:spc,BOTTOM:BOTTOM,GAP:GAP,B:B}
+    ui:{LP:LP,T:T,fit:fit,wrap:wrap,M:M,winH:winH,lineBottom:lineBottom,gold:gold,gold2:gold2,tx:tx,dim:dim,num:num,lo:lo,gauge:gauge,heart:heart,lantern:lantern,portrait:portrait,pager:pager,C:C,tick:tick,spc:spc,BOTTOM:BOTTOM,GAP:GAP,B:B,charmOf:charmOf,charmList:charmList,equippedCharmEffect:equippedCharmEffect,drawCharmIcon:drawCharmIcon,equipStats:equipStats}
   };
 })();
 /* ===== v104 V8 END ===== */
@@ -29368,7 +29372,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
 (function(){
   const NAV=window.__SBJ_NAV, RQ=window.__SBJ_REQ;
   if(!NAV||!window.__RPG) return;
-  const BUILD="v107", SW_NAME="saebyeokjong-pwa-v107";
+  const BUILD="v108", SW_NAME="saebyeokjong-pwa-v108";
 
   /* ---------- 길잡이: 목표 글(goalText)에서 말투와 갈 곳을 고른다 ----------
      goalText가 진행 깃발을 읽어 만든 글을 기준으로 삼으므로, 목표 글이 바뀌어도 오래된 안내가 남지 않는다.
@@ -41833,11 +41837,224 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     on:on,
     err:function(){ return lastErr; },
     draw:function(m){ try{ return drawStatus(m); }catch(e){ lastErr=String(e&&e.stack||e); } },
-    marks:function(){ return marks; },
-    shine:function(){ return shine; }
+    marks:function(){ if(window.__SBJ_V108&&window.__SBJ_V108.on&&window.__SBJ_V108.on()&&window.__SBJ_V108.marks) return window.__SBJ_V108.marks(); return marks; },
+    shine:function(){ if(window.__SBJ_V108&&window.__SBJ_V108.on&&window.__SBJ_V108.on()&&window.__SBJ_V108.shine) return window.__SBJ_V108.shine(); return shine; }
   };
 })();
 /* ===== v107 END ===== */
+/* ===== v108 START: 상태·장비 이름표·값 열을 가장 넓은 이름표+8픽셀로 맞춘다 (tools/v108/v108_section.js → inject_v108.py) ===== */
+(function(){
+  if(window.__SBJ_V108_OFF) return;
+  let lastErr="", marks=null, shine=null, stitchPos=null;
+  function on(){ return !window.__SBJ_V108_OFF; }
+  function worn(p){
+    const V=window.__SBJ_V8; if(!V||!p) return null;
+    const x=V.X&&V.X(), id=x&&x.eq&&x.eq[p.id];
+    return (id&&x.own[id]&&V.CHARMS[id])||null;
+  }
+  function colX(M,lx,labels,gap){
+    let w=0;
+    (labels||[]).forEach(function(s){ const n=M(s); if(n>w) w=n; });
+    return Math.round((lx|0)+w+(gap==null?8:gap));
+  }
+  function safeW(nameX){
+    // 창(12,168) 오른쪽 장식 11 + 여백 3, 검사 상자의 +2까지 넣으면 값 너비는 164-nameX
+    return Math.max(24,(12+168-11-3)-2-nameX);
+  }
+  function meas9(s){
+    try{
+      const c=document.createElement("canvas").getContext("2d");
+      c.font='9px Galmuri9, Galmuri11, monospace';
+      c.textBaseline="top"; c.textAlign="left";
+      return c.measureText(String(s||"")).width;
+    }catch(e){ return String(s||"").length*6; }
+  }
+  function tiny(s,x,y,col,al){
+    s=String(s||""); if(!s) return;
+    ctx.save(); ctx.setTransform(1,0,0,1,0,0);
+    ctx.imageSmoothingEnabled=false;
+    ctx.font='9px Galmuri9, Galmuri11, monospace';
+    ctx.textBaseline="top"; ctx.textAlign="left";
+    const w=ctx.measureText(s).width;
+    let dx=(x|0);
+    if(al==="right") dx=(x|0)-w;
+    ctx.scale(2,2);
+    ctx.fillStyle="rgba(10,6,12,0.80)";
+    ctx.fillText(s, dx+0.5, (y|0)+0.5);
+    ctx.fillStyle=col;
+    ctx.fillText(s, dx, y|0);
+    ctx.restore();
+    return {x:dx,y:y|0,w:w,h:9};
+  }
+  function sweep(x,y,w,c1){
+    if(w<6) return null;
+    const t=((typeof st!=="undefined"&&st&&st.tick)|0);
+    const span=w+14, u=(t*2)%span-7;
+    const a=0.25+0.50*(0.5+0.5*Math.sin(t*0.19));
+    ctx.save(); ctx.setTransform(1,0,0,1,0,0);
+    ctx.beginPath();
+    ctx.rect((x|0)*2,(y|0)*2,(w|0)*2,22);
+    ctx.clip();
+    const X=(x+u)*2, Y=(y+1)*2;
+    const g=ctx.createLinearGradient(X,Y,X+10,Y);
+    g.addColorStop(0,"rgba(255,255,255,0)");
+    g.addColorStop(0.45,"rgba(255,255,255,"+(0.85*a)+")");
+    g.addColorStop(0.55,c1||"#fff");
+    g.addColorStop(1,"rgba(255,255,255,0)");
+    ctx.fillStyle=g;
+    ctx.fillRect(X,Y,10,18);
+    ctx.restore();
+    return {x:x+u,y:y+1,w:5,h:9,a:a};
+  }
+  // 틱만: 이름표와 값 사이 틈에 작은 바느질 땀이 차례로 밝아진다(Math.random 없음)
+  function stitch(x0,x1,y,col){
+    const gap=x1-x0;
+    if(gap<6) return null;
+    const t=((typeof st!=="undefined"&&st&&st.tick)|0);
+    const n=3, pad=1, span=gap-pad*2, step=span/n;
+    ctx.save(); ctx.setTransform(1,0,0,1,0,0);
+    const lit=(Math.floor(t/7)%n);
+    for(let i=0;i<n;i++){
+      const a=0.20+0.65*(i===lit?1:0.28);
+      const bob=Math.sin((t*0.22)+i*1.3)*0.7;
+      const X=(x0+pad+i*step)*2, Y=(y+5+bob)*2;
+      ctx.globalAlpha=a;
+      ctx.fillStyle=col||"#e8c86a";
+      ctx.fillRect(X,Y,5,2);
+      ctx.fillRect(X+2,Y+2,5,2);
+    }
+    ctx.restore();
+    return {x:x0,y:y,w:gap,h:8};
+  }
+  function drawStatus(m){
+    if(!on()) return;
+    const U=window.__SBJ_V104_PAGES&&window.__SBJ_V104_PAGES.ui;
+    if(!U){ lastErr="no v104 ui"; return; }
+    marks=[]; shine=null; stitchPos=null;
+    const LP=U.LP, T=U.T, fit=U.fit, wrap=U.wrap, M=U.M, winH=U.winH, lineBottom=U.lineBottom;
+    const gold=U.gold, gold2=U.gold2, tx=U.tx, dim=U.dim, gauge=U.gauge, heart=U.heart, lantern=U.lantern;
+    const portrait=U.portrait, pager=U.pager, BOTTOM=U.BOTTOM;
+    const p=st.party[m.idx]||st.party[0];
+    const need=Math.max(0,p.next-p.xp);
+    const spells=(p.spells||[]).map(function(id){ return SPELLS[id].name; });
+    const wpn=EQUIPS[p.weapon], arm=EQUIPS[p.armor];
+    const charm=worn(p);
+    const nameX=colX(M,20,["무기","옷","노리개","마법"],8);
+    const nameW=safeW(nameX);
+    const spLines=spells.length?wrap(spells.join(", "),nameW).slice(0,2):["익힌 마법이 없다."];
+    const Y={name:34,lv:50,xp:66,nx:82,xpbar:99,hp:114,mp:130,s1:148,s2:163,eq1:181,eq2:196,eq3:211,sp:227};
+    const last=Y.sp+(spLines.length-1)*LP;
+    const bottom=Math.min(BOTTOM, Math.max(lineBottom(last)+8, lineBottom(last)+14));
+    win(12,24,168,winH(24,bottom));
+    T("상태",20,30,gold());
+    pager(m,30);
+    portrait(p,20,Y.name+0);
+    T(fit(p.name,112),58,Y.name,tx());
+    T("수준 "+p.lv,58,Y.lv,gold());
+    T("경험 "+p.xp,58,Y.xp,dim());
+    T("다음 수준까지 "+need,58,Y.xp+LP,dim());
+    gauge(20,Y.xpbar,152,5,p.xp/Math.max(1,p.next),"xp");
+    heart(20,Y.hp+2); T("체력",34,Y.hp,tx());
+    gauge(66,Y.hp+2,70,6,p.hp/Math.max(1,p.maxHp),"hp"); T(p.hp+"/"+p.maxHp,172,Y.hp,tx(),"right");
+    lantern(20,Y.mp+1); T("기력",34,Y.mp,tx());
+    gauge(66,Y.mp+2,70,6,p.mp/Math.max(1,p.maxMp),"mp"); T(p.mp+"/"+p.maxMp,172,Y.mp,tx(),"right");
+
+    const bonus={};
+    if(charm){
+      if(charm.atk) bonus["힘"]=charm.atk;
+      if(charm.def) bonus["방어"]=charm.def;
+      if(charm.spd) bonus["속도"]=charm.spd;
+      if(charm.mag) bonus["마력"]=charm.mag;
+    }
+    const tint=(charm&&charm.c1)||gold2();
+    function statCell(label,value,lx,rx,y){
+      T(label,lx,y,dim());
+      T(String(value),rx,y,tx(),"right");
+      const b=bonus[label];
+      if(b){
+        const s=(b>0?"+":"")+b;
+        const box=tiny(s, Math.round(lx+M(label)+4), y+2, tint, "left");
+        marks.push({stat:label,total:value,bonus:b,x:box.x,y:box.y,w:box.w,h:box.h});
+      }
+    }
+    statCell("힘",statAtk(p),20,84,Y.s1); statCell("방어",statDef(p),104,172,Y.s1);
+    statCell("속도",statSpd(p),20,84,Y.s2); statCell("마력",statMag(p),104,172,Y.s2);
+
+    T("무기",20,Y.eq1,dim()); T(fit(wpn?wpn.name:"맨손",nameW),nameX,Y.eq1,wpn?tx():dim());
+    T("옷",20,Y.eq2,dim()); T(fit(arm?arm.name:"맨몸",nameW),nameX,Y.eq2,arm?tx():dim());
+    const cn=charm?charm.name:"비어 있음";
+    T("노리개",20,Y.eq3,dim());
+    const shown=fit(cn,nameW);
+    T(shown,nameX,Y.eq3,charm?tx():dim());
+    stitchPos=stitch(20+M("노리개"),nameX,Y.eq3,tint);
+    if(charm) shine=sweep(nameX,Y.eq3,M(shown),tint);
+
+    T("마법",20,Y.sp,dim());
+    spLines.forEach(function(s,i){ T(s,nameX,Y.sp+i*LP,spells.length?tx():dim()); });
+  }
+  function drawEquip(m){
+    if(!on()) return;
+    const U=window.__SBJ_V104_PAGES&&window.__SBJ_V104_PAGES.ui;
+    if(!U){ lastErr="no v104 ui"; return; }
+    const LP=U.LP, T=U.T, fit=U.fit, wrap=U.wrap, M=U.M, winH=U.winH, lineBottom=U.lineBottom;
+    const gold=U.gold, gold2=U.gold2, tx=U.tx, dim=U.dim, num=U.num, portrait=U.portrait, pager=U.pager;
+    const p=st.party[m.idx]||st.party[0];
+    const V=window.__SBJ_V8, charm=worn(p);
+    const weapon=EQUIPS[p.weapon], armor=EQUIPS[p.armor];
+    const charmList=U.charmList, equippedCharmEffect=U.equippedCharmEffect, drawCharmIcon=U.drawCharmIcon, equipStats=U.equipStats;
+    const rows=[];
+    rows.push({label:"무기",name:weapon&&weapon.name,stat:weapon?"힘 +"+(weapon.atk||0):"",desc:weapon&&weapon.desc||"맨손이다."});
+    rows.push({label:"옷",name:armor&&armor.name,stat:armor?"방어 +"+(armor.def||0):"",desc:armor&&armor.desc||"맨몸이다."});
+    const desc=charm?(equippedCharmEffect?equippedCharmEffect(charm," · "):charm.desc):
+      ((charmList&&charmList().length)?"맬 수 있는 노리개가 있다.":"엉긴 상자에서 노리개를 찾을 수 있다.");
+    rows.push({label:"노리개",name:charm&&charm.name,stat:"",desc:desc,charm:charm});
+    const stats=(equipStats?equipStats(p):[]).map(function(s){ const a=s.split(" "); return {l:a[0],v:a.slice(1).join(" ")}; });
+    let y=96;
+    const blocks=[];
+    rows.forEach(function(r){
+      const dl=wrap(U.spc(r.desc),148).slice(0,2);
+      blocks.push({r:r,y:y,dl:dl});
+      y+=LP+dl.length*LP+4;
+    });
+    const last=blocks[blocks.length-1];
+    const bottom=lineBottom(last.y+LP+(last.dl.length-1)*LP)+8;
+    win(12,24,168,winH(24,bottom));
+    T("장비",20,30,gold());
+    pager(m,30);
+    portrait(p,20,46);
+    T(fit(p.name,172-58-M("수준 "+p.lv)-8),58,46,tx());
+    T("수준 "+p.lv,172,46,gold(),"right");
+    if(stats[0]) U.T?void 0:0;
+    function equipPair(label,value,lx,rx,y){ T(label,lx,y,dim()); T(String(value),rx,y,tx(),"right"); }
+    if(stats[0]) equipPair(stats[0].l,stats[0].v,58,108,62);
+    if(stats[1]) equipPair(stats[1].l,stats[1].v,120,172,62);
+    if(stats[2]) equipPair(stats[2].l,stats[2].v,58,108,78);
+    if(stats[3]) equipPair(stats[3].l,stats[3].v,120,172,78);
+    const nameX=colX(M,20,["무기","옷","노리개"],8);
+    const tint=(charm&&charm.c1)||gold2();
+    blocks.forEach(function(b){
+      const r=b.r;
+      T(r.label,20,b.y,gold2());
+      const maxW=r.charm?Math.min(94,157-2-nameX):r.stat?172-M(r.stat)-8-nameX:safeW(nameX);
+      T(fit(r.name||"비어 있음",maxW),nameX,b.y,r.name?tx():dim());
+      if(r.stat) T(r.stat,172,b.y,num(),"right");
+      if(r.charm&&drawCharmIcon) drawCharmIcon(r.charm.id,158,b.y-1,1);
+      if(r.label==="노리개") stitchPos=stitch(20+M("노리개"),nameX,b.y,tint);
+      b.dl.forEach(function(l,i){ T(l,20,b.y+LP+i*LP,dim()); });
+    });
+  }
+  window.__SBJ_V108={
+    on:on,
+    err:function(){ return lastErr; },
+    draw:function(m){ try{ return drawStatus(m); }catch(e){ lastErr=String(e&&e.stack||e); } },
+    drawEquip:function(m){ try{ return drawEquip(m); }catch(e){ lastErr=String(e&&e.stack||e); } },
+    marks:function(){ return marks; },
+    shine:function(){ return shine; },
+    stitch:function(){ return stitchPos; },
+    colX:colX, safeW:safeW
+  };
+})();
+/* ===== v108 END ===== */
 
 })();
 })();
