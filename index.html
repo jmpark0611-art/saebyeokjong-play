@@ -161,10 +161,10 @@ canvas#g{display:block;width:384px;height:576px;background:#0a0c18;image-renderi
 /* ===== BOOT START: 그림·글꼴 파일을 모두 받은 뒤 게임을 시작한다. tools/assets.py가 목록을 갱신한다. ===== */
 /* ===== ASSETS START ===== */
 const SBJ_ASSET_LIST=[
-["font_galmuri11","fonts/Galmuri11.woff2",20388,"97996aac59"],
-["font_galmuri11bold","fonts/Galmuri11Bold.woff2",18264,"125019b55b"],
-["font_galmuri14","fonts/Galmuri14.woff2",23824,"69693f99b0"],
-["font_galmuri9","fonts/Galmuri9.woff2",19408,"acf1c8a1c2"],
+["font_galmuri11","fonts/Galmuri11.woff2",20476,"9cdd3870e4"],
+["font_galmuri11bold","fonts/Galmuri11Bold.woff2",18252,"4653fd5e88"],
+["font_galmuri14","fonts/Galmuri14.woff2",23800,"0cd568f566"],
+["font_galmuri9","fonts/Galmuri9.woff2",19392,"9aa5af27d8"],
 ["ascent_ground","img/ascent_ground.webp",44078,"4521c840e5"],
 ["ascent_over","img/ascent_over.webp",4708,"faafb95316"],
 ["bellyard_ground","img/bellyard_ground.webp",191640,"d8fb0b0563"],
@@ -28844,7 +28844,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
 (function(){
   const NAV=window.__SBJ_NAV, RQ=window.__SBJ_REQ;
   if(!NAV||!window.__RPG) return;
-  const BUILD="v102", SW_NAME="saebyeokjong-pwa-v102";
+  const BUILD="v103", SW_NAME="saebyeokjong-pwa-v103";
 
   /* ---------- 길잡이: 목표 글(goalText)에서 말투와 갈 곳을 고른다 ----------
      goalText가 진행 깃발을 읽어 만든 글을 기준으로 삼으므로, 목표 글이 바뀌어도 오래된 안내가 남지 않는다.
@@ -40735,6 +40735,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     return "";
   }
   function askNotes(m,boxW){
+    if(window.__SBJ_V103&&typeof window.__SBJ_V103.askNotes==="function") return window.__SBJ_V103.askNotes(m,boxW);
     const out=[], maxW=boxW-20;
     if(STAY.indexOf(m.kind)>=0||REST.indexOf(m.kind)>=0){
       const s="골드 "+st.gold+" / 8";
@@ -40748,6 +40749,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     return out;
   }
   function askHint(m){
+    if(window.__SBJ_V103&&typeof window.__SBJ_V103.askHint==="function") return window.__SBJ_V103.askHint(m);
     if(m.kind==="ch5return") return (typeof CH5_STAY_HINT==="string"?"터치/방향 · A 확정 · "+CH5_STAY_HINT:"터치/방향 · A 확정");
     if(m.kind==="boatWell") return "터치/방향 · A 결정 · B 뒤로";
     if(m.kind==="ch5choice"){
@@ -40782,7 +40784,8 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     if(hintW>boxW-20) boxW=Math.max(boxW,Math.min(176,Math.ceil(hintW+24)));
     notes=askNotes(m,boxW);
     const titleH=title?20:8, optsH=Math.max(1,opts.length)*step;
-    const notesH=notes.length*LP, hintH=hint?balanced(hint,boxW-20,11).length*LP:0;
+    const nStep=(window.__SBJ_V103&&window.__SBJ_V103.noteStep)||LP;
+    const notesH=notes.length*nStep, hintH=hint?balanced(hint,boxW-20,11).length*LP:0;
     const h=8+titleH+optsH+(notes.length||hint?4:0)+notesH+hintH+8;
     const bH=banner.length?6+banner.length*LP+6:0;
     const bY=banner.length?Math.min(H-12,276)-bH:H;
@@ -40809,7 +40812,8 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
       text(o,L.x+22,y,color,11,"left",i===m.idx?"name":undefined);
     });
     let ny=L.firstRow+m.opts.length*L.step+2;
-    L.notes.forEach(function(n){ text(n.s,L.x+10,ny,n.col,11); ny+=LP; });
+    const nStep=(window.__SBJ_V103&&window.__SBJ_V103.noteStep)||LP;
+    L.notes.forEach(function(n){ text(n.s,L.x+10,ny,n.col,11); ny+=nStep; });
     if(L.hint){
       const hlines=balanced(L.hint,L.w-20,11);
       hlines.forEach(function(s){ text(s,L.x+10,ny,C.dim,11); ny+=LP; });
@@ -40819,6 +40823,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
       rr(L.bX,L.bY,2,L.bH,"#e8c86a");
       L.banner.forEach(function(n,i){ text(n.s,22,L.bY+5+i*LP,n.col,11); });
     }
+    if(window.__SBJ_V103&&typeof window.__SBJ_V103.afterAsk==="function") window.__SBJ_V103.afterAsk(m,L);
   }
 
   const _ds=typeof drawShop==="function"?drawShop:null;
@@ -40853,6 +40858,100 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   };
 })();
 /* ===== v102 END ===== */
+/* ===== v103 START: 선택창 골드 표기를 분명히 하고, 겹치는 안내를 뺀다 (tools/v103/v103_section.js → inject_v103.py) ===== */
+(function(){
+  if(window.__SBJ_V103_OFF) return;
+  const STAY=["innAsk","mistInnAsk","nameInnAsk"];
+  const REST=["reedAsk","forkAsk","dawnAsk"];
+  function on(){ return !window.__SBJ_V103_OFF; }
+  function cost(){ return (typeof INN_REST_COST==="number")?INN_REST_COST:8; }
+  function priced(m){ return m&&(STAY.indexOf(m.kind)>=0||REST.indexOf(m.kind)>=0); }
+  function meas(s,sz,role){
+    try{ return window.__RPG.measurePx(String(s||""),sz||11,role)||0; }catch(e){ return String(s||"").length*(sz||11); }
+  }
+  function wrap(s,w,sz){
+    if(window.__SBJ_V101&&window.__SBJ_V101.balanced) return window.__SBJ_V101.balanced(s,w,sz||11);
+    try{ return window.__RPG.wrapPx(s,w,sz||11); }catch(e){ return [String(s||"")]; }
+  }
+
+  /* 값이 적힌 선택 안내: 「골드 N / M」은 가진 돈인지 값인지 모호하다. */
+  function askNotes(m,boxW){
+    const out=[], maxW=(boxW||148)-20, c=cost(), g=(typeof st!=="undefined"&&st?st.gold:0)|0;
+    if(priced(m)){
+      const short=g<c, col=short?(COL.hpLo||"#d05050"):(COL.num||"#f0dca8");
+      const s="가진 골드 "+g+" · 값 "+c;
+      if(meas(s,11)<=maxW) out.push({s:s,col:col});
+      else { out.push({s:"가진 골드 "+g,col:col}); out.push({s:"값 "+c,col:col}); }
+      if(short) out.push({s:"골드가 모자라요",col:COL.hpLo||"#d05050"});
+    }
+    let raw="";
+    if(m.kind==="boatWell"&&typeof ferryChoiceDetail==="function") raw=ferryChoiceDetail(m)||"";
+    else if(m.kind==="ch5return"&&typeof CH5_RETURN_DETAIL!=="undefined") raw=CH5_RETURN_DETAIL[m.idx]||"";
+    else if(m.checkpointHint) raw=m.checkpointHint;
+    if(raw) wrap(raw,maxW,11).forEach(function(s){ out.push({s:s,col:COL.gold2||"#c9a24a"}); });
+    return out;
+  }
+  /* 페이지 아래 칸(방향 선택 · A 결정 · B 닫기)과 겹치므로 상자 안 조작 안내는 뺀다.
+     화면 읽기용 조작 안내는 아래 칸과 accessibleStatus에 남아 있다. */
+  function askHint(m){ return ""; }
+
+  /* 틱만으로 흔들리는 작은 여관 등잔. 값이 모자라면 불꽃이 차갑게 줄어든다. Math.random 없음. */
+  function drawInnLamp(L,t,short){
+    if(!L) return;
+    const hookX=L.x+L.w-11, hookY=L.y+2;
+    const sway=Math.sin((t||0)/14)*1.15;
+    const cx=hookX+sway, cy=hookY+9;
+    ctx.save();
+    ctx.setTransform(1,0,0,1,0,0);
+    const HX=hookX*2, HY=hookY*2, X=cx*2, Y=cy*2;
+    ctx.strokeStyle="rgba(180,150,80,0.9)";
+    ctx.lineWidth=1.5;
+    ctx.beginPath(); ctx.moveTo(HX,HY); ctx.lineTo(X,Y-7); ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(X-5,Y-6); ctx.lineTo(X+5,Y-6); ctx.lineTo(X+3.5,Y-3); ctx.lineTo(X-3.5,Y-3); ctx.closePath();
+    ctx.fillStyle="#8a6a2e"; ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(X-6,Y-3); ctx.lineTo(X+6,Y-3); ctx.lineTo(X+4.2,Y+6); ctx.lineTo(X-4.2,Y+6); ctx.closePath();
+    ctx.fillStyle="#3a2a14"; ctx.fill();
+    ctx.strokeStyle="#c9a24a"; ctx.lineWidth=1; ctx.stroke();
+    const flick=1+0.28*Math.sin((t||0)/5)+0.14*Math.sin((t||0)*0.7);
+    const fh=4.8*flick;
+    ctx.beginPath();
+    ctx.moveTo(X,Y+3-fh);
+    ctx.quadraticCurveTo(X+2.6,Y,X,Y+4);
+    ctx.quadraticCurveTo(X-2.6,Y,X,Y+3-fh);
+    ctx.fillStyle=short?"rgba(150,180,210,0.72)":"rgba(255,210,90,0.92)";
+    ctx.fill();
+    if(!short){
+      ctx.beginPath();
+      ctx.moveTo(X,Y+2-fh*0.55);
+      ctx.quadraticCurveTo(X+1.2,Y+1,X,Y+3.2);
+      ctx.quadraticCurveTo(X-1.2,Y+1,X,Y+2-fh*0.55);
+      ctx.fillStyle="rgba(255,248,220,0.85)";
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+  function afterAsk(m,L){
+    if(!on()||!priced(m)||!L) return;
+    drawInnLamp(L,typeof st!=="undefined"&&st?st.tick:0,(typeof st!=="undefined"&&st?st.gold:0)<cost());
+  }
+
+  if(typeof accessibleMenuStatus==="function"){
+    const _acc=accessibleMenuStatus;
+    accessibleMenuStatus=function(){
+      const s=_acc.apply(this,arguments);
+      if(!on()||!priced(st.menu)) return s;
+      if(s&&s.indexOf("가진 골드")>=0) return s;
+      const c=cost(), g=(st.gold|0);
+      const extra="가진 골드 "+g+" · 값 "+c+(g<c?", 골드가 모자라요":"");
+      return s+(s?", ":"")+extra;
+    };
+  }
+
+  window.__SBJ_V103={on:on,askNotes:askNotes,askHint:askHint,afterAsk:afterAsk,cost:cost,noteStep:16};
+})();
+/* ===== v103 END ===== */
 
 })();
 })();
