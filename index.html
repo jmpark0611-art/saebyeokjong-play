@@ -28782,7 +28782,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
 (function(){
   const NAV=window.__SBJ_NAV, RQ=window.__SBJ_REQ;
   if(!NAV||!window.__RPG) return;
-  const BUILD="v97", SW_NAME="saebyeokjong-pwa-v97";
+  const BUILD="v98", SW_NAME="saebyeokjong-pwa-v98";
 
   /* ---------- 길잡이: 목표 글(goalText)에서 말투와 갈 곳을 고른다 ----------
      goalText가 진행 깃발을 읽어 만든 글을 기준으로 삼으므로, 목표 글이 바뀌어도 오래된 안내가 남지 않는다.
@@ -39402,6 +39402,495 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   };
 })();
 /* ===== v97 END ===== */
+/* ===== v98 START: 지도 이름표 자리를 비우고 길잡이 나침반을 구석에 둔다 (tools/v98/v98_section.js → inject_v98.py) ===== */
+(function(){
+  if(window.__SBJ_V98_OFF) return;
+
+  const SIZE=8, LH=8, GAP=3, DIVIDER=170, FERRY="#a1cfef", LOCK="#d8bd96";
+  const LEFT=14, RIGHT=178;
+  let lastMap=null, lastCompass=null, lastFly=null, lastErr="";
+
+  function mx(s,size){
+    try{ return window.__RPG.measurePx(String(s||""), size||SIZE)||0; }catch(e){ return String(s||"").length*(size||SIZE); }
+  }
+  function trect(s,x,y,size,align){
+    const w=mx(s,size||SIZE), h=LH;
+    let L=x;
+    if(align==="center") L=x-w/2;
+    else if(align==="right") L=x-w;
+    return {s:String(s||""), x:L, y:y, w:w, h:h, size:size||SIZE, align:align||"left"};
+  }
+  function close(a,b,gap){
+    if(!a||!b) return false;
+    const ox=Math.min(a.x+a.w, b.x+b.w)-Math.max(a.x, b.x);
+    const oy=Math.min(a.y+a.h, b.y+b.h)-Math.max(a.y, b.y);
+    const g=(gap==null)?GAP:gap;
+    return ox>-g && oy>-g;
+  }
+  function fillDark(x,y,w,h,color){
+    ctx.save(); ctx.setTransform(1,0,0,1,0,0);
+    ctx.fillStyle=color||"#16101c";
+    ctx.fillRect((x|0)*2,(y|0)*2,(w|0)*2,(h|0)*2);
+    ctx.restore();
+  }
+  function seenOf(){ return (st.x8&&st.x8.seen)||{}; }
+  function spirePending(){
+    const seen=seenOf();
+    return !!seen.spire && !st.flags.ch5end;
+  }
+
+  // 길잡이 칩 구석의 작은 나침반. 옛 바늘(글 위를 가로지르던 빗금)을 지우고 글 상자 밖에 둔다.
+  function paintCompass(){
+    const R=window.__SBJ_V96&&window.__SBJ_V96.root&&window.__SBJ_V96.root();
+    if(!R||!R.chipX) return;
+    const t=st.tick||0;
+    const ang=Math.sin(t*0.055)*0.55;
+    // 칩을 다시 칠해 빗금을 지우고 글을 다시 쓴다
+    const x=R.chipX, y=R.chipY, w=R.chipW, h=R.chipH;
+    ctx.save(); ctx.setTransform(1,0,0,1,0,0);
+    ctx.fillStyle="rgba(12,8,16,.85)"; ctx.fillRect(x*2,y*2,w*2,h*2);
+    ctx.strokeStyle=COL.gold2; ctx.lineWidth=2;
+    ctx.strokeRect(x*2+1,y*2+1,w*2-2,h*2-2);
+    ctx.restore();
+    text("길잡이", x+w/2, y+3, COL.gold, 11, "center");
+    const chipText=trect("길잡이", x+w/2, y+3, 11, "center");
+    chipText.h=15;
+    // 칩 오른쪽 위 구석, 글 상자 밖
+    const cx=x+w+3, cy=y+2;
+    ctx.save(); ctx.setTransform(1,0,0,1,0,0);
+    const X=cx*2, Y=cy*2;
+    const c=Math.cos(ang), s=Math.sin(ang);
+    function arm(len,color,wdt){
+      ctx.strokeStyle=color; ctx.lineWidth=wdt; ctx.globalAlpha=0.95;
+      ctx.beginPath();
+      ctx.moveTo(X-c*len, Y-s*len);
+      ctx.lineTo(X+c*len, Y+s*len);
+      ctx.stroke();
+    }
+    arm(5, "#8a7040", 2);
+    // 짧은 가로 팔
+    ctx.strokeStyle="#8a7040"; ctx.lineWidth=2;
+    ctx.beginPath();
+    ctx.moveTo(X+s*4, Y-c*4);
+    ctx.lineTo(X-s*4, Y+c*4);
+    ctx.stroke();
+    // 북쪽 바늘(짧게)
+    ctx.strokeStyle="#e8c86a"; ctx.lineWidth=2;
+    ctx.beginPath();
+    ctx.moveTo(X, Y);
+    ctx.lineTo(X+c*6, Y+s*6);
+    ctx.stroke();
+    ctx.fillStyle="#fff0b0";
+    ctx.fillRect(X-1, Y-1, 3, 3);
+    ctx.restore();
+    lastCompass={
+      x:cx-4, y:cy-4, w:8, h:8, cx:cx, cy:cy, ang:ang, t:t,
+      chipText:{x:chipText.x,y:chipText.y,w:chipText.w,h:chipText.h},
+      overlapText:close({x:cx-4,y:cy-4,w:8,h:8}, chipText, 0)
+    };
+  }
+
+  function nodeRadius(k,m,info){
+    let r=5;
+    if(m.list&&m.list.includes(k)) r=Math.max(r,5);
+    if(k===m.blockedTravel||k===(m.list&&m.list[m.idx])) r=Math.max(r,8);
+    if(info&&info.story&&info.story.region===k) r=Math.max(r,10);
+    if(info&&info.goal===k) r=Math.max(r,9);
+    return r;
+  }
+  function nodeBox(k,nx,ny,m,info){
+    const r=nodeRadius(k,m,info);
+    let L=nx-r, R=nx+r, T=ny-r, B=ny+r;
+    if(info&&info.cur===k) T=Math.min(T, ny-13);
+    if(info&&info.tracked===k) L=Math.min(L, nx-16);
+    return {x:L, y:T, w:R-L, h:B-T, cx:nx, cy:ny, r:r, k:k};
+  }
+  function segHits(rect,x1,y1,x2,y2,pad){
+    const L=rect.x-(pad||GAP), T=rect.y-(pad||GAP), R=rect.x+rect.w+(pad||GAP), B=rect.y+rect.h+(pad||GAP);
+    // Cohen-Sutherland style: closest point on segment to rect
+    const dx=x2-x1, dy=y2-y1;
+    const len=Math.sqrt(dx*dx+dy*dy)||1;
+    // sample a few points plus endpoints, and test if segment crosses inflated rect
+    function inside(x,y){ return x>=L&&x<=R&&y>=T&&y<=B; }
+    if(inside(x1,y1)||inside(x2,y2)) return true;
+    // clip test
+    function code(x,y){ return (x<L?1:0)|(x>R?2:0)|(y<T?4:0)|(y>B?8:0); }
+    let c1=code(x1,y1), c2=code(x2,y2), a1=x1,b1=y1,a2=x2,b2=y2;
+    for(let i=0;i<8;i++){
+      if(!(c1|c2)) return true;
+      if(c1&c2) return false;
+      const c=c1||c2; let x,y;
+      if(c&8){ x=a1+(a2-a1)*(B-b1)/((b2-b1)||1e-6); y=B; }
+      else if(c&4){ x=a1+(a2-a1)*(T-b1)/((b2-b1)||1e-6); y=T; }
+      else if(c&2){ y=b1+(b2-b1)*(R-a1)/((a2-a1)||1e-6); x=R; }
+      else { y=b1+(b2-b1)*(L-a1)/((a2-a1)||1e-6); x=L; }
+      if(c===c1){ a1=x; b1=y; c1=code(a1,b1); }
+      else { a2=x; b2=y; c2=code(a2,b2); }
+    }
+    return false;
+  }
+  function inBounds(rect){
+    return rect.x>=LEFT-0.5 && rect.x+rect.w<=RIGHT+0.5 && rect.y>=48 && rect.y+rect.h<=DIVIDER-GAP;
+  }
+
+  function paintBoat(px,py,bob){
+    ctx.save(); ctx.setTransform(1,0,0,1,0,0);
+    const X=(px|0)*2, Y=((py|0)+bob)*2;
+    ctx.globalAlpha=0.95;
+    ctx.fillStyle=FERRY;
+    // 선체
+    ctx.fillRect(X-6, Y, 14, 3);
+    ctx.fillRect(X-4, Y+3, 10, 2);
+    // 지붕·굴뚝
+    ctx.fillRect(X-1, Y-4, 6, 4);
+    ctx.fillRect(X+3, Y-6, 2, 2);
+    // 물결(틱)
+    ctx.fillStyle="#7eb0c8";
+    const w1=((st.tick||0)>>2)&1;
+    ctx.fillRect(X-8+w1, Y+6, 4, 2);
+    ctx.fillRect(X+4-w1, Y+6, 4, 2);
+    ctx.restore();
+    return {x:px-7, y:py-6+bob, w:15, h:14+bob, cx:px, cy:py+bob};
+  }
+  function paintLock(px,py){
+    ctx.save(); ctx.setTransform(1,0,0,1,0,0);
+    const X=px*2, Y=py*2;
+    ctx.strokeStyle=LOCK; ctx.lineWidth=2; ctx.globalAlpha=0.95;
+    ctx.beginPath(); ctx.arc(X+4, Y+2, 3, Math.PI, 0, false); ctx.stroke();
+    ctx.fillStyle=LOCK;
+    ctx.fillRect(X, Y+2, 8, 6);
+    ctx.fillStyle="#2a2218";
+    ctx.fillRect(X+3, Y+4, 2, 3);
+    ctx.restore();
+    return {x:px, y:py-1, w:5, h:6};
+  }
+
+  function paintGraph(){
+    const m=st.menu;
+    if(!m||m.kind!=="x8map") return;
+    const NAV=window.__SBJ_NAV||{};
+    const REG=NAV.REG||{};
+    const EDGES=NAV.EDGES||[];
+    const info=window.__RPG&&window.__RPG.mapInfo?window.__RPG.mapInfo(m):null;
+    if(!info||!m.mapY){ lastErr="mapY"; return; }
+    const mapY=m.mapY;
+    const keys=Object.keys(REG);
+    const nodes=keys.map(function(k){
+      const nx=REG[k].x, ny=mapY(REG[k]);
+      const on=NAV.unlocked?!!NAV.unlocked(k):true;
+      const label=on?REG[k].s:"?";
+      return {k:k, x:nx, y:ny, on:on, label:label, box:nodeBox(k,nx,ny,m,info)};
+    });
+    const segs=EDGES.map(function(e){
+      const a=REG[e[0]], b=REG[e[1]];
+      return {a:e[0], b:e[1], x1:a.x, y1:mapY(a), x2:b.x, y2:mapY(b),
+        ferry:e[0]==="mist"&&e[1]==="welltown"};
+    });
+    function vertDir(k){
+      let up=false, down=false;
+      segs.forEach(function(s){
+        if(s.a!==k&&s.b!==k) return;
+        const ny=mapY(REG[k]);
+        const oy=s.a===k?s.y2:s.y1;
+        if(oy<ny-2) up=true;
+        if(oy>ny+2) down=true;
+      });
+      return {up:up, down:down};
+    }
+    const placed=[];
+    const occupied=[]; // legend + labels + boat
+    function hitsAll(rect){
+      if(!inBounds(rect)) return true;
+      for(let i=0;i<nodes.length;i++) if(close(rect, nodes[i].box)) return true;
+      for(let i=0;i<occupied.length;i++) if(close(rect, occupied[i])) return true;
+      for(let i=0;i<segs.length;i++){
+        const s=segs[i];
+        if(segHits(rect,s.x1,s.y1,s.x2,s.y2,GAP)) return true;
+      }
+      return false;
+    }
+    function makeRect(lines, x, y, align){
+      const w=Math.max.apply(null, lines.map(function(s){ return mx(s,SIZE); }));
+      let L=x;
+      if(align==="center") L=x-w/2;
+      else if(align==="right") L=x-w;
+      return {s:lines.join(""), lines:lines, x:L, y:y, w:w, h:LH*lines.length+(lines.length>1?1:0), size:SIZE, align:align||"left"};
+    }
+    function clampCand(cand, w){
+      let x=cand.x, align=cand.align, y=cand.y;
+      if(y+LH>DIVIDER-GAP) y=DIVIDER-GAP-LH;
+      if(y<48) y=48;
+      if(align==="left" && x+w>RIGHT) x=RIGHT-w;
+      if(align==="right" && x-w<LEFT) x=LEFT+w;
+      if(align==="center"){
+        if(x-w/2<LEFT) x=LEFT+w/2;
+        if(x+w/2>RIGHT) x=RIGHT-w/2;
+      }
+      return {slot:cand.slot, x:x, y:y, align:align};
+    }
+    function trySlot(n, cand, lines){
+      lines=lines||[n.label];
+      const w=Math.max.apply(null, lines.map(function(s){ return mx(s,SIZE); }));
+      const c=clampCand(cand, w);
+      const rec=makeRect(lines, c.x, c.y, c.align);
+      const dx=rec.x+rec.w/2-n.x, dy=rec.y+rec.h/2-n.y;
+      if(dx*dx+dy*dy>28*28) return null;
+      if(hitsAll(rec)) return null;
+      rec.slot=c.slot; rec.k=n.k;
+      rec.s=n.label;
+      return rec;
+    }
+    function splitLabel(s){
+      if(s.length<4) return [s];
+      const mid=Math.ceil(s.length/2);
+      return [s.slice(0,mid), s.slice(mid)];
+    }
+
+    const ferryOn=!!info.ferry;
+    const pending=spirePending();
+    const mapTop=nodes.reduce(function(t,n){ return Math.min(t,n.y); }, 200);
+    // 범례는 왼쪽 위에 먼저 자리를 잡아, 이름표가 밀어 내지 않게 한다
+    const legends=[];
+    const legendItems=[];
+    if(pending) legendItems.push({kind:"lock", s:"결말 뒤 여행"});
+    // 한 줄로 왼쪽 위에 붙여, 왼쪽 거점 자리를 남겨 둔다
+    let lx=16;
+    const ly=mapTop+1;
+    legendItems.forEach(function(it){
+      const rec=trect(it.s, lx+11, ly, SIZE, "left");
+      rec.x=lx+11; rec.kind=it.kind; rec.iconX=lx;
+      legends.push(rec);
+      occupied.push({x:lx-1,y:ly-1,w:rec.w+13,h:rec.h+2});
+      lx=rec.x+rec.w+10;
+    });
+
+    const order=nodes.slice().sort(function(a,b){
+      const dw=mx(b.label,SIZE)-mx(a.label,SIZE);
+      if(dw) return dw;
+      return (b.x>148?1:0)-(a.x>148?1:0);
+    });
+    order.forEach(function(n){
+      const v=vertDir(n.k);
+      const nearBottom=(n.box.y+n.box.h+GAP+LH>DIVIDER-GAP);
+      const nearRight=n.x>148;
+      const leftBelt=n.x<90 && v.down && v.up;
+      const cands=[];
+      function add(slot,x,y,align,pref){ cands.push({slot:slot,x:x,y:y,align:align,pref:pref}); }
+      const belowY=n.box.y+n.box.h+GAP, aboveY=n.box.y-GAP-LH;
+      const rightX=n.box.x+n.box.w+GAP, leftX=n.box.x-GAP;
+      const midY=n.y-LH/2;
+      const capBelow=Math.min(DIVIDER-GAP-LH, belowY);
+      if(!v.down && !nearBottom) add("below", n.x, belowY, "center", 0);
+      if(!v.up) add("above", n.x, aboveY, "center", 1);
+      add("above-right", rightX, aboveY, "left", nearRight?8:(nearBottom?2:5));
+      add("below-right", rightX, capBelow, "left", nearRight?8:(nearBottom?3:5));
+      add("above-left", leftX, aboveY, "right", nearRight||leftBelt?2:6);
+      add("below-left", leftX, capBelow, "right", nearRight||leftBelt?3:6);
+      if(!v.down && !v.up) add("right", rightX, midY, "left", 7);
+      if(!v.down && !v.up) add("left", leftX, midY, "right", 7);
+      if(v.down&&v.up){
+        add("left-high", leftX, aboveY, "right", leftBelt?1:3);
+        add("left-low", leftX, capBelow, "right", leftBelt?2:3);
+        add("right-low", rightX, capBelow, "left", leftBelt?6:2);
+        add("right-high", rightX, aboveY, "left", leftBelt?6:2);
+      }
+      if(v.down) add("above2", n.x, aboveY, "center", 4);
+      if(v.up && !nearBottom) add("below2", n.x, belowY, "center", 4);
+      cands.sort(function(a,b){ return a.pref-b.pref; });
+      let rec=null;
+      for(let i=0;i<cands.length&&!rec;i++) rec=trySlot(n,cands[i]);
+      if(!rec && n.label.length>=4){
+        const parts=splitLabel(n.label);
+        for(let i=0;i<cands.length&&!rec;i++) rec=trySlot(n,cands[i],parts);
+      }
+      if(!rec){
+        const xs=[rightX,leftX,n.x,n.x+10,n.x-10,LEFT+mx(n.label,SIZE),RIGHT-mx(n.label,SIZE)];
+        const ys=[aboveY,capBelow,n.y-LH-GAP,n.y+n.box.r+GAP,n.y-LH*2-GAP];
+        const als=["left","right","center"];
+        for(let i=0;i<xs.length&&!rec;i++) for(let j=0;j<ys.length&&!rec;j++) for(let k=0;k<als.length&&!rec;k++){
+          rec=trySlot(n,{slot:"nudge",x:xs[i],y:ys[j],align:als[k]});
+        }
+      }
+      if(!rec && n.label.length>=4){
+        const parts=splitLabel(n.label);
+        const xs=[rightX,leftX,n.x];
+        const ys=[aboveY,capBelow,n.y+n.box.r+GAP];
+        for(let i=0;i<xs.length&&!rec;i++) for(let j=0;j<ys.length&&!rec;j++) rec=trySlot(n,{slot:"nudge-wrap",x:xs[i],y:ys[j],align:"left"},parts);
+      }
+      if(!rec){
+        rec=makeRect([n.label], Math.min(Math.max(LEFT, n.x-mx(n.label,SIZE)/2), RIGHT-mx(n.label,SIZE)), Math.min(capBelow, DIVIDER-GAP-LH), "left");
+        rec.slot="fallback"; rec.k=n.k; rec.s=n.label;
+      }
+      n.rect=rec;
+      placed.push(rec);
+      occupied.push(rec);
+    });
+
+    // 옛 화살표(^)를 지우고 그 자리의 나루 선을 다시 긋는다
+    const mist=REG.mist, wellt=REG.welltown;
+    let boat=null;
+    if(mist&&wellt){
+      const ferryY=(mapY(mist)+mapY(wellt))/2;
+      const fx=mist.x, fy=ferryY;
+      fillDark(fx-10, fy-8, 28, 20);
+      ctx.save(); ctx.setTransform(1,0,0,1,0,0);
+      const onFerry=ferryOn;
+      ctx.strokeStyle=onFerry?FERRY:"rgba(160,150,130,0.18)";
+      ctx.lineWidth=1;
+      ctx.setLineDash(onFerry?[2,2]:[1,3]);
+      ctx.beginPath(); ctx.moveTo(fx, mapY(mist)); ctx.lineTo(fx, mapY(wellt)); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+      if(onFerry){
+        const bob=Math.round(Math.sin((st.tick||0)*0.14)*1);
+        boat=paintBoat(fx-11, fy, bob);
+        occupied.push(boat);
+        // 배 표 아래(또는 위)에 짧은 이름. 자리가 없으면 아이콘만 둔다.
+        const cap=trect("나루", boat.cx, boat.y+boat.h+1, SIZE, "center");
+        cap.kind="boat-cap";
+        if(!hitsAll(cap)){
+          text("나루", boat.cx, cap.y, FERRY, SIZE, "center");
+          occupied.push(cap);
+          boat.caption=cap;
+        }
+      }
+    }
+
+    // 이름표·범례를 그린다
+    placed.forEach(function(rec){
+      const n=nodes.find(function(o){ return o.k===rec.k; });
+      const col=(info.goal===rec.k&&n&&n.on)?COL.gold:(n&&n.on?COL.tx:COL.dim);
+      const ax=rec.align==="center"?rec.x+rec.w/2:(rec.align==="right"?rec.x+rec.w:rec.x);
+      const lines=rec.lines&&rec.lines.length?rec.lines:[rec.s];
+      lines.forEach(function(line,i){ text(line, ax, rec.y+i*LH, col, SIZE, rec.align); });
+    });
+    legends.forEach(function(rec){
+      const ix=rec.iconX!=null?rec.iconX:rec.x-11;
+      if(rec.kind==="lock") paintLock(ix, rec.y+1);
+      if(rec.kind==="boat") paintBoat(ix+4, rec.y+5, 0);
+      text(rec.s, rec.x, rec.y, rec.kind==="boat"?FERRY:LOCK, SIZE, "left");
+    });
+    // 종루에 자물쇠를 붙여 범례와 잇는다
+    let lockBadge=null;
+    if(pending&&REG.spire){
+      const sx=REG.spire.x, sy=mapY(REG.spire);
+      lockBadge=paintLock(sx+9, sy-10);
+    }
+
+    // 반딧불: 지금 위치에서 할 일 쪽으로, 길을 따라 천천히 간다(틱만).
+    let fly=null;
+    try{
+      const path=(info.cur&&info.goal&&NAV.route)?NAV.route(info.cur, info.goal):[];
+      const pts=(path&&path.length?path:[info.cur]).filter(Boolean).map(function(k){
+        return REG[k]?{x:REG[k].x,y:mapY(REG[k]),k:k}:null;
+      }).filter(Boolean);
+      if(pts.length){
+        let px, py;
+        if(pts.length===1){
+          const a=(st.tick||0)*0.07;
+          px=pts[0].x+Math.cos(a)*6; py=pts[0].y-10+Math.sin(a)*3;
+        }else{
+          const seglen=[]; let total=0;
+          for(let i=0;i<pts.length-1;i++){
+            const d=Math.sqrt((pts[i+1].x-pts[i].x)*(pts[i+1].x-pts[i].x)+(pts[i+1].y-pts[i].y)*(pts[i+1].y-pts[i].y));
+            seglen.push(d); total+=d;
+          }
+          const phase=((st.tick||0)*0.4)%(total*2);
+          const dist=phase<=total?phase:(total*2-phase);
+          let rest=dist;
+          px=pts[0].x; py=pts[0].y;
+          for(let i=0;i<seglen.length;i++){
+            if(rest<=seglen[i]){
+              const u=seglen[i]?rest/seglen[i]:0;
+              px=pts[i].x+(pts[i+1].x-pts[i].x)*u;
+              py=pts[i].y+(pts[i+1].y-pts[i].y)*u;
+              // 선 옆을 따라가 점·이름과 겹치지 않게 살짝 민다
+              const dx=pts[i+1].x-pts[i].x, dy=pts[i+1].y-pts[i].y, L=Math.sqrt(dx*dx+dy*dy)||1;
+              px+=(-dy/L)*5; py+=(dx/L)*5;
+              break;
+            }
+            rest-=seglen[i];
+          }
+        }
+        const glow=0.45+0.4*Math.sin((st.tick||0)*0.2);
+        ctx.save(); ctx.setTransform(1,0,0,1,0,0);
+        const X=px*2, Y=py*2;
+        ctx.fillStyle="rgba(255,230,140,"+glow+")";
+        ctx.beginPath(); ctx.arc(X,Y,4,0,Math.PI*2); ctx.fill();
+        ctx.fillStyle="#fff6c8";
+        ctx.fillRect(X-1,Y-1,3,3);
+        ctx.restore();
+        fly={x:px-2,y:py-2,w:4,h:4,px:px,py:py,t:st.tick||0};
+      }
+    }catch(e){ lastErr=String(e&&e.message||e); }
+    lastFly=fly;
+
+    // 겹침 점검
+    const overlaps=[];
+    for(let i=0;i<placed.length;i++){
+      for(let j=i+1;j<placed.length;j++){
+        if(close(placed[i], placed[j])) overlaps.push({a:placed[i].s,b:placed[j].s,kind:"label"});
+      }
+      nodes.forEach(function(n){
+        if(close(placed[i], n.box)) overlaps.push({a:placed[i].s,b:n.k,kind:"node"});
+      });
+      segs.forEach(function(s){
+        if(s.a!==placed[i].k&&s.b!==placed[i].k && segHits(placed[i],s.x1,s.y1,s.x2,s.y2,GAP)){
+          overlaps.push({a:placed[i].s,b:s.a+"-"+s.b,kind:"line"});
+        }
+      });
+    }
+
+    lastMap={
+      labels:placed, nodes:nodes.map(function(n){ return {k:n.k,x:n.x,y:n.y,r:n.box.r,label:n.label,box:n.box}; }),
+      legends:legends, boat:boat, lock:lockBadge, fly:fly,
+      overlaps:overlaps, pending:pending, ferry:ferryOn,
+      divider:DIVIDER, gap:GAP
+    };
+  }
+
+  function isGraphLabel(s,x,y){
+    if((y|0)<48 || (y|0)>=DIVIDER) return false;
+    s=String(s||"");
+    if(s==="배"||s==="결말 뒤 여행"||s==="?") return true;
+    const REG=(window.__SBJ_NAV&&window.__SBJ_NAV.REG)||{};
+    for(const k in REG){ if(REG[k]&&REG[k].s===s) return true; }
+    return false;
+  }
+
+  const _dm=drawMenu;
+  drawMenu=function(){
+    if(window.__SBJ_V98_OFF) return _dm.apply(this,arguments);
+    const m=st.menu;
+    if(st.mode==="menu"&&m&&m.kind==="x8map"){
+      const _t=text;
+      text=function(s,x,y,c,sz,al,role){
+        if(isGraphLabel(s,x,y)) return;
+        return _t.apply(this,arguments);
+      };
+      let r;
+      try{ r=_dm.apply(this,arguments); }
+      catch(e){ lastErr=String(e&&e.message||e); }
+      finally{ text=_t; }
+      try{ paintGraph(); }
+      catch(e){ lastErr=String(e&&e.message||e); }
+      return r;
+    }
+    const r=_dm.apply(this,arguments);
+    try{
+      if(st.mode==="menu"&&st.menu&&st.menu.kind==="root") paintCompass();
+    }catch(e){ lastErr=String(e&&e.message||e); }
+    return r;
+  };
+
+  window.__SBJ_V98={
+    map:function(){ return lastMap; },
+    compass:function(){ return lastCompass; },
+    fly:function(){ return lastFly; },
+    err:function(){ return lastErr; }
+  };
+})();
+/* ===== v98 END ===== */
 
 })();
 })();
