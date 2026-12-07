@@ -28733,7 +28733,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
 (function(){
   const NAV=window.__SBJ_NAV, RQ=window.__SBJ_REQ;
   if(!NAV||!window.__RPG) return;
-  const BUILD="v93", SW_NAME="saebyeokjong-pwa-v93";
+  const BUILD="v94", SW_NAME="saebyeokjong-pwa-v94";
 
   /* ---------- 길잡이: 목표 글(goalText)에서 말투와 갈 곳을 고른다 ----------
      goalText가 진행 깃발을 읽어 만든 글을 기준으로 삼으므로, 목표 글이 바뀌어도 오래된 안내가 남지 않는다.
@@ -37925,6 +37925,243 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   };
 })();
 /* ===== v93 END ===== */
+/* ===== v94 START: 구절 점을 키워 가운데 두고, 칸 잡티와 길 테두리 잘림을 없앤다 (tools/v94/v94_section.js → inject_v94.py) ===== */
+(function(){
+  /* v93_rhythm에서 구절 점이 작고 왼쪽에 붙어 있었으며, 명령 칸 오른쪽
+     (등불 위)에 회색 덩어리가 남고, 길을 지난 쉼 표가 금 테두리에 반쯤 잘렸다.
+     점은 약 10–12px, 이름과 묶어 가운데 두고, 맞춤·빗나감·넘긴 숨에 표를 그린다.
+     회색 덩어리는 v93이 넘긴 숨을 칸 안으로 올려 그린 것이라, 칸을 다시 그리고
+     칸과 길 사이 틈의 숨결은 지운다. 구슬은 길 안쪽에 들어오거나 나가며 옅어져
+     테두리에 반쪽 표가 앉지 않는다. 이야기 수치는 그대로. 틱만 쓴다.
+     끄기: window.__SBJ_V94_OFF=true. */
+  if(window.__SBJ_V94_OFF) return;
+
+  const PIP_R=5;          /* 논리 반지름 → 지름 10, 캔버스 20px */
+  const PIP_GAP=14;       /* 점 중심 간격(점 사이 틈 4) */
+  const PIP_NAME=8;
+  let last=null, lastErr="", lastNotes=[];
+
+  function inRhythm(){
+    try{
+      if(window.__SBJ_V93&&typeof window.__SBJ_V93.inRhythm==="function") return window.__SBJ_V93.inRhythm();
+      if(!st||st.mode!=="battle"||!st.battle) return false;
+      const p=st.battle.phase;
+      if(p==="command"||p==="win"||p==="lose"||p==="tut"||p==="noteTut") return false;
+      if(st.battle.sub) return false;
+      return typeof rhyAcceptsTap==="function"?rhyAcceptsTap():false;
+    }catch(e){ return false; }
+  }
+  function rhyNotes(){
+    try{ return (typeof RHY!=="undefined"&&RHY&&Array.isArray(RHY.notes))?RHY.notes:[]; }
+    catch(e){ return []; }
+  }
+  function meas(s,sz){
+    try{ if(window.__RPG&&typeof window.__RPG.measurePx==="function") return window.__RPG.measurePx(String(s||""),sz||9); }catch(e){}
+    return String(s||"").length*(sz||9)*0.9;
+  }
+  function panelRect(){
+    const prev=window.__SBJ_V93&&window.__SBJ_V93.panel&&window.__SBJ_V93.panel();
+    if(prev&&prev.rhy&&prev.w) return {x:prev.x,y:prev.y,w:prev.w,h:prev.h,laneY:prev.laneY,judgeX:prev.judgeX,laneH:prev.laneH};
+    const L=(typeof LANE==="object"&&LANE)?LANE:{y:214,judgeX:164,h:42};
+    const party=(st&&st.party)||[];
+    const nP=Math.max(1,party.length), rowH=18;
+    let e0=null;
+    try{
+      const b=st.battle, ens=(b&&b.enemies)||[];
+      const live=typeof battleAliveE==="function"?battleAliveE():ens;
+      e0=(b&&b.sub==="enemyTarget"&&live[b.enemyTargetIdx||0])||((typeof RHY!=="undefined"&&RHY.enemy&&RHY.enemy.hp>0)?RHY.enemy:live[0])||ens[0];
+    }catch(e){}
+    const needStack=!!(e0&&String(e0.maxHp||0).length>=4);
+    const statusH=Math.max(needStack?48:38, 8+nP*rowH+1);
+    const msgTop=120+statusH+2;
+    const usedH=Math.max(8,(L.y||214)-4-msgTop);
+    return {x:4,y:msgTop,w:184,h:usedH,laneY:L.y,judgeX:L.judgeX,laneH:L.h};
+  }
+  function pipTint(n,next){
+    const j=n&&n.judged;
+    if(!j) return {fill:true, col:(next&&n===next)?"#ffe9a8":"#e8c86a", kind:"open"};
+    if(j==="perfect") return {fill:false, col:"#ffe080", kind:"hit"};
+    if(j==="good") return {fill:false, col:"#e0b868", kind:"hit"};
+    if(j==="rest") return {fill:false, col:"#c0e8ff", kind:"rest"};
+    return {fill:false, col:"#ef6a6a", kind:"miss"};
+  }
+  function drawPipPx(cx,cy,r,info){
+    /* 캔버스 픽셀(1x). 지름은 2r, 최소 10px. */
+    ctx.save();
+    ctx.setTransform(1,0,0,1,0,0);
+    ctx.imageSmoothingEnabled=false;
+    ctx.lineWidth=2;
+    ctx.lineCap="square";
+    ctx.strokeStyle=info.col;
+    if(info.fill){
+      ctx.fillStyle=info.col;
+      ctx.beginPath(); ctx.arc(cx,cy,r,0,Math.PI*2); ctx.fill();
+      ctx.strokeStyle="rgba(20,16,28,0.55)";
+      ctx.lineWidth=1;
+      ctx.beginPath(); ctx.arc(cx,cy,r,0,Math.PI*2); ctx.stroke();
+    } else {
+      ctx.fillStyle="rgba(12,10,20,0.55)";
+      ctx.beginPath(); ctx.arc(cx,cy,r,0,Math.PI*2); ctx.fill();
+      ctx.beginPath(); ctx.arc(cx,cy,r-0.5,0,Math.PI*2); ctx.stroke();
+      if(info.kind==="miss"){
+        ctx.strokeStyle=info.col;
+        ctx.lineWidth=2;
+        const m=r*0.55;
+        ctx.beginPath(); ctx.moveTo(cx-m,cy-m); ctx.lineTo(cx+m,cy+m);
+        ctx.moveTo(cx+m,cy-m); ctx.lineTo(cx-m,cy+m); ctx.stroke();
+      } else if(info.kind==="rest"){
+        ctx.strokeStyle=info.col;
+        ctx.lineWidth=2;
+        ctx.beginPath(); ctx.moveTo(cx-r*0.55,cy); ctx.lineTo(cx+r*0.55,cy); ctx.stroke();
+      } else {
+        ctx.fillStyle=info.col;
+        ctx.beginPath(); ctx.arc(cx,cy,Math.max(2,r*0.38),0,Math.PI*2); ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+  function drawPhrasePanel(){
+    if(!inRhythm()){ last={rhy:false, skipped:true}; return; }
+    if(typeof win!=="function"||typeof text!=="function"||typeof ctx==="undefined") return;
+    const rec=panelRect();
+    const ns=rhyNotes();
+    const next=(typeof rhyNextNote==="function")?rhyNextNote(ns):null;
+    const prev=window.__SBJ_V93&&window.__SBJ_V93.panel&&window.__SBJ_V93.panel();
+    const lane=(prev&&prev.lane)||"";
+    const foot=(prev&&prev.footer)||"";
+    let name=(window.__SBJ_V93&&typeof window.__SBJ_V93.phraseName==="function")?window.__SBJ_V93.phraseName():(prev&&prev.text)||"";
+    const pips=ns.map(function(n,i){
+      const t=pipTint(n,next);
+      return {i:i, judged:n.judged||null, hush:!!n.hush, fill:t.fill, kind:t.kind, col:t.col, mark:t.kind==="miss"||t.kind==="rest"||t.kind==="hit", r:PIP_R, size:PIP_R*2*2};
+    });
+    const r=PIP_R, gap=PIP_GAP, pipW=ns.length? (ns.length-1)*gap+r*2 : 0;
+    const maxW=rec.w-16;
+    let sz=9;
+    let nameW=name?meas(name,sz):0;
+    const gapN=name&&ns.length?PIP_NAME:0;
+    if(name && pipW+gapN+nameW>maxW){ sz=8; nameW=meas(name,sz); }
+    if(name && pipW+gapN+nameW>maxW){
+      while(name.length>1 && pipW+gapN+meas(name+"…",sz)>maxW) name=name.slice(0,-1);
+      name=name?(name+"…"):"";
+      nameW=name?meas(name,sz):0;
+    }
+    win(rec.x, rec.y, rec.w, rec.h);
+    /* v93 숨결이 칸·틈에 남기지 않게, 칸과 길 사이 틈을 바탕색으로 덮는다. */
+    ctx.save();
+    ctx.setTransform(1,0,0,1,0,0);
+    const gapY0=(rec.y+rec.h)*2, gapY1=(rec.laneY||0)*2;
+    if(gapY1>gapY0){
+      ctx.fillStyle=(typeof COL==="object"&&(COL.navy0||COL.ink))||"#0c1020";
+      ctx.fillRect(8, gapY0, 368, gapY1-gapY0);
+    }
+    ctx.restore();
+    const total=pipW+(name?gapN+nameW:0);
+    const x=rec.x+Math.max(8, Math.floor((rec.w-total)/2));
+    const cy=rec.y+Math.max(r+3, Math.floor((rec.h-sz)/2)+1);
+    const py=cy+Math.floor(sz/2);
+    pips.forEach(function(p,i){
+      const lx=x+r+i*gap;
+      p.x=lx; p.y=py; p.cx=lx*2; p.cy=py*2; p.size=r*2*2;
+      drawPipPx(lx*2, py*2, r*2, p);
+    });
+    if(name) text(name, x+pipW+(pips.length?gapN:0), cy, (typeof COL==="object"&&COL.tx)||"#f0e6c8", sz);
+    const groupMid=x+total/2, panelMid=rec.x+rec.w/2;
+    last={
+      rhy:true, collapsed:false, text:name, pips:pips,
+      x:rec.x, y:rec.y, w:rec.w, h:rec.h,
+      laneY:rec.laneY, judgeX:rec.judgeX, laneH:rec.laneH,
+      lane:lane, footer:foot,
+      groupX:x, groupW:total, groupMid:groupMid, panelMid:panelMid,
+      pipR:r, pipSize:r*2*2, pipGap:gap, centered:Math.abs(groupMid-panelMid)<=12
+    };
+  }
+
+  /* 구슬이 길 금 테두리에 반쯤 걸리지 않게, 안쪽 칸에 다 들어오면 그리고 나가며 옅어진다. */
+  function noteAlpha(x,L){
+    const innerL=L.x+4, innerR=L.x+L.w-4;
+    const rad=14, fadeW=16;
+    const left=(x-rad)-innerL, right=innerR-(x+rad);
+    let a=1;
+    if(left<fadeW) a=Math.min(a, Math.max(0,left/fadeW));
+    if(right<fadeW) a=Math.min(a, Math.max(0,right/fadeW));
+    return a;
+  }
+  if(typeof window.__drawLanternLane==="function"){
+    const _lane=window.__drawLanternLane;
+    window.__drawLanternLane=function(ctx,opt){
+      lastNotes=[];
+      try{
+        const L=opt&&opt.L, notes=(opt&&opt.notes)||[], nx=opt&&opt.noteX;
+        if(L&&typeof nx==="function"){
+          for(let i=0;i<notes.length;i++){
+            const n=notes[i], x=nx(n);
+            const a=noteAlpha(x,L);
+            n._laneAlpha=a;
+            lastNotes.push({i:n.i,x:x,alpha:a,judged:n.judged||null,hush:!!n.hush,r:14,
+              innerL:L.x+4,innerR:L.x+L.w-4,overlaps:a>0.02&&(x-14<L.x+4||x+14>L.x+L.w-4)});
+          }
+        }
+      }catch(e){ lastErr=String(e&&e.message||e); }
+      const ret=_lane.apply(this,arguments);
+      try{
+        const notes=(opt&&opt.notes)||[];
+        for(let i=0;i<notes.length;i++){ if(notes[i]) notes[i]._laneAlpha=undefined; }
+      }catch(e){}
+      return ret;
+    };
+  }
+
+  /* 구절의 마지막 남은 박이 다가오면, 적 둘레에 옅은 여음 고리가 박자에 맞춰 숨 쉰다. 틱만 쓴다. */
+  function drawCloseRing(){
+    if(!inRhythm()) return;
+    const ns=rhyNotes();
+    const open=ns.filter(function(n){ return n&&!n.judged; });
+    if(open.length!==1) return;
+    let e=null;
+    try{
+      const b=st&&st.battle, ens=(b&&b.enemies)||[];
+      const live=typeof battleAliveE==="function"?battleAliveE():ens;
+      e=(typeof RHY!=="undefined"&&RHY.enemy&&RHY.enemy.hp>0)?RHY.enemy:(live&&live[0])||ens[0];
+    }catch(err){}
+    if(!e||!(e._rhyX>=0)) return;
+    const t=(typeof RHY!=="undefined"&&RHY&&RHY.t)||0;
+    const bpm=typeof rhyBpm==="function"?rhyBpm():80;
+    const pulse=0.5+0.5*Math.cos(t*(bpm/60)*Math.PI*2);
+    const cx=e._rhyX*2, cy=e._rhyY*2;
+    const rad=Math.max(18,(e._rhyW||40)+4+pulse*4);
+    const top=118*2;
+    if(cy-rad>top-4) return;
+    ctx.save();
+    ctx.setTransform(1,0,0,1,0,0);
+    ctx.beginPath(); ctx.rect(0,0,384,top); ctx.clip();
+    ctx.strokeStyle="rgba(232,200,106,"+(0.22+0.28*pulse).toFixed(3)+")";
+    ctx.lineWidth=2;
+    ctx.beginPath(); ctx.arc(cx,cy,rad,0,Math.PI*2); ctx.stroke();
+    ctx.restore();
+  }
+
+  if(typeof drawBattle==="function"){
+    const _db=drawBattle;
+    drawBattle=function(){
+      const r=_db.apply(this,arguments);
+      try{
+        if(!window.__SBJ_V94_OFF){
+          drawPhrasePanel();
+          drawCloseRing();
+        }
+      }catch(e){ lastErr=String(e&&e.message||e); }
+      return r;
+    };
+  }
+
+  window.__SBJ_V94={
+    panel:function(){ return last; },
+    notes:function(){ return lastNotes.slice(); },
+    err:function(){ return lastErr; },
+    pipSize:function(){ return PIP_R*2*2; }
+  };
+})();
+/* ===== v94 END ===== */
 
 })();
 })();
