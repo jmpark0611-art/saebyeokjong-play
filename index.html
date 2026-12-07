@@ -21189,7 +21189,8 @@ return st.mode==="play"&&goalT>0&&st.locBanner<=0;
 }
 function drawGoalBanner(lines,height,y){
 if(!height)return;
-const a=Math.min(1,goalT/30,(210-goalT)/14+.01);
+const a=Math.min(1,goalT/30,(210-goalT)/14);
+if(a<0.2)return;
 ctx.save();ctx.globalAlpha=Math.max(0,a);
 rr(8,y,176,height,"rgba(14,10,22,0.84)");
 rr(8,y,2,height,"#e8c86a");
@@ -26611,6 +26612,11 @@ window.__RPG.setShapes=function(v){SET.shape=!!v;saveSet();if(st.menu&&st.menu.k
 window.__RPG.guards=function(){return GUARDS.map(function(g){return Object.assign({},g);});};
 window.__RPG.traces=function(){return TRACES.map(function(t){return{id:t.id,map:t.map,x:t.x,y:t.y};});};
 window.__RPG.goalText=goalText;window.__RPG.goalBanner=goalBannerVisible;
+window.__RPG.goalTimer=function(){return goalT;};
+window.__RPG.clearGoalNotice=function(){
+goalT=0;goalGap=0;goalReminderPending=false;
+const g=fieldGoalText();lastGoal=g;if(g)goalShown=g;
+};
 window.__RPG.x8lines=function(){
 const out=[];TRACES.forEach(function(t){out.push.apply(out,t.lines);});
 Object.keys(NPC_LINES).forEach(function(k){Object.keys(NPC_LINES[k]).forEach(function(s){out.push.apply(out,NPC_LINES[k][s]);});});
@@ -28288,7 +28294,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
 (function(){
   const NAV=window.__SBJ_NAV, RQ=window.__SBJ_REQ;
   if(!NAV||!window.__RPG) return;
-  const BUILD="v71", SW_NAME="saebyeokjong-pwa-v71";
+  const BUILD="v72", SW_NAME="saebyeokjong-pwa-v72";
 
   /* ---------- 길잡이: 목표 글(goalText)에서 말투와 갈 곳을 고른다 ----------
      goalText가 진행 깃발을 읽어 만든 글을 기준으로 삼으므로, 목표 글이 바뀌어도 오래된 안내가 남지 않는다.
@@ -29134,7 +29140,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     return 0;
   }
   function medToast(){
-    if(toastT>0){ if(slot()) toastT--; return; }
+    if(toastT>0){ if(slot()){ toastT--; if(toastT<=0){ toastT=0; toastName=""; } } return; }
     if(!queue.length||!slot()) return;
     toastName=queue.shift(); toastT=150;
     try{ syncAccessibleStatus(); }catch(e){}
@@ -29143,7 +29149,8 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   function drawToast(){
     const y=slot();
     if(toastT<=0||!y) return;
-    const a=Math.max(0,Math.min(1,toastT/24,(150-toastT)/10+0.01));
+    const a=Math.max(0,Math.min(1,toastT/24,(150-toastT)/10));
+    if(a<0.2) return;   // v72: 희미한 잔상은 지도 위에 남기지 않는다
     ctx.save(); ctx.globalAlpha=a;
     rr(26,y,140,22,"rgba(14,10,22,0.88)"); rr(26,y,140,1,"rgba(232,200,106,0.7)"); rr(26,y+21,140,1,"rgba(232,200,106,0.35)");
     const g=ctx.createRadialGradient(40,y+11,1,40,y+11,12); g.addColorStop(0,"rgba(255,214,120,0.55)"); g.addColorStop(1,"rgba(255,214,120,0)");
@@ -29196,7 +29203,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     counters:function(){ return JSON.parse(JSON.stringify(st.med.c)); },
     notify:function(msg){ if(typeof msg!=="string"||!msg||msg.length>40) return false; if(queue.indexOf(msg)<0&&toastName!==msg) queue.push(msg); return true; },   // v43: 훈장 아닌 짧은 알림(새 곡)도 같은 줄에 선다
     toast:function(){ return {t:toastT,name:toastName,queue:queue.slice(),slot:slot()}; },
-    flushToast:function(){ queue=[]; toastT=0; },
+    flushToast:function(){ queue=[]; toastT=0; toastName=""; },
     tallyOf:function(b){ return b&&b._m40?Object.assign({},b._m40):null; },
     commit:commit,
     _dbg:{MED:MED}
@@ -34673,9 +34680,9 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
      그 위패 위에 이름이 낮게 떠서 떨리고, 우물 물에 동심 물결이 인다. 차례가 틀리면 짧게 흐트러진다.
      바른 이름은 그 장이 리셋되기 전까지 희미하게 남는다. 대사·깃발·차례·rhyWin 은 그대로다.
      window.__SBJ_V71_OFF=true 로 끈다. */
-  const CALL_MS=2400, FAIL_MS=900, LISTEN_MS=2200, LINGER=0.38;
+  const CALL_MS=2400, FAIL_MS=900, LISTEN_MS=2200, LINGER=0.85, FS=24, FS_CALL=26;
   const NAMES={dew:"이슬",star:"별",river:"강"};
-  const COL={dew:"#9be7e0",star:"#f0e2a8",river:"#8ec4f0"};
+  const COL={dew:"#fff3d2",star:"#ffe9b4",river:"#ffe6c8"};  // 따뜻한 빛. 돌의 청록·회색과 구별
   const STATS={calls:0,fails:0,listens:0,last:null};
   let evs=[]; // {kind:"call"|"fail"|"listen", id, at, tab}
 
@@ -34748,20 +34755,21 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
         const life=ev.kind==="fail"?FAIL_MS:CALL_MS, u=Math.max(0,1-(tnow-ev.at)/life);
         shake=ev.kind==="fail"?u*2.6:u*1.8;
         jx=Math.sin((tnow-ev.at)/18)*shake; jy=Math.cos((tnow-ev.at)/14)*shake*0.45;
-        glow=ev.kind==="fail"?u*0.5:0.55+u*0.45;
+        glow=ev.kind==="fail"?Math.max(0.55,u):Math.max(LINGER,0.7+u*0.3);
+      }else if(kept){
+        jy=Math.sin(tnow/420)*2.2;   // 남는 이름은 작게 천천히 떠다닌다
+        glow=LINGER;
       }
-      const col=COL[tab.id]||"#cde";
-      // 바탕 빛
-      const g=ctx.createRadialGradient(mx+jx,my+4+jy,2,mx+jx,my+4+jy,26);
-      g.addColorStop(0,"rgba(220,255,240,"+(0.18*glow)+")"); g.addColorStop(1,"rgba(220,255,240,0)");
-      ctx.fillStyle=g; ctx.beginPath(); ctx.arc(mx+jx,my+4+jy,26,0,Math.PI*2); ctx.fill();
-      // 이름
-      const name=NAMES[tab.id]||tab.name, fs=calling&&ev.kind!=="fail"?16:15;
-      ctx.save(); ctx.globalAlpha=Math.min(1,glow+(calling?0.2:0));
-      ctx.font="bold "+fs+"px Galmuri11, sans-serif"; ctx.textAlign="center"; ctx.textBaseline="middle";
+      const col=COL[tab.id]||"#fff1cc";
+      const g=ctx.createRadialGradient(mx+jx,my+4+jy,2,mx+jx,my+4+jy,28);
+      g.addColorStop(0,"rgba(255,236,180,"+(0.16*glow)+")"); g.addColorStop(1,"rgba(255,236,180,0)");
+      ctx.fillStyle=g; ctx.beginPath(); ctx.arc(mx+jx,my+4+jy,28,0,Math.PI*2); ctx.fill();
+      const name=NAMES[tab.id]||tab.name, fs=calling&&ev.kind!=="fail"?FS_CALL:FS;
+      ctx.save(); ctx.globalAlpha=glow;
+      ctx.font=fs+"px Galmuri14, Galmuri11Bold, Galmuri11, sans-serif";
+      ctx.textAlign="center"; ctx.textBaseline="middle";
       const tx=mx+jx, ty=my+jy-8;
-      ctx.lineJoin="round"; ctx.lineWidth=3; ctx.strokeStyle="rgba(12,18,24,0.9)"; ctx.strokeText(name,tx,ty);
-      ctx.shadowColor=col; ctx.shadowBlur=calling?10:5;
+      ctx.lineJoin="round"; ctx.miterLimit=2; ctx.lineWidth=2; ctx.strokeStyle="#141018"; ctx.strokeText(name,tx,ty);
       ctx.fillStyle=col; ctx.fillText(name,tx,ty);
       ctx.restore();
       if(calling&&ev.kind==="call"){
@@ -34783,11 +34791,31 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   window.__SBJ_V71={
     listen:listen, call:call, prime:prime, active:active, age:age,
     events:function(){ return evs.slice(); },
-    stats:STATS, CALL_MS:CALL_MS, NAMES:NAMES,
+    stats:STATS, CALL_MS:CALL_MS, NAMES:NAMES, COL:COL, LINGER:LINGER, FS:FS, FS_CALL:FS_CALL,
     clear:function(){ evs=[]; }
   };
 })();
 /* ===== v71 END ===== */
+/* ===== v72 START: 위패 이름은 또렷이, 희미한 알림 잔상은 지도 위에 남기지 않는다 (tools/v72/v72_section.js → inject_v72.py) ===== */
+(function(){
+  if(!window.__RPG) return;
+  /* v71_well_names 검토: 이슬·별·강 이름이 작고 투명하며 돌과 같은 색이라 전화면에서 거의 안 보였다.
+     이름 그림(Galmuri14 한 단계 키움·따뜻한 빛·짙은 1px 윤곽·남는 알파 0.85·작은 흔들림)은
+     tools/v71/v71_section.js 에서 고친다. 같은 사진 위쪽(y≈115)의 흐린 띠는, 북쪽 문이 열리며
+     목표가 바뀐 뒤 「새 할 일」 안내가 알파 0.01로 떠서 지도 위에 남은 잔상이다(훈장·새 곡 알림도
+     같은 식의 페이드 첫 프레임이 있었다). 목표 띠의 알파 하한은 tools/v8_module.js 의
+     drawGoalBanner 에서 고치고, 훈장 알림은 tools/v40/v40_section.js 에서 고친다.
+     window.__SBJ_V72.clearNotices() 는 알림을 모두 지운 뒤 같은 목표가 바로 다시 뜨지 않게 한다.
+     rhyWin·이야기 수치는 그대로다. */
+  const MIN_A=0.2;
+  function clearNotices(){
+    try{ if(typeof st==="object"&&st){ st.toast=""; st.toastT=0; st.locBanner=0; } }catch(e){}
+    try{ if(window.__SBJ_MEDALS&&window.__SBJ_MEDALS.flushToast) window.__SBJ_MEDALS.flushToast(); }catch(e){}
+    try{ if(window.__RPG&&window.__RPG.clearGoalNotice) window.__RPG.clearGoalNotice(); }catch(e){}
+  }
+  window.__SBJ_V72={clearNotices:clearNotices, MIN_A:MIN_A};
+})();
+/* ===== v72 END ===== */
 
 })();
 })();
