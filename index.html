@@ -28397,7 +28397,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
 (function(){
   const NAV=window.__SBJ_NAV, RQ=window.__SBJ_REQ;
   if(!NAV||!window.__RPG) return;
-  const BUILD="v84", SW_NAME="saebyeokjong-pwa-v84";
+  const BUILD="v85", SW_NAME="saebyeokjong-pwa-v85";
 
   /* ---------- 길잡이: 목표 글(goalText)에서 말투와 갈 곳을 고른다 ----------
      goalText가 진행 깃발을 읽어 만든 글을 기준으로 삼으므로, 목표 글이 바뀌어도 오래된 안내가 남지 않는다.
@@ -36287,6 +36287,125 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   };
 })();
 /* ===== v84 END ===== */
+/* ===== v85 START: 우두머리의 두 번째 울림이 퍼질 때 짧은 빛무리 (tools/v85/v85_section.js → inject_v85.py) ===== */
+(function(){
+  /* 우두머리 체력이 절반 아래로 내려가 두 번째 울림(기존 checkPhase)이 시작되면,
+     보스 둘레에 짧은 소리 고리가 퍼지고 작은 음표가 바깥으로 흩어진다.
+     「소리가 달라졌다」는 느낌만 보탠다. 체력 문턱·공격력·phaseLine 대사·박자 패턴은 그대로.
+     상태창·대사 칸은 잘라 글자를 덮지 않는다. 새 저장 열쇠 없음.
+     window.__SBJ_V85_OFF=true 로 끈다. */
+  if(window.__SBJ_V85_OFF) return;
+
+  const LIFE=54, RINGS=3, NOTES=4;
+  const COL={mid:"#f0d090", core:"#fff8d0", ink:"#2a1a10"};
+  let age=-1, held=false, cx=96, cy=140;
+
+  if(window.__RPG&&typeof window.__RPG.freeze==="function"){
+    const _fz=window.__RPG.freeze.bind(window.__RPG);
+    window.__RPG.freeze=function(v){ held=!!v; return _fz(v); };
+  }
+
+  function here(){
+    if(window.__SBJ_V85_OFF||!st||st.mode!=="battle"||!st.battle) return false;
+    return age>=0&&age<=LIFE;
+  }
+  function port(){
+    const ens=(st.battle&&st.battle.enemies)||[];
+    const e=ens.find(function(x){ return x&&x.phase2&&x.hp>0; })||ens.find(function(x){ return x&&x.boss; })||ens[0];
+    if(e&&e._rhyX!=null){ cx=e._rhyX*2; cy=e._rhyY*2; }
+    return {x:cx,y:cy};
+  }
+  function startBurst(e){
+    if(window.__SBJ_V85_OFF||!e) return;
+    age=0;
+    if(e._rhyX!=null){ cx=e._rhyX*2; cy=e._rhyY*2; }
+  }
+  function tick(){ if(age>=0&&!held){ age++; if(age>LIFE) age=-1; } }
+
+  function noteGlyph(x,y,s,a){
+    ctx.globalAlpha=Math.max(0,Math.min(1,a));
+    ctx.fillStyle=COL.ink;
+    ctx.beginPath(); ctx.ellipse(x,y,3.2*s+0.8,2.2*s+0.8,-0.35,0,Math.PI*2); ctx.fill();
+    ctx.fillRect(Math.round(x+2.0*s), Math.round(y-8*s)-1, 2, Math.round(8*s)+2);
+    ctx.fillStyle=COL.core;
+    ctx.beginPath(); ctx.ellipse(x,y,3.0*s,2.1*s,-0.35,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle=COL.mid;
+    ctx.fillRect(Math.round(x+2.2*s), Math.round(y-8*s), 1.4, Math.round(8*s));
+    ctx.beginPath();
+    ctx.moveTo(Math.round(x+3.4*s), Math.round(y-8*s));
+    ctx.lineTo(Math.round(x+7.2*s), Math.round(y-5.6*s));
+    ctx.lineTo(Math.round(x+3.4*s), Math.round(y-4.0*s));
+    ctx.closePath(); ctx.fill();
+    ctx.globalAlpha=1;
+  }
+
+  function drawBurst(){
+    if(window.__SBJ_V85_OFF||!st) return;
+    tick();
+    if(!here()) return;
+    const p=port();
+    const u=age/LIFE;
+    ctx.save();
+    ctx.setTransform(1,0,0,1,0,0);
+    ctx.imageSmoothingEnabled=false;
+    // 상태창(논리 y=120 → 캔버스 240)과 대사 칸을 가리지 않는다
+    ctx.beginPath(); ctx.rect(0,0,384,236); ctx.clip();
+    ctx.globalCompositeOperation="lighter";
+    for(let i=0;i<RINGS;i++){
+      const ru=u-i*0.14;
+      if(ru<=0||ru>=1) continue;
+      ctx.globalAlpha=0.72*(1-ru);
+      ctx.strokeStyle=COL.mid; ctx.lineWidth=2;
+      ctx.beginPath(); ctx.arc(p.x,p.y,10+ru*52,0,Math.PI*2); ctx.stroke();
+    }
+    ctx.globalCompositeOperation="source-over";
+    for(let k=0;k<NOTES;k++){
+      const ang=-0.85+k*0.58, dist=14+u*38;
+      const nx=p.x+Math.cos(ang)*dist, ny=p.y+Math.sin(ang)*dist-4;
+      if(ny>230) continue;
+      noteGlyph(nx,ny,0.95,Math.max(0.35,1-u*0.85));
+    }
+    ctx.restore();
+  }
+
+  if(typeof checkPhase==="function"){
+    const _cp=checkPhase;
+    checkPhase=function(e){
+      const was=!!(e&&e.phase2);
+      const r=_cp.apply(this,arguments);
+      try{ if(e&&e.phase2&&!was) startBurst(e); }catch(err){}
+      return r;
+    };
+  }
+  if(typeof drawBattle==="function"){
+    const _db=drawBattle;
+    drawBattle=function(){
+      const r=_db.apply(this,arguments);
+      try{ drawBurst(); }catch(err){}
+      return r;
+    };
+  }
+
+  function prime(opts){
+    opts=opts||{};
+    if(opts.t!=null) age=Math.max(0,Math.min(LIFE,opts.t|0));
+    else if(opts.u!=null) age=Math.round(Math.max(0,Math.min(0.95,opts.u))*LIFE);
+    else age=12;
+    const p=port(); cx=p.x; cy=p.y;
+  }
+  function clearAll(){ age=-1; }
+
+  window.__SBJ_V85={
+    LIFE:LIFE,
+    here:here,
+    age:function(){ return age; },
+    port:port,
+    prime:prime,
+    clear:clearAll,
+    start:startBurst
+  };
+})();
+/* ===== v85 END ===== */
 
 })();
 })();
