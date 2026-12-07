@@ -28397,7 +28397,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
 (function(){
   const NAV=window.__SBJ_NAV, RQ=window.__SBJ_REQ;
   if(!NAV||!window.__RPG) return;
-  const BUILD="v83", SW_NAME="saebyeokjong-pwa-v83";
+  const BUILD="v84", SW_NAME="saebyeokjong-pwa-v84";
 
   /* ---------- 길잡이: 목표 글(goalText)에서 말투와 갈 곳을 고른다 ----------
      goalText가 진행 깃발을 읽어 만든 글을 기준으로 삼으므로, 목표 글이 바뀌어도 오래된 안내가 남지 않는다.
@@ -35997,13 +35997,15 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
 /* ===== v82 END ===== */
 /* ===== v83 START: 울림 둑방에 놓은 방울들이 서로 소리를 건넨다 (tools/v83/v83_section.js → inject_v83.py) ===== */
 (function(){
-  /* 7장 울림 둑방(weir)에 마을 방울을 둘 이상 올려 두면, 방울 사이로 작은 금빛 음점이
+  /* 7장 울림 둑방(weir)에 마을 방울을 둘 이상 올려 두면, 받침 사이로 작은 금빛 음점이
      번갈아 건너간다. 테마는 「소리를 나누다」—네 방울이 위아래로 번갈아 운다는 말의 그림.
-     이야기 수치·대사·받침 자리·저장 열쇠는 그대로. window.__SBJ_V83_OFF=true 로 끈다. */
+     v84: 건너는 점은 짧은 꼬리를 단 작은 음표로, 받침 방울은 등불 불꽃과 구별되는 종 모양,
+     음표가 닿을 때 그 받침에만 짧은 빛무리가 숨 쉰다. 이야기 수치·대사·받침 자리·저장 열쇠는 그대로.
+     window.__SBJ_V83_OFF=true 로 끈다. */
   if(window.__SBJ_V83_OFF) return;
 
-  const PERIOD=88, TRAIL=4;
-  const COL={core:"#fff6c4", mid:"#ffd878", dim:"#e0a840"};
+  const PERIOD=88, TRAIL=3;
+  const COL={core:"#fff8d0", mid:"#ffe07a", dim:"#d8a848", ink:"#2a1a10", bell:"#f0d070", bell2:"#c89838"};
   let age=0, held=false, ringU=-1, ringAt=-1;
 
   if(window.__RPG&&typeof window.__RPG.freeze==="function"){
@@ -36034,7 +36036,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     const a=((age%span)+span)%span;
     const seg=Math.floor(a/PERIOD)%n, u=(a%PERIOD)/PERIOD;
     const eu=u*u*(3-2*u);
-    return {n:n, seg:seg, u:u, eu:eu, span:span};
+    return {n:n, seg:seg, u:u, eu:eu, span:span, dest:(seg+1)%n};
   }
   function kHop(){ const h=hop(); return h?h.u:0; }
 
@@ -36042,51 +36044,94 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     if(window.__SBJ_V83_OFF||!here()||placed().length<2){ ringU=-1; return; }
     if(!held) age++;
     const h=hop();
-    if(h&&h.u<0.08&&ringAt!==h.seg){ ringAt=h.seg; ringU=0; }
-    if(ringU>=0&&!held){ ringU++; if(ringU>22) ringU=-1; }
+    // 음표가 다음 받침에 닿을 때 그 자리에만 짧은 빛무리
+    if(h&&h.u>=0.86&&ringAt!==h.dest){ ringAt=h.dest; ringU=0; }
+    if(ringU>=0&&!held){ ringU++; if(ringU>20) ringU=-1; }
   }
 
-  function dot(x,y,r,col,a){
+  function noteGlyph(x,y,s,a){
     ctx.globalAlpha=Math.max(0,Math.min(1,a));
-    ctx.fillStyle=col;
+    ctx.fillStyle=COL.ink;
+    ctx.beginPath(); ctx.ellipse(x,y,3.4*s+1,2.4*s+1,-0.35,0,Math.PI*2); ctx.fill();
+    ctx.fillRect(Math.round(x+2.2*s), Math.round(y-9*s)-1, 2, Math.round(9*s)+2);
+    ctx.fillStyle=COL.core;
+    ctx.beginPath(); ctx.ellipse(x,y,3.3*s,2.3*s,-0.35,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle=COL.mid;
+    ctx.fillRect(Math.round(x+2.4*s), Math.round(y-9*s), 1.6, Math.round(9*s));
+    ctx.beginPath();
+    ctx.moveTo(Math.round(x+3.8*s), Math.round(y-9*s));
+    ctx.lineTo(Math.round(x+8.2*s), Math.round(y-6.2*s));
+    ctx.lineTo(Math.round(x+3.8*s), Math.round(y-4.4*s));
+    ctx.closePath(); ctx.fill();
+    ctx.globalAlpha=1;
+  }
+  function trailDot(x,y,r,a){
+    ctx.globalAlpha=Math.max(0,Math.min(1,a));
+    ctx.fillStyle=COL.ink;
+    ctx.beginPath(); ctx.arc(x,y,r+0.8,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle=COL.mid;
     ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.fill();
     ctx.globalAlpha=1;
   }
-  function ring(x,y,r,col,a){
+  function ring(x,y,r,a){
+    ctx.save();
+    ctx.globalCompositeOperation="lighter";
     ctx.globalAlpha=Math.max(0,Math.min(1,a));
-    ctx.strokeStyle=col; ctx.lineWidth=1.5;
+    ctx.strokeStyle=COL.mid; ctx.lineWidth=1.6;
     ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.stroke();
-    ctx.globalAlpha=1;
+    ctx.restore();
   }
+  function bell(x,y){
+    // 등불 불꽃과 달리, 어두운 윤곽의 작은 종(몸통·걸쇠·혀)
+    const ink=COL.ink, gold=COL.bell, shade=COL.bell2;
+    function body(ox,oy,c){
+      ctx.fillStyle=c;
+      ctx.beginPath();
+      ctx.moveTo(x-3+ox,y-5+oy); ctx.lineTo(x+3+ox,y-5+oy);
+      ctx.lineTo(x+5+ox,y+3+oy); ctx.quadraticCurveTo(x,y+6+oy,x-5+ox,y+3+oy);
+      ctx.closePath(); ctx.fill();
+    }
+    body(0,1,ink); body(0,0,gold);
+    ctx.fillStyle=shade;
+    ctx.fillRect(x-4,y-7,8,2);
+    ctx.fillStyle=ink;
+    ctx.fillRect(x-5,y-8,10,2);
+    ctx.fillStyle=gold;
+    ctx.fillRect(x-4,y-8,8,2);
+    ctx.fillStyle=ink;
+    ctx.fillRect(x-1,y-10,2,3);
+    ctx.fillStyle=shade;
+    ctx.fillRect(x-1,y+3,2,3);
+  }
+
   function drawShare(){
     if(window.__SBJ_V83_OFF||!st) return;
     tickShare();
     if(!here()) return;
     const pts=tops();
-    if(pts.length<2) return;
-    const h=hop(); if(!h) return;
+    if(!pts.length) return;
     ctx.save();
     ctx.setTransform(1,0,0,1,0,0);
     ctx.imageSmoothingEnabled=false;
-    ctx.globalCompositeOperation="lighter";
-    const a=pts[h.seg], b=pts[(h.seg+1)%pts.length];
-    const x=a.x+(b.x-a.x)*h.eu, y=a.y+(b.y-a.y)*h.eu-Math.sin(h.u*Math.PI)*6;
-    for(let i=TRAIL-1;i>=0;i--){
-      const t=h.eu-i*0.07;
-      if(t<=0) continue;
-      const tx=a.x+(b.x-a.x)*t, ty=a.y+(b.y-a.y)*t-Math.sin(Math.max(0,t)*Math.PI)*6;
-      dot(tx,ty,3.0-i*0.35,i?COL.dim:COL.mid,0.7-i*0.12);
+    ctx.globalCompositeOperation="source-over";
+    pts.forEach(function(p){ bell(p.x,p.y); });
+    const h=hop();
+    if(h&&pts.length>=2){
+      const a=pts[h.seg], b=pts[h.dest];
+      const x=a.x+(b.x-a.x)*h.eu, y=a.y+(b.y-a.y)*h.eu-Math.sin(h.u*Math.PI)*7;
+      for(let i=TRAIL;i>=1;i--){
+        const t=h.eu-i*0.08;
+        if(t<=0) continue;
+        const tx=a.x+(b.x-a.x)*t, ty=a.y+(b.y-a.y)*t-Math.sin(Math.max(0,t)*Math.PI)*7;
+        trailDot(tx,ty,3.2-i*0.45,0.55-i*0.12);
+      }
+      noteGlyph(x,y,1,1);
+      if(ringU>=0){
+        const dst=pts[ringAt]||b;
+        const ru=ringU/20;
+        ring(dst.x,dst.y,7+ru*11,0.7*(1-ru));
+      }
     }
-    dot(x,y,6.2,COL.mid,0.95);
-    dot(x,y,3.2,COL.core,1);
-    if(ringU>=0){
-      const src=ringAt===h.seg?a:pts[ringAt]||a;
-      const ru=ringU/22;
-      ring(src.x,src.y,6+ru*12,COL.mid,0.85*(1-ru));
-    }
-    // 받는 방울이 잠깐 숨 쉰다
-    const breathe=h.u>0.72? (h.u-0.72)/0.28 : 0;
-    if(breathe>0) dot(b.x,b.y,6+breathe*5,COL.mid,0.45*breathe);
     ctx.restore();
   }
 
@@ -36105,8 +36150,14 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     const seg=opts.seg!=null?opts.seg:0;
     const u=opts.u!=null?opts.u:0.45;
     age=Math.round((seg+Math.max(0,Math.min(0.95,u)))*PERIOD);
-    ringU=opts.ring!=null?opts.ring:-1;
-    ringAt=seg;
+    if(opts.ring!=null){
+      ringU=opts.ring;
+      ringAt=opts.dest!=null?opts.dest:((seg+1)%n);
+    }else{
+      const h=hop();
+      if(h&&h.u>=0.86){ ringAt=h.dest; ringU=0; }
+      else { ringU=-1; ringAt=-1; }
+    }
   }
   function clearAll(){ age=0; ringU=-1; ringAt=-1; }
 
@@ -36118,11 +36169,124 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     hop:hop,
     k:kHop,
     age:function(){ return age; },
+    ring:function(){ return {u:ringU,at:ringAt}; },
     prime:prime,
     clear:clearAll
   };
 })();
 /* ===== v83 END ===== */
+/* ===== v84 START: 둑방 음표는 또렷이, 두 번째 새벽엔 첫 새벽의 여운이 남는다 (tools/v84/v84_section.js → inject_v84.py) ===== */
+(function(){
+  /* 1) 울림 둑방의 나눔 음표·받침 종 모양·닿을 때 빛무리는 tools/v83/v83_section.js 를 v84에서 다듬었다.
+     2) 두 번째 새벽(st.ng.on)의 바깥 길에서는, 일행 왼쪽에 옅은 음표가 짧게 떨어져 사라진다.
+        이미 들은 새벽의 여운. 할 일 띠·꼬리표와는 겹치지 않는다. 새 저장 열쇠 없음.
+        이야기 수치는 그대로. window.__SBJ_V84_OFF=true 로 끈다. */
+  if(window.__SBJ_V84_OFF) return;
+
+  const OUT={town:1,world:1,mist:1,welltown:1,reedferry:1,bellyard:1};
+  const FALL=160;
+  let age=0, held=false;
+
+  if(window.__RPG&&typeof window.__RPG.freeze==="function"){
+    const _fz=window.__RPG.freeze.bind(window.__RPG);
+    window.__RPG.freeze=function(v){ held=!!v; return _fz(v); };
+  }
+
+  function ngOn(){ return !!(st&&st.ng&&st.ng.on); }
+  function here(){
+    if(window.__SBJ_V84_OFF||!st||!ngOn()) return false;
+    if(st.mode!=="play"||st.battle||st.menu) return false;
+    return !!OUT[st.mapId];
+  }
+  function tickDawn(){ if(here()&&!held) age++; }
+
+  function anchor(){
+    const cam=typeof camera==="function"?camera():{camX:0,camY:0};
+    const S=2, ts=typeof TS==="number"?TS:16;
+    return {
+      x:Math.round((st.x+0.5)*ts*S-cam.camX*S),
+      y:Math.round((st.y-0.15)*ts*S-cam.camY*S)
+    };
+  }
+  function fall(){
+    if(!here()) return null;
+    const u=(age%FALL)/FALL;
+    const a=anchor();
+    const x=a.x-46+Math.sin(age*0.02)*6;
+    const y=a.y-40+u*28;
+    // 할 일 띠(캔버스 바닥 ≈160)나 머리줄 위로 올라가지 않는다.
+    if(y<168) return null;
+    return {u:u, x:x, y:y, a:u<0.12?u/0.12:(u>0.78?(1-u)/0.22:1)};
+  }
+
+  function drawDawn(){
+    if(window.__SBJ_V84_OFF||!st) return;
+    tickDawn();
+    if(!here()) return;
+    const f=fall();
+    if(!f) return;
+    ctx.save();
+    ctx.setTransform(1,0,0,1,0,0);
+    ctx.imageSmoothingEnabled=false;
+    ctx.globalCompositeOperation="source-over";
+    // 짧은 꼬리
+    for(let i=3;i>=1;i--){
+      const ty=f.y-i*5, ta=(0.35-i*0.08)*f.a;
+      if(ty<168) continue;
+      ctx.globalAlpha=Math.max(0,ta);
+      ctx.fillStyle="#3a2a14";
+      ctx.beginPath(); ctx.arc(f.x,ty,2.2-i*0.3,0,Math.PI*2); ctx.fill();
+      ctx.fillStyle="#ffe9a8";
+      ctx.beginPath(); ctx.arc(f.x,ty,1.6-i*0.25,0,Math.PI*2); ctx.fill();
+    }
+    ctx.globalAlpha=Math.max(0,Math.min(1,f.a));
+    ctx.fillStyle="#3a2a14";
+    ctx.beginPath(); ctx.ellipse(f.x,f.y,3.4,2.4,-0.35,0,Math.PI*2); ctx.fill();
+    ctx.fillRect(Math.round(f.x+2),Math.round(f.y-9),2,10);
+    ctx.fillStyle="#ffe9a8";
+    ctx.beginPath(); ctx.ellipse(f.x,f.y,2.8,2.0,-0.35,0,Math.PI*2); ctx.fill();
+    ctx.fillRect(Math.round(f.x+2.2),Math.round(f.y-9),1.4,9);
+    if(f.u>0.82){
+      const ru=(f.u-0.82)/0.18;
+      ctx.save();
+      ctx.globalCompositeOperation="lighter";
+      ctx.globalAlpha=0.45*(1-ru)*f.a;
+      ctx.strokeStyle="#f0d090"; ctx.lineWidth=1.4;
+      ctx.beginPath(); ctx.arc(f.x,f.y+2,5+ru*8,0,Math.PI*2); ctx.stroke();
+      ctx.restore();
+    }
+    ctx.globalAlpha=1;
+    ctx.restore();
+  }
+
+  if(typeof drawWorld==="function"){
+    const _dw=drawWorld;
+    drawWorld=function(){
+      const r=_dw.apply(this,arguments);
+      try{ drawDawn(); }catch(e){}
+      return r;
+    };
+  }
+
+  function prime(opts){
+    opts=opts||{};
+    const u=opts.u!=null?opts.u:0.4;
+    age=Math.round(Math.max(0,Math.min(0.9,u))*FALL);
+  }
+  function clearAll(){ age=0; }
+
+  window.__SBJ_V84={
+    FALL:FALL,
+    here:here,
+    ng:ngOn,
+    fall:fall,
+    age:function(){ return age; },
+    prime:prime,
+    clear:clearAll,
+    maps:function(){ return Object.keys(OUT); }
+  };
+})();
+/* ===== v84 END ===== */
 
 })();
 })();
