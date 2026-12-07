@@ -29364,7 +29364,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
 (function(){
   const NAV=window.__SBJ_NAV, RQ=window.__SBJ_REQ;
   if(!NAV||!window.__RPG) return;
-  const BUILD="v105", SW_NAME="saebyeokjong-pwa-v105";
+  const BUILD="v106", SW_NAME="saebyeokjong-pwa-v106";
 
   /* ---------- 길잡이: 목표 글(goalText)에서 말투와 갈 곳을 고른다 ----------
      goalText가 진행 깃발을 읽어 만든 글을 기준으로 삼으므로, 목표 글이 바뀌어도 오래된 안내가 남지 않는다.
@@ -41534,6 +41534,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
 
   function paintPager(m){
     lastCues=null;
+    if(window.__SBJ_V106&&window.__SBJ_V106.on()) return;      // v106이 더 큰 표시를 그린다
     if(!m||m.kind!=="status") return;
     const n=(st.party||[]).length;
     if(n<=1||!lastPager) return;
@@ -41552,6 +41553,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   }
 
   function tap(point){
+    if(window.__SBJ_V106&&window.__SBJ_V106.on()) return false;
     if(!on()||!lastCues||!st.menu||st.menu.kind!=="status") return false;
     const n=(st.party||[]).length;
     if(n<=1||!point) return false;
@@ -41617,6 +41619,87 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   };
 })();
 /* ===== v105 END ===== */
+/* ===== v106 START: 동료 넘김 ◀▶를 키우고(6×10), 글과 5픽셀·장식과 3픽셀 띄우고, 터치 칸을 28×28로 (tools/v106/v106_section.js → inject_v106.py) ===== */
+(function(){
+  if(window.__SBJ_V106_OFF) return;
+  const _dm=drawMenu;
+  const CW=6, CH=10, GAPX=5, HIT=28;
+  let lastErr="", cues=null;
+  function on(){ return !window.__SBJ_V106_OFF; }
+  function gold(){ return (typeof COL!=="undefined"&&COL.gold)||"#e8c86a"; }
+  function meas(s,sz){ try{ return window.__RPG.measurePx(String(s||""),sz||11)||0; }catch(e){ return String(s||"").length*8; } }
+  function ornL(w){ if(w.slim||w.h<28||w.w<35) return 2; return w.h<36?8:11; }
+  function pulse(){ return 0.55+0.40*Math.sin((((st&&st.tick)|0))*0.16); }
+  function tri(x,y,dir,a){
+    ctx.save(); ctx.setTransform(1,0,0,1,0,0); ctx.globalAlpha=a;
+    const X=(x|0)*2, Y=(y|0)*2, w=CW*2, h=CH*2;
+    ctx.fillStyle=gold(); ctx.beginPath();
+    if(dir<0){ ctx.moveTo(X+w,Y); ctx.lineTo(X,Y+h/2); ctx.lineTo(X+w,Y+h); }
+    else { ctx.moveTo(X,Y); ctx.lineTo(X+w,Y+h/2); ctx.lineTo(X,Y+h); }
+    ctx.closePath(); ctx.fill(); ctx.restore();
+  }
+  const PAGER=/^\d+ \/ \d+$/;
+  drawMenu=function(){
+    cues=null;
+    if(!on()||typeof st==="undefined"||!st||st.mode!=="menu"||!st.menu||st.menu.kind!=="status") return _dm.apply(this,arguments);
+    const n=(st.party||[]).length;
+    let pager=null, firstWin=null;
+    const t=text, wfn=win;
+    win=function(x,y,w,h,o){ if(!firstWin) firstWin={x:x,y:y,w:w,h:h,slim:!!(o&&o.slim)}; return wfn.apply(this,arguments); };
+    text=function(s,x,y,c,sz,al,role){
+      if(n>1&&al==="right"&&PAGER.test(String(s))&&firstWin){
+        const right=firstWin.x+firstWin.w-ornL(firstWin)-3;               // 모서리 장식에서 3픽셀
+        x=Math.min(x,right-CW-GAPX);
+        pager={s:String(s),x:x,y:y,sz:sz||11,w:meas(s,sz||11)};
+      }
+      return t.call(this,s,x,y,c,sz,al,role);
+    };
+    let r;
+    try{ r=_dm.apply(this,arguments); }
+    catch(e){ lastErr=String(e&&e.stack||e); }
+    finally{ text=t; win=wfn; }
+    if(pager){
+      const cy=pager.y+2, a=pulse();
+      const lx=Math.round(pager.x-pager.w-GAPX-CW), rx=Math.round(pager.x+GAPX);
+      tri(lx,cy,-1,a); tri(rx,cy,1,a);
+      const hy=Math.max(0,Math.round(cy+CH/2-HIT/2));
+      cues=[
+        {dir:-1,x:lx,y:cy,w:CW,h:CH,hx:lx+CW/2-HIT/2,hy:hy,hw:HIT,hh:HIT},
+        {dir:1, x:rx,y:cy,w:CW,h:CH,hx:rx+CW/2-HIT/2,hy:hy,hw:HIT,hh:HIT}
+      ];
+      // 두 터치 칸이 겹치지 않게 가운데(글) 쪽을 잘라낸다
+      const mid=(lx+CW+rx)/2;
+      cues[0].hw=Math.max(8,mid-cues[0].hx); cues[1].hw=Math.max(8,cues[1].hx+HIT-mid); cues[1].hx=mid;
+    }
+    return r;
+  };
+  function tap(point){
+    if(!on()||!cues||!st.menu||st.menu.kind!=="status"||!point) return false;
+    const n=(st.party||[]).length; if(n<=1) return false;
+    for(let i=0;i<cues.length;i++){
+      const c=cues[i];
+      if(point.x>=c.hx&&point.x<c.hx+c.hw&&point.y>=c.hy&&point.y<c.hy+c.hh){
+        st.menu.idx=(st.menu.idx+(c.dir<0?n-1:1))%n;
+        if(typeof sfx==="function") sfx("menu"); else if(typeof audio!=="undefined"&&audio.sfx&&audio.sfx.menu) audio.sfx.menu();
+        if(typeof sr==="function") sr();
+        return true;
+      }
+    }
+    return false;
+  }
+  (function wire(){
+    const cv=window.__RPG&&window.__RPG.canvas;
+    if(!cv||cv.__v106Tap) return; cv.__v106Tap=true;
+    cv.addEventListener("pointerdown",function(e){
+      if(!on()||typeof st==="undefined"||!st||st.mode!=="menu"||!st.menu||st.menu.kind!=="status") return;
+      const r=cv.getBoundingClientRect(), WW=typeof W==="number"?W:192, HH=typeof H==="number"?H:288;
+      const p={x:(e.clientX-r.left)*WW/Math.max(1,r.width), y:(e.clientY-r.top)*HH/Math.max(1,r.height)};
+      if(tap(p)){ e.preventDefault(); e.stopPropagation(); }
+    },true);
+  })();
+  window.__SBJ_V106={on:on,err:function(){ return lastErr; },cues:function(){ return cues; },tap:tap,consts:{CW:CW,CH:CH,GAPX:GAPX,HIT:HIT}};
+})();
+/* ===== v106 END ===== */
 
 })();
 })();
