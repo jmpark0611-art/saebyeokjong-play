@@ -28397,7 +28397,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
 (function(){
   const NAV=window.__SBJ_NAV, RQ=window.__SBJ_REQ;
   if(!NAV||!window.__RPG) return;
-  const BUILD="v85", SW_NAME="saebyeokjong-pwa-v85";
+  const BUILD="v86", SW_NAME="saebyeokjong-pwa-v86";
 
   /* ---------- 길잡이: 목표 글(goalText)에서 말투와 갈 곳을 고른다 ----------
      goalText가 진행 깃발을 읽어 만든 글을 기준으로 삼으므로, 목표 글이 바뀌어도 오래된 안내가 남지 않는다.
@@ -36406,6 +36406,161 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   };
 })();
 /* ===== v85 END ===== */
+/* ===== v86 START: 싸움 아래 초상 띠에 체·기를 밝히고, 도감에서 한 구역을 다 들으면 짧게 적는다 (tools/v86/v86_section.js → inject_v86.py) ===== */
+(function(){
+  /* 1) 싸움 화면 아래 초상 띠의 이름 없는 분홍 막대는 체력 칸이다. 체력·기력 숫자와 짧은 이름(체·기)을
+        붙여 뜻을 밝히고, 혼자일 때 비어 보이던 오른쪽도 그 칸으로 채운다. 남는 높이가 모자라 띠가
+        숨는 조건(leftover<26)은 그대로다.
+     2) 만난 짐승 기록에서 한 구역의 짐승을 모두 만나면, 목록 아래 한 줄로
+        「(구역)의 소리를 모두 들었다.」가 금빛으로 남는다. 전체를 다 들으면 「짐승들의 소리를 모두 들었다.」
+        새 저장 열쇠 없음. 이야기 수치는 그대로. window.__SBJ_V86_OFF=true 로 끈다. */
+  if(window.__SBJ_V86_OFF) return;
+
+  let lastStrip=null, lastDex="", lastErr="";
+  const C={tx:"#f4efe0", dim:"#b8c0d4", gold:"#e8c86a", hp:"#e07088", hpLo:"#d05050", hpHi:"#f0a0a8", mp:"#7098e8", mpHi:"#a8c8ff", ink:"#201830", panel:"rgba(16,10,24,0.94)"};
+
+  function mpx(s,z){
+    try{ return window.__RPG.measurePx(String(s),z); }catch(e){ return String(s).length*z; }
+  }
+  function fit(cands,w,z){
+    z=z||8; w=w||158;
+    for(let i=0;i<cands.length;i++){ if(mpx(cands[i],z)<=w) return cands[i]; }
+    return cands[cands.length-1];
+  }
+
+  /* ---- 아래 초상 띠 ---- */
+  function stripBox(){
+    if(typeof LANE==="undefined"||!LANE||typeof H!=="number") return null;
+    const leftover=H-(LANE.y+LANE.h);
+    if(leftover<26) return null;
+    const h=Math.min(40, leftover-1);
+    return {y:H-h, h:h, leftover:leftover};
+  }
+  function drawStrip(){
+    if(window.__SBJ_V86_OFF||!st||st.mode!=="battle"||!st.battle){ lastStrip=null; return; }
+    const box=stripBox(); if(!box){ lastStrip=null; return; }
+    const party=st.party||[]; if(!party.length){ lastStrip=null; return; }
+    const labs=[];
+    const y2=box.y*2, h2=box.h*2;
+    const n=party.length;
+    const slotW=n===1?(384-24):Math.floor((384-24)/n);
+    ctx.save();
+    ctx.setTransform(1,0,0,1,0,0);
+    ctx.imageSmoothingEnabled=false;
+    party.forEach(function(p,i){
+      const x=16+i*slotW;
+      const ph=h2-8, pw=Math.round(ph*0.72);
+      const px=x, coverX=px+pw+2, coverW=Math.max(8, x+slotW-(px+pw)-4);
+      ctx.fillStyle=C.panel;
+      ctx.fillRect(coverX, y2+2, coverW, h2-4);
+      ctx.setTransform(2,0,0,2,0,0);
+      const lx=coverX/2, ly=(y2+6)/2, lw=coverW/2, lh=(h2-8)/2;
+      const dead=p.hp<=0;
+      const nameC=dead?"#886868":C.tx;
+      if(typeof text==="function") text(p.name, lx+1, ly, nameC, 8);
+      const hpS="체 "+p.hp+"/"+p.maxHp;
+      const mpS="기 "+p.mp+"/"+p.maxMp;
+      labs.push({id:p.id,name:p.name,hp:hpS,mp:mpS});
+      const hpC=dead?C.dim:(p.hp/Math.max(1,p.maxHp)<0.3?C.hpLo:C.hpHi);
+      const mpC=dead?C.dim:C.mpHi;
+      function row(lab, ratio, col, y, lo){
+        if(typeof text==="function") text(lab, lx+1, y, col, 8);
+        const tw=mpx(lab,8)+3;
+        const bw=Math.max(16, lw-tw-3);
+        if(typeof rr==="function"){
+          rr(lx+1+tw, y+2, bw, 4, C.ink);
+          rr(lx+1+tw, y+2, Math.max(0,bw*Math.max(0,Math.min(1,ratio))), 4, lo||col);
+        }
+      }
+      if(lh>=28){
+        row(hpS, p.hp/Math.max(1,p.maxHp), hpC, ly+10, p.hp/Math.max(1,p.maxHp)<0.3?C.hpLo:C.hp);
+        row(mpS, p.mp/Math.max(1,p.maxMp), mpC, ly+20, C.mp);
+      }else{
+        const y=ly+11;
+        const gap=4;
+        const hpW=mpx(hpS,8)+3, mpW=mpx(mpS,8)+3;
+        const bar=Math.max(12, Math.floor((lw-hpW-mpW-gap-2)/2));
+        if(typeof text==="function"){
+          text(hpS, lx+1, y, hpC, 8);
+          text(mpS, lx+1+hpW+bar+gap, y, mpC, 8);
+        }
+        if(typeof rr==="function"){
+          rr(lx+1+hpW, y+2, bar, 4, C.ink);
+          rr(lx+1+hpW, y+2, Math.max(0,bar*p.hp/Math.max(1,p.maxHp)), 4, p.hp/Math.max(1,p.maxHp)<0.3?C.hpLo:C.hp);
+          const mx=lx+1+hpW+bar+gap+mpW;
+          rr(mx, y+2, bar, 4, C.ink);
+          rr(mx, y+2, Math.max(0,bar*p.mp/Math.max(1,p.maxMp)), 4, C.mp);
+        }
+      }
+      ctx.setTransform(1,0,0,1,0,0);
+    });
+    ctx.restore();
+    lastStrip={box:box,labs:labs,n:party.length};
+  }
+
+  /* ---- 도감 구역 완성 ---- */
+  function idsOf(region){
+    const D=window.__SBJ_DEX; if(!D||!D.data) return [];
+    if(!region) return D.data.map(function(d){ return d.id; });
+    return D.data.filter(function(d){ return d.region===region; }).map(function(d){ return d.id; });
+  }
+  function doneOf(region){
+    const D=window.__SBJ_DEX; if(!D||typeof D.entry!=="function") return {n:0,met:0,ok:false};
+    const ids=idsOf(region);
+    let met=0;
+    ids.forEach(function(id){ const e=D.entry(id); if(e&&e.met) met++; });
+    return {n:ids.length, met:met, ok:ids.length>0&&met===ids.length};
+  }
+  function lineOf(region){
+    const d=doneOf(region); if(!d.ok) return "";
+    if(!region) return fit(["짐승들의 소리를 모두 들었다.","모든 짐승의 소리를 들었다.","소리를 모두 들었다."]);
+    return fit([region+"의 소리를 모두 들었다.","「"+region+"」의 소리를 다 들었다.","이 길의 소리를 모두 들었다."]);
+  }
+  function curRegion(){
+    const D=window.__SBJ_DEX; if(!D||typeof D.state!=="function") return null;
+    const s=D.state(); if(!s||!s.open||s.view==="page") return undefined;
+    if(!s.flt) return "";
+    return (D.regions||[])[s.flt-1]||"";
+  }
+  function drawDexMark(){
+    if(window.__SBJ_V86_OFF||!st||st.mode!=="menu"||!st.menu||st.menu.kind!=="x52dex") return;
+    if(st.menu.view==="page") return;
+    const region=curRegion(); if(region===undefined){ lastDex=""; return; }
+    const line=lineOf(region); if(!line){ lastDex=""; return; }
+    // 목록 아래 박자 맞춤 줄(y=252)을 가리고 한 줄로 적는다. 쓰러뜨림·도장·조작 줄은 그대로.
+    if(typeof rr==="function") rr(16,250,160,12,"#14101c");
+    if(typeof text==="function") text(line,18,252,C.gold,8);
+    lastDex=line;
+  }
+
+  if(typeof drawBattle==="function"){
+    const _db=drawBattle;
+    drawBattle=function(){
+      const r=_db.apply(this,arguments);
+      try{ drawStrip(); }catch(e){ lastErr=String(e&&e.stack||e); }
+      return r;
+    };
+  }
+  if(typeof drawMenu==="function"){
+    const _dm=drawMenu;
+    drawMenu=function(){
+      const r=_dm.apply(this,arguments);
+      try{ drawDexMark(); }catch(e){ lastErr=String(e&&e.stack||e); }
+      return r;
+    };
+  }
+
+  window.__SBJ_V86={
+    strip:stripBox,
+    done:doneOf,
+    line:lineOf,
+    region:curRegion,
+    lastStrip:function(){ return lastStrip; },
+    lastDex:function(){ return lastDex; },
+    err:function(){ return lastErr; }
+  };
+})();
+/* ===== v86 END ===== */
 
 })();
 })();
