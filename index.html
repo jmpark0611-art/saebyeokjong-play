@@ -26650,6 +26650,74 @@ const g=fieldGoalText();lastGoal=g;if(g)goalShown=g;
   window.__RPG.goalHeading=function(){ return goalHeading||""; };
 })();
 /* ===== v81 BANNER END ===== */
+/* ===== v82 LABEL START ===== */
+(function(){
+  /* 지도 건물 이름표: 다음 Galmuri 크기(9→11)와 1px 짙은 윤곽, 받침은 글보다 한 둘레 크게.
+     받침이 화면·안내 띠·머리줄을 넘기지 않게 자리를 맞춘다. 윤곽은 text()를 반복하지 않고
+     그려, 겹침 검사가 같은 글자를 여러 번 세지 않게 한다. window.__SBJ_V82_OFF 로 끈다. */
+  const FS=11, PH=17, PAD=12, INK="#0a0810", PLATE="rgba(22,16,28,0.96)";
+  const FONT='11px Galmuri11, "Galmuri", monospace';
+  const DIRS=[[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[-1,1],[1,-1],[1,1]];
+  let last=[];
+  function outline(s,x,y){
+    try{
+      const off=document.createElement("canvas");
+      const g=off.getContext("2d");
+      g.font=FONT; g.textBaseline="top"; g.textAlign="left";
+      const w=Math.max(1,Math.ceil(g.measureText(s).width)+5), h=FS+6;
+      off.width=w; off.height=h;
+      g.font=FONT; g.textBaseline="top"; g.textAlign="left";
+      g.imageSmoothingEnabled=false;
+      g.fillStyle=INK;
+      for(let i=0;i<DIRS.length;i++) g.fillText(s,2+DIRS[i][0],2+DIRS[i][1]);
+      ctx.save();
+      ctx.setTransform(1,0,0,1,0,0);
+      ctx.imageSmoothingEnabled=false;
+      const px=(x|0)*2, py=(y|0)*2, dw=w*2, dh=h*2;
+      ctx.drawImage(off,0,0,w,h,px-Math.round(dw/2),py,dw,dh);
+      ctx.restore();
+    }catch(e){}
+  }
+  if(typeof drawPlaceLabel==="function"){
+    const _dpl=drawPlaceLabel;
+    drawPlaceLabel=function(label,px,py,color,symbol){
+      if(window.__SBJ_V82_OFF) return _dpl.apply(this,arguments);
+      label=String(label||"");
+      if(!label) return;
+      const lim=Math.min(fieldHintTop,H-2);
+      if(py+PH>lim&&py<H) py=lim-PH-1;
+      if(px<0||px>=W||py<=42||py>=H-2||py+PH>fieldHintTop) return;
+      const symbolWidth=symbol?15:0;
+      let tw=11;
+      try{ tw=window.__RPG.measurePx(label,FS); }catch(e){ tw=label.length*11; }
+      const width=Math.min(W-8, Math.ceil(tw)+PAD+symbolWidth+2);
+      const bx=Math.max(4,Math.min(W-width-4,Math.round(px-width/2)));
+      const by=py;
+      rr(bx,by,width,PH,PLATE);
+      rr(bx,by,width,1,color||"#e8c86a");
+      if(symbol) drawRouteSymbol(symbol,bx+10,by+Math.round(PH/2));
+      const tx=bx+(width+symbolWidth)/2, ty=by+3;
+      outline(label,tx,ty);
+      text(label,tx,ty,TX(),FS,"center");
+      last.push({label:label,x:bx,y:by,w:width,h:PH,fs:FS,tw:tw,px:px,py:py,symbol:!!symbol,
+        inPlate:tw+2<=width-2&&FS+2<=PH-2,
+        inFrame:bx>=2&&by>42&&bx+width<=W-2&&by+PH<=Math.min(fieldHintTop,H-2)+0.01});
+    };
+  }
+  window.__SBJ_V82_LABEL={
+    FS:FS, PH:PH,
+    begin:function(){ last=[]; },
+    labels:function(){ return last.slice(); }
+  };
+  if(typeof drawDoorLabels==="function"){
+    const _ddl=drawDoorLabels;
+    drawDoorLabels=function(){
+      if(window.__SBJ_V82_LABEL) window.__SBJ_V82_LABEL.begin();
+      return _ddl.apply(this,arguments);
+    };
+  }
+})();
+/* ===== v82 LABEL END ===== */
 window.__RPG.x8lines=function(){
 const out=[];TRACES.forEach(function(t){out.push.apply(out,t.lines);});
 Object.keys(NPC_LINES).forEach(function(k){Object.keys(NPC_LINES[k]).forEach(function(s){out.push.apply(out,NPC_LINES[k][s]);});});
@@ -28329,7 +28397,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
 (function(){
   const NAV=window.__SBJ_NAV, RQ=window.__SBJ_REQ;
   if(!NAV||!window.__RPG) return;
-  const BUILD="v81", SW_NAME="saebyeokjong-pwa-v81";
+  const BUILD="v82", SW_NAME="saebyeokjong-pwa-v82";
 
   /* ---------- 길잡이: 목표 글(goalText)에서 말투와 갈 곳을 고른다 ----------
      goalText가 진행 깃발을 읽어 만든 글을 기준으로 삼으므로, 목표 글이 바뀌어도 오래된 안내가 남지 않는다.
@@ -35749,7 +35817,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   const TOWER={climb:1,ascent:1,hall:1,spire:1,yard:1,nave:1,gallery:1,peak:1,keeper:1};
   const NEED=48, BURST=70;
   const COL={soli:"#8af0a0",soli2:"#c8ff8a",dalgae:"#e0b06a",dalgae2:"#fff0c8"};
-  let still=0, burst=0, lastKey="", held=false;
+  let still=0, burst=0, lastKey="", held=false, BOOST=1;
 
   if(window.__RPG&&typeof window.__RPG.freeze==="function"){
     const _fz=window.__RPG.freeze.bind(window.__RPG);
@@ -35787,21 +35855,23 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   }
   function kBurst(){ if(window.__SBJ_V81_OFF||!st||!towerHere()||moving()) return 0; return burst<=0?0:Math.max(0,Math.min(1,burst/BURST)); }
   function note(x,y,s,a,col){
-    ctx.globalAlpha=Math.max(0,Math.min(1,a));
+    const g=BOOST, ss=s*(1+(g-1)*0.5), aa=Math.max(0,Math.min(1,a*g));
+    ctx.globalAlpha=aa;
     ctx.fillStyle=col;
-    ctx.beginPath(); ctx.ellipse(x,y,2.2*s,1.6*s,0,0,Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(x,y,2.2*ss,1.6*ss,0,0,Math.PI*2); ctx.fill();
     ctx.fillRect(Math.round(x+2*s),Math.round(y-6*s),1,Math.max(2,Math.round(7*s)));
     ctx.globalAlpha=1;
   }
   function puff(x,y,r,a,col){
-    ctx.globalAlpha=Math.max(0,Math.min(1,a));
+    const g=BOOST;
+    ctx.globalAlpha=Math.max(0,Math.min(1,a*g));
     ctx.fillStyle=col;
-    ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.fill();
+    ctx.beginPath(); ctx.arc(x,y,r*(1+(g-1)*0.35),0,Math.PI*2); ctx.fill();
     ctx.globalAlpha=1;
   }
   function gleam(x,y,a){
     ctx.globalCompositeOperation="lighter";
-    ctx.globalAlpha=Math.max(0,Math.min(1,a));
+    ctx.globalAlpha=Math.max(0,Math.min(1,a*BOOST));
     ctx.fillStyle=COL.dalgae2;
     ctx.fillRect(Math.round(x-1),Math.round(y-6),2,10);
     ctx.fillRect(Math.round(x-4),Math.round(y-1),8,2);
@@ -35863,6 +35933,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     ports:ports,
     members:members,
     prime:prime, clear:clearAll,
+    boost:function(v){ if(arguments.length){ BOOST=Math.max(0.2,Math.min(2.5,+v||1)); } return BOOST; },
     plate:function(){ return 0.90; },
     goalT:function(){ try{ return window.__RPG.goalTimer(); }catch(e){ return 0; } },
     heading:function(){ try{ return window.__RPG.goalHeading(); }catch(e){ return ""; } },
@@ -35870,6 +35941,60 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   };
 })();
 /* ===== v81 END ===== */
+/* ===== v82 START: 지도 이름표는 한 단계 키우고, 탑에서 머물면 일행이 옆으로 자리를 잡는다 (tools/v82/v82_section.js → inject_v82.py) ===== */
+(function(){
+  /* 1) 건물 이름표(「종각」·「여관 푸른이불」 등)는 Galmuri 9→11, 1px 짙은 윤곽, 글이 받침·화면 밖으로
+        넘치지 않게 한다. 본문은 tools/v82/v82_label.js 가 v8 IIFE 안에서 감싼다.
+     2) 탑길에서 버릇이 드러날 만큼 머물면, 솔이·달개 그림만 리더 옆으로 몇 픽셀 옮긴다(길·충돌·걷기 좌표는
+        그대로). 버릇 빛은 조금 더 밝게. 이야기 수치·대사는 그대로. 새 저장 열쇠 없음.
+        window.__SBJ_V82_OFF=true 로 끈다. */
+  if(window.__SBJ_V82_OFF) return;
+
+  const SIDE=12, WARM=12;
+  const DV=typeof DVEC!=="undefined"?DVEC:{up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]};
+
+  if(window.__SBJ_V81&&typeof window.__SBJ_V81.boost==="function"){
+    window.__SBJ_V81.boost(1.45);
+  }
+
+  function cueing(){
+    if(window.__SBJ_V82_OFF||!st||st.mode!=="play") return 0;
+    if((st.moving|0)>0||st.dialog||st.battle||st.menu) return 0;
+    const V=window.__SBJ_V81;
+    if(!V||!V.here||!V.here()) return 0;
+    const still=V.still()||0, burst=V.burst()||0, need=V.NEED||48;
+    if(burst>0) return 1;
+    if(still<WARM) return 0;
+    return Math.max(0,Math.min(1,(still-WARM)/Math.max(1,need-WARM)));
+  }
+
+  if(typeof followerDrawPos==="function"){
+    const _fdp=followerDrawPos;
+    followerDrawPos=function(index){
+      const pos=_fdp.apply(this,arguments);
+      if(!pos||pos.hide||window.__SBJ_V82_OFF) return pos;
+      try{
+        const k=cueing();
+        if(k<=0) return pos;
+        const d=DV[st&&st.dir||"down"]||DV.down||[0,1];
+        const sign=index%2===0?-1:1;
+        pos.hx+=( -d[1])*SIDE*k*sign;
+        pos.hy+=(  d[0])*SIDE*k*sign;
+        pos.aside=k;
+      }catch(e){}
+      return pos;
+    };
+  }
+
+  window.__SBJ_V82={
+    SIDE:SIDE, FS:11, PH:17,
+    cueing:cueing,
+    labels:function(){ try{ return window.__SBJ_V82_LABEL.labels(); }catch(e){ return []; } },
+    begin:function(){ try{ window.__SBJ_V82_LABEL.begin(); }catch(e){} },
+    offs:function(){ return !!window.__SBJ_V82_OFF; }
+  };
+})();
+/* ===== v82 END ===== */
 
 })();
 })();
