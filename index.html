@@ -724,7 +724,7 @@ const EQUIPS={
   bow1:{id:"bow1",name:"바람활",slot:"weapon",atk:8,who:["soli"],price:80,desc:"시위에 바람이 실리는 활."},
   ham0:{id:"ham0",name:"청동망치",slot:"weapon",atk:5,who:["dalgae"],price:0,desc:"달개의 묵직한 망치."},
   ham1:{id:"ham1",name:"쇠망치",slot:"weapon",atk:9,who:["dalgae"],price:100,desc:"성문에서 쓰던 쇠망치."},
-  cloak0:{id:"cloak0",name:"여행겉옷",slot:"armor",def:2,who:["haneui","soli","dalgae"],price:0,desc:"길을 걷기 위한 겉옷."},
+  cloak0:{id:"cloak0",name:"여행겉옷",slot:"armor",def:2,who:["haneui","soli","dalgae"],price:0,desc:"길을 걸을 때 입는 겉옷."},
   cloak1:{id:"cloak1",name:"가죽조끼",slot:"armor",def:5,who:["haneui","soli","dalgae"],price:50,desc:"가벼운 가죽 조끼."},
   cloak2:{id:"cloak2",name:"청동가드",slot:"armor",def:8,who:["haneui","soli","dalgae"],price:120,desc:"어깨를 감싸는 청동 가리개."}
 };
@@ -3230,7 +3230,7 @@ function endingContinueHint(){
 function shopControlHint(){
   const sh=st.shop;
   const blocked=sh&&shopBlockReason(sh.list[sh.idx]);
-  return blocked?SHOP_BLOCK_LABELS[blocked]+" · 방향 선택 · B 닫기":"방향 선택 · A 구매 · B 닫기";
+  return blocked?"방향 선택 · B 닫기":"방향 선택 · A 구매 · B 닫기";   // v113: 살 수 없는 까닭은 설명 칸에 이미 있으므로 아래 띠에서 되풀이하지 않는다
 }
 function updateControlHint(value){
   if(value===controlHintText) return;
@@ -20978,8 +20978,8 @@ steps.forEach(function(step,i){
 const part=i?"→ "+step:step;
 const next=line?line+" "+part:part;
 if(line&&window.__RPG.measurePx(next,9)>124){
-lines.push(line);
-line=part;
+lines.push(line+" →");   // v113: 화살표는 앞 줄 끝에 두어 다음 줄이 「→」로 시작하지 않게 한다
+line=step;
 }else line=next;
 });
 if(line)lines.push(line);
@@ -27769,15 +27769,15 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     const g=ctx.createRadialGradient(96,100,4,96,100,110);
     g.addColorStop(0,"rgba(255,206,120,0.16)"); g.addColorStop(1,"rgba(255,206,120,0)");
     ctx.fillStyle=g; ctx.beginPath(); ctx.arc(96,100,110,0,Math.PI*2); ctx.fill();
-    win(14,34,164,150);
-    text("조작 안내",96,46,gold(),11,"center","title");
-    rr(30,62,132,1,"rgba(232,200,106,0.35)");
+    win(28,50,136,118);   // v113: 들판 조작 안내 창을 줄인다(164×150 → 136×118)
+    text("조작 안내",96,56,gold(),11,"center","title");
+    rr(40,70,112,1,"rgba(232,200,106,0.35)");
     CTRL_ROWS.forEach(function(r,i){
-      const y=70+i*18;
-      chip(r[0],24,y);
-      text(r[1],62,y+2,tx(),8);
+      const y=75+i*14;
+      chip(r[0],36,y);
+      text(r[1],68,y+2,tx(),8);
     });
-    text(CTRL_HINT,96,166,ctrlT>20?gold():dim(),8,"center");
+    text(CTRL_HINT,96,148,ctrlT>20?gold():dim(),8,"center");
     ctx.restore();
   }
   const _dr22=draw;
@@ -29380,7 +29380,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
 (function(){
   const NAV=window.__SBJ_NAV, RQ=window.__SBJ_REQ;
   if(!NAV||!window.__RPG) return;
-  const BUILD="v112", SW_NAME="saebyeokjong-pwa-v112";
+  const BUILD="v113", SW_NAME="saebyeokjong-pwa-v113";
 
   /* ---------- 길잡이: 목표 글(goalText)에서 말투와 갈 곳을 고른다 ----------
      goalText가 진행 깃발을 읽어 만든 글을 기준으로 삼으므로, 목표 글이 바뀌어도 오래된 안내가 남지 않는다.
@@ -39069,7 +39069,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
       way.forEach(function(step,i){
         const part=i?"→ "+step:step;
         const next=line?line+" "+part:part;
-        if(line && mx(next,BODY)>maxVal){ lines.push(line); line=part; }
+        if(line && mx(next,BODY)>maxVal){ lines.push(line+" →"); line=step; }   // v113: 다음 줄이 「→」로 시작하지 않게
         else line=next;
       });
       if(line) lines.push(line);
@@ -39823,7 +39823,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
       (info.way||[]).forEach(function(step,i){
         const part=i?"→ "+step:step;
         const next=line?line+" "+part:part;
-        if(line && mx(next,size)>maxW){ lines.push(line); line=part; }
+        if(line && mx(next,size)>maxW){ lines.push(line+" →"); line=step; }   // v113: 다음 줄이 「→」로 시작하지 않게
         else line=next;
       });
       if(line) lines.push(line);
@@ -40958,7 +40958,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     (info.way||[]).forEach(function(step,i){
       const part=i?"→ "+step:step;
       const next=line?line+" "+part:part;
-      if(line && mx(next,size)>maxW){ lines.push(line); line=part; }
+      if(line && mx(next,size)>maxW){ lines.push(line+" →"); line=step; }   // v113: 다음 줄이 「→」로 시작하지 않게
       else line=next;
     });
     if(line) lines.push(line);
