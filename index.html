@@ -30639,7 +30639,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
 (function(){
   const NAV=window.__SBJ_NAV, RQ=window.__SBJ_REQ;
   if(!NAV||!window.__RPG) return;
-  const BUILD="v116", SW_NAME="saebyeokjong-pwa-v116";
+  const BUILD="v117", SW_NAME="saebyeokjong-pwa-v117";
 
   /* ---------- 길잡이: 목표 글(goalText)에서 말투와 갈 곳을 고른다 ----------
      goalText가 진행 깃발을 읽어 만든 글을 기준으로 삼으므로, 목표 글이 바뀌어도 오래된 안내가 남지 않는다.
@@ -43549,6 +43549,223 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     mapDrop:MAP_DROP,mapFrame:MAP_FRAME,setHelpUp:SET_HELP_UP,setFootDown:SET_FOOT_DOWN};
 })();
 /* ===== v116 END ===== */
+/* ===== v117 START: 휴대폰 화면 선명하게 — 캔버스 실제 화소를 기기 화소에 맞춤 (tools/v117/v117_section.js → inject_v117.py) ===== */
+(function(){
+  if(window.__SBJ_V117_OFF) return;
+  // 지금까지 모든 그리기 코드는 384×576 캔버스(논리 192×288의 2배)를 기준으로 그린다.
+  // 폰(기기 화소 비율 2~3.5)에서는 이 384 그림이 화면에서 2.3~3.3배로 다시 늘어나, 글씨가 384 크기에서 한 번 뭉개진 채로 커져 흐려 보였다.
+  // v117: 캔버스의 "실제" 화소 수는 화면에 보이는 기기 화소 수와 같게 하고, 그리기 코드에는 예전 384×576 캔버스처럼 보이게 감싼다.
+  //  · canvas.width/height는 계속 384/576을 돌려준다(시험 도구·화면 읽기 그대로).
+  //  · setTransform/resetTransform/getTransform은 바탕 배율 B를 곱하고 나눈다 → 예전 좌표 그대로 그려진다.
+  //  · getImageData/putImageData는 384 좌표로 읽고 쓴다(가운데 화소를 골라 읽음).
+  //  · ctx.filter의 px(흐림 반지름 등)은 변환과 상관없는 화소 단위라 B를 곱해 예전과 같은 크기로 번지게 한다.
+  //  · 바탕 배율 B는 정수(1·2·3)만 쓴다: 실제 캔버스 = 384B × 576B. 384 좌표의 한 칸이 언제나 실제 화소 B개라 타일 이음새·글자 굵기가 고르다.
+  //    기기 화소 수(화면 폭 × devicePixelRatio)보다 작지 않은 가장 작은 정수배를 고르고, 화면에 맞출 때는 조금 줄이며 부드럽게(image-rendering:auto) 맞춘다.
+  //    ("정수배로 키운 뒤 살짝 줄이기" — 2.5배처럼 어중간한 배율에서 픽셀이 2칸·3칸으로 들쭉날쭉해지던 것을 없앤다.)
+  //  · 화소 비율이 1.25보다 낮거나(데스크톱 1배 화면 등) 기기 화소가 384 이하이면 예전(v116)과 똑같이 B=1, CSS도 손대지 않는다.
+  //  · 최대 B=3(1152×1728). 느린 폰으로 판정되면(PERF.slow 두 번 이어서) B=2로 낮춘다. 화면 크기(CSS)는 fitAppToViewport가 정한 그대로.
+  const cv=document.getElementById("g"); if(!cv||!cv.getContext) return;
+  const c=cv.getContext("2d"); if(!c) return;
+  const VW=384, VH=576, P=HTMLCanvasElement.prototype, CP=CanvasRenderingContext2D.prototype;
+  const dW=Object.getOwnPropertyDescriptor(P,"width"), dH=Object.getOwnPropertyDescriptor(P,"height");
+  const dF=Object.getOwnPropertyDescriptor(CP,"filter");
+  const oST=CP.setTransform, oGT=CP.getTransform, oGID=CP.getImageData, oPID=CP.putImageData;
+  if(!dW||!dH||!oST) return;
+  let B=1, vw=VW, vh=VH, cap=3, slowSeen=0, syncs=0, resizes=0, mode="";
+  const MAX_CAP=3, SLOW_CAP=2;
+  function realW(){ return dW.get.call(cv); }
+  function realH(){ return dH.get.call(cv); }
+  function applyReal(){
+    const sm=c.imageSmoothingEnabled;
+    dW.set.call(cv, Math.max(1,Math.round(vw*B))); dH.set.call(cv, Math.max(1,Math.round(vh*B)));
+    oST.call(c,B,0,0,B,0,0);
+    c.imageSmoothingEnabled=sm;
+    resizes++;
+  }
+  Object.defineProperty(cv,"width",{configurable:true,enumerable:true,get:function(){ return vw; },set:function(v){ vw=Math.max(0,v|0); applyReal(); }});
+  Object.defineProperty(cv,"height",{configurable:true,enumerable:true,get:function(){ return vh; },set:function(v){ vh=Math.max(0,v|0); applyReal(); }});
+  c.setTransform=function(a,b,cc,d,e,f){
+    if(arguments.length<=1){
+      const m=(a&&typeof DOMMatrix==="function")?DOMMatrix.fromMatrix(a):{a:1,b:0,c:0,d:1,e:0,f:0};
+      return oST.call(c,m.a*B,m.b*B,m.c*B,m.d*B,m.e*B,m.f*B);
+    }
+    return oST.call(c,a*B,b*B,cc*B,d*B,e*B,f*B);
+  };
+  c.resetTransform=function(){ return oST.call(c,B,0,0,B,0,0); };
+  if(oGT) c.getTransform=function(){
+    const m=oGT.call(c); if(B===1) return m;
+    return new DOMMatrix([m.a/B,m.b/B,m.c/B,m.d/B,m.e/B,m.f/B]);
+  };
+  c.getImageData=function(x,y,w,h){
+    if(B===1) return oGID.apply(c,arguments);
+    x=Math.floor(x); y=Math.floor(y); w=Math.max(1,Math.floor(w)); h=Math.max(1,Math.floor(h));
+    const RW=realW(), RH=realH();
+    const x0=Math.max(0,Math.min(RW-1,Math.floor(x*B))), y0=Math.max(0,Math.min(RH-1,Math.floor(y*B)));
+    const x1=Math.max(x0+1,Math.min(RW,Math.ceil((x+w)*B))), y1=Math.max(y0+1,Math.min(RH,Math.ceil((y+h)*B)));
+    const src=oGID.call(c,x0,y0,x1-x0,y1-y0), sw=x1-x0;
+    const out=new ImageData(w,h), s32=new Uint32Array(src.data.buffer), o32=new Uint32Array(out.data.buffer);
+    const cols=new Int32Array(w);
+    for(let i=0;i<w;i++){ const rx=Math.floor((x+i+0.5)*B); cols[i]=(rx<x0||rx>=x1)?-1:rx-x0; }
+    for(let j=0;j<h;j++){
+      const ry=Math.floor((y+j+0.5)*B); if(ry<y0||ry>=y1) continue;
+      const row=(ry-y0)*sw, orow=j*w;
+      for(let i=0;i<w;i++){ const cx=cols[i]; if(cx>=0) o32[orow+i]=s32[row+cx]; }
+    }
+    return out;
+  };
+  c.putImageData=function(img,dx,dy){
+    if(B===1) return oPID.apply(c,arguments);
+    const t=document.createElement("canvas"); t.width=img.width; t.height=img.height;
+    const g=t.getContext("2d"); oPID.apply(g,[img,0,0].concat(Array.prototype.slice.call(arguments,3)));
+    c.save();
+    try{ oST.call(c,B,0,0,B,0,0); c.globalAlpha=1; c.globalCompositeOperation="source-over"; c.filter&&(c.filter="none");
+      c.imageSmoothingEnabled=false; c.clearRect(dx,dy,img.width,img.height); c.drawImage(t,dx,dy); }
+    finally{ c.restore(); }
+  };
+  if(dF&&dF.get&&dF.set){
+    const scalePx=function(s,k){ return String(s).replace(/(-?\d*\.?\d+(?:e-?\d+)?)px/gi,function(_,n){ return (+n*k)+"px"; }); };
+    Object.defineProperty(c,"filter",{configurable:true,enumerable:true,
+      get:function(){ const v=dF.get.call(c); return B===1?v:scalePx(v,1/B); },
+      set:function(v){ dF.set.call(c, B===1?v:scalePx(v,B)); }});
+  }
+
+  // ---- 글씨를 기기 화소로 다시 찍기 ----
+  // 게임 글씨(갈무리 11·9·14)는 작은 캔버스 조각(글씨 캐시)에 11px·9px·14px로 먼저 찍은 뒤 2~3배로 붙인다.
+  // 그런데 갈무리11은 12px, 갈무리9는 10px, 갈무리14는 15px일 때만 화소가 딱 맞고, 11·9·14px로 찍으면 획 가장자리가 회색으로 번진다.
+  // 이 번진 조각을 폰에서 다시 5~6배로 키우니 글씨가 흐려 보였다(데스크톱 1배 화면에서도 조금 번짐).
+  // 글 크기·자리·줄바꿈(측정)은 그대로 두고, B>1일 때 글씨만 조각을 붙이는 순간 "실제 화소 배율"로 다시 찍는다:
+  //  · 다른(화면 밖) 캔버스에 fillText/strokeText만 한 조각이면 그 호출과 그때의 글꼴·색·변환을 적어 둔다.
+  //  · 그 조각을 화면 캔버스에 붙일 때, 적어 둔 글씨를 배율만큼 큰 캔버스에 다시 찍어(한 번 만들어 보관) 1:1로 붙인다.
+  //  · 그림·사각형·getImageData 손질 등 글씨 말고 다른 것이 섞인 조각은 예전 그대로 붙인다.
+  let TXT_ON=!window.__SBJ_V117_TEXT_OFF;
+  const oFillText=CP.fillText, oStrokeText=CP.strokeText, oDI=CP.drawImage;
+  const hiMap=new Map(); let hiPx=0, hiBuilt=0, hiHits=0, hiSkips=0;
+  const HI_BUDGET=8e6;
+  function bump(k){ k.__v117=(k.__v117||0)+1; }
+  function spoil(g){ const k=g&&g.canvas; if(k&&k!==cv&&k.__v117fresh){ k.__v117bad=true; bump(k); } }
+  ["fillRect","strokeRect","fill","stroke","putImageData","clip"].forEach(function(n){
+    const o=CP[n]; if(typeof o!=="function") return;
+    CP[n]=function(){ spoil(this); return o.apply(this,arguments); };
+  });
+  const oClear=CP.clearRect;
+  CP.clearRect=function(x,y,w,h){
+    const k=this.canvas;
+    if(k&&k!==cv&&k.__v117fresh){
+      const m=this.getTransform();
+      if(m.a===1&&m.b===0&&m.c===0&&m.d===1&&m.e===0&&m.f===0&&x<=0&&y<=0&&x+w>=k.width&&y+h>=k.height){ k.__v117ops=[]; k.__v117bad=false; bump(k); }
+      else spoil(this);
+    }
+    return oClear.apply(this,arguments);
+  };
+  function freshen(el){ if(el!==cv){ el.__v117fresh=true; el.__v117ops=[]; el.__v117bad=false; bump(el); } }
+  Object.defineProperty(P,"width",{configurable:true,enumerable:dW.enumerable,get:dW.get,set:function(v){ dW.set.call(this,v); freshen(this); }});
+  Object.defineProperty(P,"height",{configurable:true,enumerable:dH.enumerable,get:dH.get,set:function(v){ dH.set.call(this,v); freshen(this); }});
+  function note(g,kind,args){
+    const k=g.canvas; if(!k||k===cv||!k.__v117fresh||k.__v117bad) return;
+    let f="none"; try{ f=dF?dF.get.call(g):"none"; }catch(e){}
+    if(f&&f!=="none"){ k.__v117bad=true; bump(k); return; }
+    const ops=k.__v117ops||(k.__v117ops=[]);
+    if(ops.length>=48){ k.__v117bad=true; bump(k); return; }
+    ops.push({k:kind,a:Array.prototype.slice.call(args),m:g.getTransform(),font:g.font,fs:g.fillStyle,ss:g.strokeStyle,lw:g.lineWidth,lj:g.lineJoin,
+      ta:g.textAlign,tb:g.textBaseline,dir:g.direction,ga:g.globalAlpha,gco:g.globalCompositeOperation,ls:g.letterSpacing,
+      sc:g.shadowColor,sb:g.shadowBlur,sx:g.shadowOffsetX,sy:g.shadowOffsetY});
+    bump(k);
+  }
+  CP.fillText=function(){ note(this,0,arguments); return oFillText.apply(this,arguments); };
+  CP.strokeText=function(){ note(this,1,arguments); return oStrokeText.apply(this,arguments); };
+  function build(img,fx,fy,sx,sy,HW,HH){
+    const t=document.createElement("canvas"); dW.set.call(t,HW); dH.set.call(t,HH);
+    const g=t.getContext("2d");
+    for(const o of img.__v117ops){
+      const M=o.m;
+      oST.call(g,fx*M.a,fy*M.b,fx*M.c,fy*M.d,fx*(M.e-sx),fy*(M.f-sy));
+      g.font=o.font; g.fillStyle=o.fs; g.strokeStyle=o.ss; g.lineWidth=o.lw; g.lineJoin=o.lj;
+      g.textAlign=o.ta; g.textBaseline=o.tb; g.direction=o.dir; g.globalAlpha=o.ga; g.globalCompositeOperation=o.gco;
+      if(o.ls!=null) try{ g.letterSpacing=o.ls; }catch(e){}
+      g.shadowColor=o.sc; g.shadowBlur=o.sb*fx; g.shadowOffsetX=o.sx*fx; g.shadowOffsetY=o.sy*fy;
+      (o.k?oStrokeText:oFillText).apply(g,o.a);
+    }
+    hiBuilt++;
+    return t;
+  }
+  function hiDraw(img,a){
+    let sx=0,sy=0,sw=img.width,sh=img.height,dx,dy,dw,dh;
+    if(a.length===3){ dx=a[1]; dy=a[2]; dw=sw; dh=sh; }
+    else if(a.length===5){ dx=a[1]; dy=a[2]; dw=a[3]; dh=a[4]; }
+    else if(a.length>=9){ sx=a[1]; sy=a[2]; sw=a[3]; sh=a[4]; dx=a[5]; dy=a[6]; dw=a[7]; dh=a[8]; }
+    else return false;
+    if(!(sw>0&&sh>0&&dw>0&&dh>0)||sx<0||sy<0||sx+sw>img.width+0.01||sy+sh>img.height+0.01) return false;
+    const m=oGT.call(c);
+    if(Math.abs(m.b)>1e-9||Math.abs(m.c)>1e-9||m.a<=0||m.d<=0) return false;
+    const fx=m.a*dw/sw, fy=m.d*dh/sh;
+    if(fx<=1.01&&fy<=1.01) return false;
+    const HW=Math.ceil(sw*fx-1e-6), HH=Math.ceil(sh*fy-1e-6);
+    if(HW>4096||HH>4096) return false;
+    const key=img.__v117+"|"+fx+"|"+fy+"|"+sx+"|"+sy+"|"+sw+"|"+sh;
+    let e=hiMap.get(img);
+    if(e){ hiMap.delete(img); hiPx-=e.px; if(e.key!==key) e=null; else hiHits++; }
+    if(!e){ e={key:key,cv:build(img,fx,fy,sx,sy,HW,HH),px:HW*HH}; }
+    hiMap.set(img,e); hiPx+=e.px;
+    while(hiPx>HI_BUDGET&&hiMap.size>1){ const first=hiMap.keys().next().value; const v=hiMap.get(first); hiMap.delete(first); hiPx-=v.px; }
+    const sm=c.imageSmoothingEnabled; c.imageSmoothingEnabled=false;
+    try{ oDI.call(c,e.cv,0,0,HW,HH,dx,dy,HW/m.a,HH/m.d); } finally{ c.imageSmoothingEnabled=sm; }
+    return true;
+  }
+  CP.drawImage=function(img){
+    if(this===c){
+      if(TXT_ON&&B>1&&img&&img.__v117fresh&&!img.__v117bad&&img.__v117ops&&img.__v117ops.length){
+        try{ if(hiDraw(img,arguments)) return; }catch(e){}
+        hiSkips++;
+      }
+    } else spoil(this);
+    return oDI.apply(this,arguments);
+  };
+  function dropHi(){ hiMap.clear(); hiPx=0; }
+  try{ if(document.fonts&&document.fonts.addEventListener) document.fonts.addEventListener("loadingdone",dropHi); }catch(e){}
+  function redraw(){ try{ if(window.__RPG&&typeof window.__RPG.draw==="function") window.__RPG.draw(); }catch(e){} }
+  function pick(){
+    const dpr=window.devicePixelRatio||1;
+    const cssW=parseFloat(cv.style.width)||cv.getBoundingClientRect().width||VW;
+    const dev=cssW*dpr;
+    if(dpr<1.25||dev<=VW+0.5) return {B:1,mode:""};
+    const k=Math.max(1,Math.min(cap,Math.ceil(dev/VW-0.02)));
+    if(k===1) return {B:1,mode:""};
+    return {B:k, mode:Math.abs(k*VW-dev)<0.5?"pixelated":"auto"};
+  }
+  function sync(){
+    if(document.body&&document.body.classList.contains("is-landscape")) return;
+    syncs++;
+    const p=pick();
+    if(p.B!==B){ B=p.B; dropHi(); applyReal(); redraw(); }
+    if(p.mode!==mode){ mode=p.mode; cv.style.imageRendering=mode; }
+  }
+  sync();
+  if(typeof MutationObserver==="function") new MutationObserver(sync).observe(cv,{attributes:true,attributeFilter:["style"]});
+  window.addEventListener("resize",sync);
+  window.addEventListener("orientationchange",function(){ setTimeout(sync,120); });
+  if(window.visualViewport) window.visualViewport.addEventListener("resize",sync);
+  let mq=null;
+  function watchDpr(){
+    try{ if(mq) mq.removeEventListener("change",onDpr); mq=matchMedia("(resolution: "+(window.devicePixelRatio||1)+"dppx)"); mq.addEventListener("change",onDpr); }catch(e){}
+  }
+  function onDpr(){ sync(); watchDpr(); }
+  watchDpr();
+  // 느린 폰: 이미 있는 절전 판정(PERF.slow)이 2번 이어서 켜져 있으면 B를 2로 낮춘다(한 번만, 되돌리지 않음).
+  setInterval(function(){
+    try{
+      if(cap<=SLOW_CAP||!window.__RPG||typeof window.__RPG.perf!=="function") return;
+      const s=window.__RPG.perf();
+      if(s.force===null&&s.slow){ if(++slowSeen>=2){ cap=SLOW_CAP; sync(); } } else slowSeen=0;
+    }catch(e){}
+  },2500);
+  window.__SBJ_V117={
+    info:function(){ return {B:B,real:[realW(),realH()],virtual:[vw,vh],cap:cap,mode:mode,dpr:window.devicePixelRatio||1,css:[cv.style.width,cv.style.height],syncs:syncs,resizes:resizes,text:{on:TXT_ON,built:hiBuilt,hits:hiHits,skips:hiSkips,cached:hiMap.size,px:hiPx}}; },
+    setCap:function(n){ cap=Math.max(1,Math.min(4,n|0)); sync(); return this.info(); },
+    setText:function(on){ TXT_ON=!!on; dropHi(); return TXT_ON; },
+    sync:sync
+  };
+})();
+/* ===== v117 END ===== */
 
 })();
 })();
