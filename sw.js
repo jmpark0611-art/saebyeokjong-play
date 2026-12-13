@@ -1,4 +1,7 @@
-const CACHE="saebyeokjong-pwa-v113";
+const CACHE="saebyeokjong-pwa-v114";
+const CACHE_VERSION=/^saebyeokjong-pwa-v\d+$/;
+const SCOPE=new URL(self.registration.scope);
+const INDEX_URL=new URL("index.html",SCOPE);
 const ASSETS=[
 "./",
 "./index.html",
@@ -146,7 +149,7 @@ self.addEventListener("install",event=>{
 });
 self.addEventListener("activate",event=>{
   event.waitUntil(
-    caches.keys().then(keys=>Promise.all(keys.filter(k=>k!==CACHE).map(k=>caches.delete(k))))
+    caches.keys().then(keys=>Promise.all(keys.filter(key=>key!==CACHE&&CACHE_VERSION.test(key)).map(key=>caches.delete(key))))
       .then(()=>self.clients.claim())
   );
 });
@@ -154,8 +157,22 @@ self.addEventListener("fetch",event=>{
   if(event.request.method!=="GET") return;
   const url=new URL(event.request.url);
   if(url.origin!==self.location.origin) return;
+  if(event.request.mode==="navigate"&&(url.pathname===INDEX_URL.pathname||url.pathname===SCOPE.pathname)){
+    const savedPage=()=>caches.match(INDEX_URL.href,{cacheName:CACHE}).catch(()=>undefined);
+    event.respondWith(
+      fetch(event.request,{cache:"no-cache"}).then(async resp=>{
+        if(resp.status>=500) return (await savedPage())||resp;
+        if(resp.ok&&!resp.redirected&&resp.headers.get("Content-Type")?.includes("text/html")){
+          const copy=resp.clone();
+          event.waitUntil(caches.open(CACHE).then(cache=>cache.put(INDEX_URL.href,copy)).catch(()=>{}));
+        }
+        return resp;
+      }).catch(async()=>(await savedPage())||Response.error())
+    );
+    return;
+  }
   event.respondWith(
-    caches.match(event.request).then(hit=>{
+    caches.match(event.request,{cacheName:CACHE}).then(hit=>{
       if(hit) return hit;
       return fetch(event.request).then(resp=>{
         if(resp && resp.ok && resp.type==="basic"){
@@ -163,7 +180,7 @@ self.addEventListener("fetch",event=>{
           caches.open(CACHE).then(cache=>cache.put(event.request, copy));
         }
         return resp;
-      }).catch(()=>caches.match("./index.html"));
+      }).catch(()=>caches.match(INDEX_URL.href,{cacheName:CACHE}));
     })
   );
 });
