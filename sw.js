@@ -1,4 +1,4 @@
-const CACHE="saebyeokjong-pwa-v114";
+const CACHE="saebyeokjong-pwa-v115";
 const CACHE_VERSION=/^saebyeokjong-pwa-v\d+$/;
 const SCOPE=new URL(self.registration.scope);
 const INDEX_URL=new URL("index.html",SCOPE);

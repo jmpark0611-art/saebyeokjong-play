@@ -28959,7 +28959,10 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
 
   /* --- 1. 새 놀이 첫 조작 안내: 새로 시작할 때 한 번만. 이어하기(기존 저장)에는 절대 띄우지 않는다. --- */
   // 입력을 막지 않는 안내판: 처음 누르는 버튼(걷기 포함)은 그대로 게임에 전달되고 안내판만 닫힌다.
-  let ctrlPending=false, ctrlShow=false, ctrlT=0;
+  let ctrlPending=false, ctrlShow=false, ctrlT=0, ctrlIdle=0;
+  // v115: 첫 놀이 화면에서 바로 열지 않고, 약 2.5초(150프레임) 아무것도 누르지 않을 때만 연다.
+  // 바로 걷거나 버튼을 누른 사람은 아래 안내 줄로 충분하므로 카드를 띄우지 않는다.
+  const CTRL_IDLE_FRAMES=150;
   const CTRL_ROWS=[
     ["방향","걷기 · 고르기"],
     ["A","말 걸기 · 정하기 · 박자"],
@@ -28971,7 +28974,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   const _ng22=newGame;
   newGame=function(){
     const r=_ng22.apply(this,arguments);
-    ctrlPending=!seen(); ctrlShow=false;
+    ctrlPending=!seen(); ctrlShow=false; ctrlIdle=0;
     return r;
   };
   function openCtrlCard(){
@@ -28981,7 +28984,11 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   function closeCtrlCard(){ if(!ctrlShow) return; ctrlShow=false; }
   const _up22=updatePlay;
   updatePlay=function(){
-    if(ctrlPending&&st.mode==="play"&&!st.dialog&&!st.battle&&!st.moving) openCtrlCard();
+    if(ctrlPending&&st.mode==="play"&&!st.dialog&&!st.battle){
+      const acted=st.moving||["up","down","left","right","a","b","start","select"].some(k=>just[k])||keys.up||keys.down||keys.left||keys.right;
+      if(acted){ ctrlPending=false; ctrlIdle=0; markSeen(); }
+      else if(++ctrlIdle>=CTRL_IDLE_FRAMES) openCtrlCard();
+    }
     if(ctrlShow){
       ctrlT++;
       const any=["up","down","left","right","a","b","start","select"].some(k=>just[k]||keys[k]);
@@ -29107,7 +29114,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     return _as22.apply(this,arguments);
   };
   if(window.__RPG){
-    window.__RPG.x22={openCtrlCard,ctrlShow:()=>ctrlShow,ctrlPending:()=>ctrlPending,skipFirstTut:()=>st.battle&&skipFirstTut(st.battle),guide:()=>!!(st.battle&&st.battle._x22guide)};
+    window.__RPG.x22={openCtrlCard,ctrlShow:()=>ctrlShow,ctrlPending:()=>ctrlPending,ctrlIdle:()=>ctrlIdle,ctrlIdleNeed:CTRL_IDLE_FRAMES,skipFirstTut:()=>st.battle&&skipFirstTut(st.battle),guide:()=>!!(st.battle&&st.battle._x22guide)};
   }
 })();
 /* ===== v22 END ===== */
@@ -30616,7 +30623,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
 (function(){
   const NAV=window.__SBJ_NAV, RQ=window.__SBJ_REQ;
   if(!NAV||!window.__RPG) return;
-  const BUILD="v114", SW_NAME="saebyeokjong-pwa-v114";
+  const BUILD="v115", SW_NAME="saebyeokjong-pwa-v115";
 
   /* ---------- 길잡이: 목표 글(goalText)에서 말투와 갈 곳을 고른다 ----------
      goalText가 진행 깃발을 읽어 만든 글을 기준으로 삼으므로, 목표 글이 바뀌어도 오래된 안내가 남지 않는다.
@@ -43413,6 +43420,53 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   };
 })();
 /* ===== v108 END ===== */
+/* ===== v115 START: 첫 5분 — 도입 종소리, 촌장 첫 대사 축약 (tools/v115/v115_section.js → inject_v115.py; 조작 안내 지연은 tools/v22/v22_section.js) ===== */
+(function(){
+  if(window.__SBJ_V115_OFF) return;
+
+  // 1) 도입의 「멀리서 종소리가 들려」 줄이 처음 나타날 때 실제 종을 울린다.
+  //    장르의 핵심 감각(종소리)을 첫 전투보다 훨씬 앞, 새로 시작 몇 초 안에 들려준다.
+  //    줄이 바뀌는 순간 한 번만 울리고, 다시 그려도(R.draw) 되풀이하지 않는다.
+  const BELL_LINE="하늬: 나만 들리나? 멀리서 종소리가 들려.";
+  let shownLine=null, rings=0;
+  const _dd=drawDialog;
+  drawDialog=function(){
+    try{
+      const line=st.dialog&&st.dialog.lines?st.dialog.lines[st.dialog.i]:null;
+      if(line!==shownLine){
+        shownLine=line;
+        if(line===BELL_LINE){
+          rings++;
+          try{ if(audio&&audio.sfx&&typeof audio.sfx.bell==="function") audio.sfx.bell(); }catch(e){}
+        }
+      }
+    }catch(e){}
+    return _dd.apply(this,arguments);
+  };
+
+  // 2) 촌장 첫 대사: 4줄 → 3줄. 심부름을 「숨은굴」과 「종각 기록」 둘로 좁히고,
+  //    마지막 줄에서 들판의 그늘은 박자로 맞선다고 알려 첫 전투를 기대하게 한다.
+  //    기존 대화 흐름(깃발·콜백·주민 기억)은 그대로 두고 줄만 바꾼다.
+  const OLD_FIRST="촌장: 하늬로구나. 노을성 큰 종이 사흘째 멈춰, 저녁이 걷히질 않는다.";
+  const ELDER_FIRST=[
+    "촌장: 하늬로구나. 노을성 큰 종이 사흘째 멈춰, 저녁이 걷히질 않는다.",
+    "촌장: 동쪽 숨은굴에서 종혀 조각을 찾아 다오. 가기 전에 종각에 기록을 맡겨 두렴.",
+    "촌장: 남쪽 들판의 그늘은 박자로 맞선다. 조심하거라."
+  ];
+  const _ts=talkSpecial;
+  talkSpecial=function(kind){
+    const first=kind==="elder"&&!st.flags.elder;
+    const r=_ts.apply(this,arguments);
+    if(first&&st.dialog&&st.dialog.lines&&st.dialog.lines[0]===OLD_FIRST&&st.dialog.lines.length===4){
+      st.dialog.lines=ELDER_FIRST.slice();
+      st.dialog.i=0;
+    }
+    return r;
+  };
+
+  window.__SBJ_V115={ bellLine:BELL_LINE, rings:function(){ return rings; }, elderFirst:ELDER_FIRST.slice() };
+})();
+/* ===== v115 END ===== */
 
 })();
 })();
