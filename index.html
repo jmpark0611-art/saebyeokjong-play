@@ -28944,6 +28944,21 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   };
 })();
 /* ===== v104 V8 END ===== */
+/* ===== v116 V8 START: v8 안쪽 — 첫 저장 길잡이와 설정 안내 간격 (tools/v116/v116_v8.js → inject_v116.py) ===== */
+(function(){
+  if(window.__SBJ_V116_OFF) return;
+  // 마을에서 「첫 저장 · 동쪽 종각」으로 먼저 돌려보내지 않는다. 첫 저장은 처음 들판에 나설 때 자동으로 한다(v116 바깥 부분).
+  firstSaveDoor=function(){ return null; };
+  // 설정 아래 두 줄(설명 · 조작 안내) 사이를 띄운다: 설명은 3 위로, 조작 안내는 1 아래로(4 → 8).
+  const _ds116=drawSettings;
+  drawSettings=function(){
+    const V=window.__SBJ_V116; const prev=V?V.paint():null;
+    if(V) V.setPaint("set",SET_UI.rowTop+7*SET_UI.rowStep+3);
+    try{ return _ds116.apply(this,arguments); } finally{ if(V) V.setPaint(prev); }
+  };
+  window.__SBJ_V116V8={pending:function(){ return openingSavePending(); },firstSaveDoor:function(){ return firstSaveDoor(); }};
+})();
+/* ===== v116 V8 END ===== */
 })();
 /* ===== v8 END ===== */
 /* ===== v22 START: 처음 안내 (조작 · 박자 전투), 연습 건너뛰기 (tools/v22/v22_section.js → inject_v22.py) ===== */
@@ -28981,13 +28996,14 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
     ctrlPending=false; ctrlShow=true; ctrlT=0; markSeen();
     // 주민 대화·속삭임 순서를 건드리지 않도록 여기서는 소리·읽기 갱신을 따로 하지 않는다 (다음 화면 읽기에 함께 실린다).
   }
+  function topBandUp(){ try{ return st.locBanner>0||st.toastT>0||!!(window.__RPG&&window.__RPG.goalBanner&&window.__RPG.goalBanner()); }catch(e){ return false; } }
   function closeCtrlCard(){ if(!ctrlShow) return; ctrlShow=false; }
   const _up22=updatePlay;
   updatePlay=function(){
     if(ctrlPending&&st.mode==="play"&&!st.dialog&&!st.battle){
       const acted=st.moving||["up","down","left","right","a","b","start","select"].some(k=>just[k])||keys.up||keys.down||keys.left||keys.right;
       if(acted){ ctrlPending=false; ctrlIdle=0; markSeen(); }
-      else if(++ctrlIdle>=CTRL_IDLE_FRAMES) openCtrlCard();
+      else if(++ctrlIdle>=CTRL_IDLE_FRAMES&&!topBandUp()) openCtrlCard();   // v116: 「새 할 일」 띠·땅 이름 띠·알림(새 곡 등)이 떠 있는 동안은 카드를 미뤄, 카드가 띠를 덮지 않는다
     }
     if(ctrlShow){
       ctrlT++;
@@ -30623,7 +30639,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
 (function(){
   const NAV=window.__SBJ_NAV, RQ=window.__SBJ_REQ;
   if(!NAV||!window.__RPG) return;
-  const BUILD="v115", SW_NAME="saebyeokjong-pwa-v115";
+  const BUILD="v116", SW_NAME="saebyeokjong-pwa-v116";
 
   /* ---------- 길잡이: 목표 글(goalText)에서 말투와 갈 곳을 고른다 ----------
      goalText가 진행 깃발을 읽어 만든 글을 기준으로 삼으므로, 목표 글이 바뀌어도 오래된 안내가 남지 않는다.
@@ -43467,6 +43483,72 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   window.__SBJ_V115={ bellLine:BELL_LINE, rings:function(){ return rings; }, elderFirst:ELDER_FIRST.slice() };
 })();
 /* ===== v115 END ===== */
+/* ===== v116 START: 첫 전투까지 길 줄이기 · 지도 아래 여백 · 설정 안내 간격 (tools/v116/v116_section.js · v116_v8.js → inject_v116.py; 조작 안내 카드와 「새 할 일」 띠는 tools/v22/v22_section.js) ===== */
+(function(){
+  if(window.__SBJ_V116_OFF) return;
+
+  // 1) 첫 저장: 종각에 들르지 않아도, 촌장을 만난 뒤 처음 들판에 나서는 순간 자동으로 기록한다.
+  //    종각은 언제든 들러 저장하는 곳으로 그대로 남는다(종각지기 대사·저장 메뉴는 손대지 않음).
+  //    이미 저장이 있는 이어 하기(옛 저장)는 openingSavePending()이 거짓이라 아무 일도 없다.
+  const FIELD_SAVED="종각이 길을 적어 두었다.\n"+CHAPTER_SAVED;
+  let fieldSaves=0;
+  const _up116=updatePlay;
+  updatePlay=function(){
+    try{
+      if(st.mode==="play"&&st.mapId==="world"&&!st.dialog&&!st.battle&&window.__SBJ_V116V8&&window.__SBJ_V116V8.pending()){
+        if(saveChapterCheckpoint()){ fieldSaves++; toast(FIELD_SAVED,150); }
+      }
+    }catch(e){}
+    return _up116.apply(this,arguments);
+  };
+  //    마을에서 종각으로 먼저 돌려보내던 길잡이는 v116 V8 부분(v8 안쪽)에서 끈다.
+
+  // 2) 촌장 첫 대사 둘째 줄: 「가기 전에 종각에 기록을 맡겨 두렴」 → 마을을 나서면 종각이 길을 적어 둔다.
+  const V115_SECOND="촌장: 동쪽 숨은굴에서 종혀 조각을 찾아 다오. 가기 전에 종각에 기록을 맡겨 두렴.";
+  const ELDER_SECOND="촌장: 동쪽 숨은굴에서 종혀 조각을 찾아 다오. 마을을 나서면 종각이 길을 적어 둘 게다.";
+  const _ts116=talkSpecial;
+  talkSpecial=function(kind){
+    const r=_ts116.apply(this,arguments);
+    try{
+      const d=st.dialog;
+      if(kind==="elder"&&d&&d.lines){ const i=d.lines.indexOf(V115_SECOND); if(i>=0) d.lines[i]=ELDER_SECOND; }
+    }catch(e){}
+    return r;
+  };
+
+  // 3) 길잡이 지도: 아래 안내 줄(「터치 · A 여행 · B 뒤로」)이 틀 아래 선에 거의 붙어 있었다.
+  //    글 배치(v99·v100의 칸 계산)는 그대로 두고, 지도 틀만 아래로 MAP_DROP 늘려 안내 줄과 틀 사이를 띄운다.
+  const MAP_DROP=3, MAP_FRAME=[6,6,180,278];
+  const _win116=win;
+  win=function(x,y,w,h){
+    if(paintKind==="map"&&x===MAP_FRAME[0]&&y===MAP_FRAME[1]&&w===MAP_FRAME[2]&&h===MAP_FRAME[3]) arguments[3]=h+MAP_DROP;
+    return _win116.apply(this,arguments);
+  };
+  // 4) (설정 그리기 표시는 v116 V8 부분이 켠다) 설정 아래 두 줄(설명 · 조작 안내) 사이를 4 → 8로 띄운다(설명 3 위로, 조작 안내 1 아래로).
+  const SET_HELP_UP=3, SET_FOOT_DOWN=1;
+  let paintKind=null, setY2=0;
+  const _text=text;
+  text=function(s,x,y,c,sz){
+    if(paintKind){
+      if(paintKind==="set"){
+        if(y===setY2) y-=SET_HELP_UP;
+        else if(y===setY2+12&&/B 뒤로$/.test(String(s))) y+=SET_FOOT_DOWN;
+      }
+      arguments[2]=y;
+    }
+    return _text.apply(this,arguments);
+  };
+  const _dm116=drawMenu;
+  drawMenu=function(){
+    const prev=paintKind;
+    paintKind=st.menu&&st.menu.kind==="x8map"?"map":prev;
+    try{ return _dm116.apply(this,arguments); } finally{ paintKind=prev; }
+  };
+
+  window.__SBJ_V116={paint:function(){ return paintKind; },setPaint:function(k,y2){ paintKind=k||null; if(y2!=null) setY2=y2; },fieldSaved:FIELD_SAVED,fieldSaves:function(){ return fieldSaves; },elderSecond:ELDER_SECOND,
+    mapDrop:MAP_DROP,mapFrame:MAP_FRAME,setHelpUp:SET_HELP_UP,setFootDown:SET_FOOT_DOWN};
+})();
+/* ===== v116 END ===== */
 
 })();
 })();
