@@ -30639,7 +30639,7 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
 (function(){
   const NAV=window.__SBJ_NAV, RQ=window.__SBJ_REQ;
   if(!NAV||!window.__RPG) return;
-  const BUILD="v117", SW_NAME="saebyeokjong-pwa-v117";
+  const BUILD="v118", SW_NAME="saebyeokjong-pwa-v118";
 
   /* ---------- 길잡이: 목표 글(goalText)에서 말투와 갈 곳을 고른다 ----------
      goalText가 진행 깃발을 읽어 만든 글을 기준으로 삼으므로, 목표 글이 바뀌어도 오래된 안내가 남지 않는다.
@@ -43766,6 +43766,42 @@ window.__RPG.npcAI=function(){const a=aiMemory(),routines={};Object.keys(RESIDEN
   };
 })();
 /* ===== v117 END ===== */
+/* ===== v118 START: 상태 쪽 체력·기력 막대가 큰 숫자(122/122 등)와 겹치지 않게 막대 길이를 숫자 폭에 맞춘다 (tools/v118/v118_section.js → inject_v118.py) ===== */
+(function(){
+  if(window.__SBJ_V118_OFF) return;
+  // 상태 쪽(v104·v107·v108)은 체력·기력 막대를 x=66, 폭 70(끝 136)에 그리고 숫자를 x=172에 오른쪽 맞춤으로 쓴다.
+  // 숫자가 「59/59」(약 35픽셀)만 되어도 막대 끝에 닿고, 「122/122」(약 46픽셀)는 막대 끝 10픽셀을 덮었다.
+  // 이 쪽을 그리는 동안만 막대 폭을 「가장 넓은 숫자 + 6픽셀」 앞에서 끝나게 줄인다. 두 막대는 같은 길이로 맞춘다.
+  const P=window.__SBJ_V104_PAGES;
+  if(!P||typeof P.draw!=="function"||!P.ui) return;
+  const orig=P.draw;
+  const GX=66, GW=70, NUM_R=172, GAP=6, MIN_W=24;
+  let last=null, err=null;
+  P.draw=function(m){
+    if(!(m&&m.kind==="status"&&!m.showEq)) return orig.apply(this,arguments);
+    const U=P.ui, g=U&&U.gauge;
+    let p=null;
+    try{ p=st.party[m.idx]||st.party[0]; }catch(e){ p=null; }
+    if(!p||typeof g!=="function"||typeof U.M!=="function") return orig.apply(this,arguments);
+    let room=GW;
+    try{
+      const w=Math.max(U.M(p.hp+"/"+p.maxHp), U.M(p.mp+"/"+p.maxMp));
+      room=Math.max(MIN_W, Math.min(GW, Math.floor(NUM_R-w-GAP-GX)));
+    }catch(e){ err=String(e); room=GW; }
+    last={room:room, hp:p.hp+"/"+p.maxHp, mp:p.mp+"/"+p.maxMp, used:0};
+    U.gauge=function(x,y,w,h,ratio,kind){
+      if((kind==="hp"||kind==="mp")&&x===GX&&w===GW&&room<GW){
+        last.used++;
+        return g.call(this,x,y,room,h,ratio,kind);
+      }
+      return g.apply(this,arguments);
+    };
+    try{ return orig.apply(this,arguments); }
+    finally{ U.gauge=g; }
+  };
+  window.__SBJ_V118={ info:function(){ return {last:last, err:err}; } };
+})();
+/* ===== v118 END ===== */
 
 })();
 })();
